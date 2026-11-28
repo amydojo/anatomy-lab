@@ -5,7 +5,7 @@ test('FLOW TOUCH rendered anatomical ride: cruise carve coast brake flight land'
  const context=await browser.newContext({baseURL:info.project.use.baseURL,hasTouch:true,isMobile:true,viewport:{width:390,height:844},deviceScaleFactor:1});
  const page=await context.newPage(),cdp=browserName==='chromium'?await context.newCDPSession(page):null;
  try{
-  await page.goto('/play/?mode=marrow&cockpit=1&touch=flow&vehicle=vector');await page.bringToFront();
+  await page.goto('/play/?mode=marrow&rideProfile=historical&cockpit=1&touch=flow&vehicle=vector');await page.bringToFront();
   await expect(page.locator('.cockpit[data-flow=true]')).toBeVisible({timeout:120000});
   const read=()=>page.evaluate(()=>window.__MARROW__.report());
   await expect.poll(async()=>!!(await read()).camera?.framed,{timeout:30000}).toBe(true);

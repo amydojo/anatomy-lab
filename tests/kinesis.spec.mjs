@@ -3,7 +3,7 @@ import fs from 'node:fs';
 test.use({video:'on'});
 for(const approach of ['parallel','diagonal'])test('KINESIS '+approach+' actual C1 offline review and live isolation',async({page},info)=>{
  test.setTimeout(240000);const errors=[],samples={};page.on('pageerror',e=>errors.push(e.message));
- await page.goto('/play/?mode=marrow&vehicle=vector&resolution=auto&flow=kinesis&kinesisRoute='+approach);await page.bringToFront();
+ await page.goto('/play/?mode=marrow&rideProfile=historical&vehicle=vector&resolution=auto&flow=kinesis&kinesisRoute='+approach);await page.bringToFront();
  await expect(page.locator('#marrow-hud')).toBeVisible({timeout:120000});
  const read=()=>page.evaluate(()=>window.__MARROW__.report());await expect.poll(async()=> (await read()).renderer?.vehicleAsset,{timeout:30000}).toBe('vector');
  await page.locator('[data-flow-lab]').click();await expect.poll(async()=> (await read()).terrain.review?.kinesis,{timeout:60000}).toBe(true);

@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 import {writeFileSync} from 'node:fs';
 test('COCKPIT real MARROW surface: dual touch, recovery, lift and magnetic landing',async({page},info)=>{
  test.setTimeout(180000);
- await page.goto('/play/?mode=marrow&cockpit=1&touch=dual');await page.bringToFront();
+ await page.goto('/play/?mode=marrow&rideProfile=historical&cockpit=1&touch=dual');await page.bringToFront();
  await expect(page.locator('.cockpit')).toBeVisible({timeout:120000});
  const read=()=>page.evaluate(()=>window.__MARROW__.report());
  await expect.poll(async()=>!!(await read()).camera?.framed,{timeout:30000}).toBe(true);
@@ -36,7 +36,7 @@ test('COCKPIT real MARROW surface: dual touch, recovery, lift and magnetic landi
 });
 test('COCKPIT one-finger fallback and control layout',async({page},info)=>{
  test.setTimeout(150000);await page.setViewportSize({width:390,height:844});
- await page.goto('/play/?mode=marrow&cockpit=1&touch=single&cockpitVersion=1');await page.bringToFront();await expect(page.locator('.cockpit')).toBeVisible({timeout:120000});
+ await page.goto('/play/?mode=marrow&rideProfile=historical&cockpit=1&touch=single&cockpitVersion=1');await page.bringToFront();await expect(page.locator('.cockpit')).toBeVisible({timeout:120000});
  const read=()=>page.evaluate(()=>window.__MARROW__.report()),b=await page.locator('.cockpit-steer').boundingBox(),x=b.x+b.width/2,y=b.y+b.height*.55;
  const fire=(type,dy)=>page.locator('.cockpit-steer').dispatchEvent(type,{pointerId:1,pointerType:'touch',button:0,buttons:1,clientX:x,clientY:y+dy,bubbles:true,cancelable:true});
  await fire('pointerdown',0);await fire('pointermove',-b.height*.26);await expect.poll(async()=> (await read()).cockpit.intent.push).toBeGreaterThan(.25);

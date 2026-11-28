@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 import {writeFileSync} from 'node:fs';
 const SHA='e64ef983520090af7b07b2e3f67e6fc365a615b17d5ba457faf2039f3920fb66';
 const MANIFEST='2fdd5646e81e66ab16458091fdc9d8a45ffbbc1465f5f2bb0056f07cedc953d7';
-const destinations=[['iliac',0,/hip_(left|right)$/i],['dorsal',1,/scapula_(left|right)$/i],['costal',1,/rib_\d+_(left|right)$/i],['vertebral',1,/vertebra_t\d+$/i],['lumbar',0,/vertebra_l\d+$/i],['cranial',3,/skull_cranial_maxilla$/i]];
+const destinations=[['cranial',3,/skull_cranial_maxilla$/i],['iliac',0,/hip_(left|right)$/i],['dorsal',1,/scapula_(left|right)$/i],['costal',1,/rib_\d+_(left|right)$/i],['vertebral',1,/vertebra_t\d+$/i],['lumbar',0,/vertebra_l\d+$/i]];
 test('CONVERGENCE actual component identities, regional lifecycle and reload',async({page},info)=>{
  test.setTimeout(600000);const evidence=[];const read=()=>page.evaluate(()=>window.__MARROW__?.report()||null);
  const report=async(id,axis,match)=>{
@@ -17,7 +17,7 @@ test('CONVERGENCE actual component identities, regional lifecycle and reload',as
   expect(r.cockpit.active).toBe(0);return r;
  };
  try{
-  await page.goto('/play/?mode=marrow&rideProfile=convergence&tourRegion=iliac');await page.bringToFront();
+  await page.goto('/play/?mode=marrow');await page.bringToFront();
   let prior=null;
   for(const [id,axis,match] of destinations){
    if(prior)await page.getByRole('combobox',{name:'WORLD TOUR region'}).selectOption(id);
@@ -31,6 +31,6 @@ test('CONVERGENCE actual component identities, regional lifecycle and reload',as
    await send(b,'up',2,u,v-30);await send(a,'cancel',1,x,y);await expect.poll(async()=>(await read()).cockpit.active).toBe(0);
    prior=await read();evidence.push({phase:'ride',id,report:prior,trace:await page.evaluate(()=>window.__MARROW__.exportAnchor())});await page.screenshot({path:info.outputPath(id+'.png')});
   }
-  await page.reload();await page.bringToFront();await report('cranial',3,destinations.at(-1)[2]);
+  await page.reload();await page.bringToFront();await report('lumbar',0,destinations.at(-1)[2]);
  }finally{evidence.push({phase:'final',report:await read()});writeFileSync(info.outputPath('convergence-evidence.json'),JSON.stringify(evidence,null,2));}
 });
