@@ -34,3 +34,14 @@ test('CONVERGENCE actual component identities, regional lifecycle and reload',as
   await page.reload();await page.bringToFront();await report('lumbar',0,destinations.at(-1)[2]);
  }finally{evidence.push({phase:'final',report:await read()});writeFileSync(info.outputPath('convergence-evidence.json'),JSON.stringify(evidence,null,2));}
 });
+
+test('ordinary non-MARROW and explicit historical routes remain separate',async({page})=>{
+ await page.goto('/play/');
+ await expect(page).toHaveURL(/\/atlas\//);
+ expect(new URL(page.url()).searchParams.get('mode')).not.toBe('marrow');
+ expect(new URL(page.url()).searchParams.has('rideProfile')).toBe(false);
+ await page.goto('/play/?mode=marrow&rideProfile=historical&cockpit=1&thumb=riptide&touch=field');
+ await expect(page).toHaveURL(/\/atlas\//);
+ const p=new URL(page.url()).searchParams;
+ expect(p.get('rideProfile')).toBe('historical');expect(p.get('thumb')).toBe('riptide');expect(p.has('worldTour')).toBe(false);
+});

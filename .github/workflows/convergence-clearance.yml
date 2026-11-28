@@ -1,0 +1,70 @@
+name: CONVERGENCE controlled product gate
+on:
+  push:
+    branches: ['research/marrow-convergence-001']
+    paths:
+      - 'assets/atlas/marrow*.js'
+      - 'assets/atlas/atlas-controller.js'
+      - 'assets/atlas/atlas-renderer.js'
+      - 'atlas/index.html'
+      - 'play/index.html'
+      - 'nexus/contract.mjs'
+      - 'nexus/launcher.mjs'
+      - 'experiments/world-tour/**'
+      - 'experiments/hairpin/vector/velocity/ride-asset.mjs'
+      - 'tests/marrow*.mjs'
+      - '.github/workflows/convergence-clearance.yml'
+permissions:
+  contents: read
+concurrency:
+  group: convergence-product-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --test tests/marrow-profile.test.mjs tests/marrow-recoil.test.mjs tests/marrow-tangent.test.mjs tests/marrow-calm.test.mjs tests/marrow-anchor.test.mjs
+          echo 'e64ef983520090af7b07b2e3f67e6fc365a615b17d5ba457faf2039f3920fb66  experiments/hairpin/vector/velocity/generated/VECTOR-005-VELOCITY-20000.glb' | sha256sum -c -
+  browser:
+    if: contains(github.event.head_commit.message, '[qualify convergence]')
+    needs: unit
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.0-noble
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [desktop-chromium, webkit-mobile]
+    steps:
+      - name: Install git LFS before source checkout
+        run: apt-get update -qq && apt-get install -y -qq git-lfs
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - name: Verify exact immutable source
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo 'e64ef983520090af7b07b2e3f67e6fc365a615b17d5ba457faf2039f3920fb66  experiments/hairpin/vector/velocity/generated/VECTOR-005-VELOCITY-20000.glb' | sha256sum -c -
+      - run: npx playwright test tests/marrow-convergence.spec.mjs --project=${{ matrix.project }} --workers=1 --retries=0
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: convergence-${{ matrix.project }}-${{ github.sha }}
+          path: |
+            test-results/
+            artifacts/results.json
+          if-no-files-found: warn

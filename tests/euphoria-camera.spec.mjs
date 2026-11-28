@@ -7,7 +7,7 @@ const samples=[
 ];
 test('EUPHORIA recorded WebKit cavity poses on actual anatomy',async({page},info)=>{
  test.setTimeout(180000);
- await page.goto('/play/?mode=marrow&vehicle=vector');await page.bringToFront();
+ await page.goto('/play/?mode=marrow&rideProfile=historical&vehicle=vector');await page.bringToFront();
  await expect(page.locator('#marrow-hud')).toBeVisible({timeout:120000});
  const result=await page.evaluate(samples=>window.__MARROW__.qualifyCamera(samples,390,664),samples);
  fs.writeFileSync(info.outputPath('euphoria-recorded-anatomy.json'),JSON.stringify(result,null,2));
