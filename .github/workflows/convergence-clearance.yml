@@ -57,7 +57,7 @@ jobs:
       - run: npm install --no-audit --no-fund
       - name: Verify exact immutable source
         run: |
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)" = "$GITHUB_SHA"
           echo 'e64ef983520090af7b07b2e3f67e6fc365a615b17d5ba457faf2039f3920fb66  experiments/hairpin/vector/velocity/generated/VECTOR-005-VELOCITY-20000.glb' | sha256sum -c -
       - run: npx playwright test tests/marrow-convergence.spec.mjs --project=${{ matrix.project }} --workers=1 --retries=0
       - if: always()
