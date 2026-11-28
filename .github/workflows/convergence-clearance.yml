@@ -13,9 +13,11 @@ on:
       - 'experiments/world-tour/**'
       - 'experiments/hairpin/vector/velocity/ride-asset.mjs'
       - 'tests/marrow*.mjs'
+      - 'scripts/qualify_fluidity.mjs'
       - '.github/workflows/convergence-clearance.yml'
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: convergence-product-${{ github.sha }}
   cancel-in-progress: false
@@ -31,10 +33,10 @@ jobs:
         with:
           node-version: '22'
       - run: |
-          node --test tests/marrow-profile.test.mjs tests/marrow-recoil.test.mjs tests/marrow-tangent.test.mjs tests/marrow-calm.test.mjs tests/marrow-anchor.test.mjs
+          node --test tests/marrow-profile.test.mjs tests/marrow-recoil.test.mjs tests/marrow-tangent.test.mjs tests/marrow-calm.test.mjs tests/marrow-anchor.test.mjs tests/marrow-fluidity.test.mjs
           echo 'e64ef983520090af7b07b2e3f67e6fc365a615b17d5ba457faf2039f3920fb66  experiments/hairpin/vector/velocity/generated/VECTOR-005-VELOCITY-20000.glb' | sha256sum -c -
   browser:
-    if: contains(github.event.head_commit.message, '[qualify convergence]')
+    if: contains(github.event.head_commit.message, '[qualify convergence]') || contains(github.event.head_commit.message, '[qualify fluidity]')
     needs: unit
     runs-on: ubuntu-latest
     container:
@@ -59,7 +61,10 @@ jobs:
         run: |
           test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)" = "$GITHUB_SHA"
           echo 'e64ef983520090af7b07b2e3f67e6fc365a615b17d5ba457faf2039f3920fb66  experiments/hairpin/vector/velocity/generated/VECTOR-005-VELOCITY-20000.glb' | sha256sum -c -
-      - run: npx playwright test tests/marrow-convergence.spec.mjs --project=${{ matrix.project }} --workers=1 --retries=0
+      - if: contains(github.event.head_commit.message, '[qualify convergence]')
+        run: npx playwright test tests/marrow-convergence.spec.mjs --project=${{ matrix.project }} --workers=1 --retries=0
+      - if: contains(github.event.head_commit.message, '[qualify fluidity]')
+        run: npx playwright test tests/marrow-fluidity.spec.mjs --project=${{ matrix.project }} --workers=1 --retries=0
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -67,4 +72,33 @@ jobs:
           path: |
             test-results/
             artifacts/results.json
+          if-no-files-found: warn
+  replay:
+    if: contains(github.event.head_commit.message, '[qualify fluidity]')
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: convergence-desktop-chromium-92040946a8eb6347601e4f514d209f8674506b23
+          run-id: 46197120183
+          github-token: ${{ github.token }}
+          path: baseline
+      - name: Equivalent reconstructed input and sampled full-vehicle crossings
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node --max-old-space-size=6144 scripts/qualify_fluidity.mjs "$(find baseline -name convergence-evidence.json -print -quit)"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fluidity-comparison-${{ github.sha }}
+          path: fluidity-results/
           if-no-files-found: warn

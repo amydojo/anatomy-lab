@@ -12,6 +12,7 @@ function entry(url,request){
  if(request.get('rideProfile')!=='historical'){
   url.searchParams.set('mode','marrow');
   if(request.has('tourRegion'))url.searchParams.set('tourRegion',request.get('tourRegion'));
+  if(request.get('rideRefinement')==='fluidity')url.searchParams.set('rideRefinement','fluidity');
   return canonical(url.searchParams);
  }
  // Explicit historical opt-out retains prior comparison allowlist.
