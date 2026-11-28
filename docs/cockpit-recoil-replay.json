@@ -1,0 +1,228 @@
+{
+  "results": [
+    {
+      "name": "independent thumb channels, neutral recontact, no implicit lift",
+      "pass": true
+    },
+    {
+      "name": "right and up handles yield corresponding projected world headings",
+      "pass": true
+    },
+    {
+      "name": "edge-on handle preserves prior heading without flip",
+      "pass": true
+    },
+    {
+      "name": "bounded rate and continuous response on flat, preview bounded",
+      "pass": true
+    },
+    {
+      "name": "explicit lift only, release stops authority, no repeated launch while held",
+      "pass": true
+    },
+    {
+      "name": "deliberate retreat waits for pivot, releases to neutral",
+      "pass": true
+    },
+    {
+      "name": "matched fixture keeps framing and no implicit flight",
+      "pass": true
+    },
+    {
+      "name": "bounded retreat attempts recovery using actual contact solver",
+      "pass": true
+    },
+    {
+      "name": "independent acquisition, carving cannot accelerate",
+      "pass": true
+    },
+    {
+      "name": "flow alone responds to 15px and ignores horizontal travel",
+      "pass": true
+    },
+    {
+      "name": "matched independent axes and release of either contact",
+      "pass": true
+    },
+    {
+      "name": "bounded jitter and finite steering hold",
+      "pass": true
+    },
+    {
+      "name": "differential common mode and opposite mode isolated",
+      "pass": true
+    },
+    {
+      "name": "cancel, duplicate role, third contact and rapid recontact are neutral",
+      "pass": true
+    },
+    {
+      "name": "three matched flat-surface comparisons retain CONTACT OPTICAL and neutral coast",
+      "pass": true
+    },
+    {
+      "name": "ANCHOR camera-only variants produce identical physical trajectories",
+      "pass": true
+    },
+    {
+      "name": "ORBIT and CONTACT hold orientation on unoccluded flat surface",
+      "pass": true
+    },
+    {
+      "name": "SOFT follows without camera-to-physics feedback",
+      "pass": true
+    },
+    {
+      "name": "screen comparison remains finite and retains attachment",
+      "pass": true
+    },
+    {
+      "name": "edge-on screen projection preserves transported heading instead of flipping",
+      "pass": true
+    },
+    {
+      "name": "CONTACT optical retains bounded screen tracking while eliminating offset ray toggles",
+      "pass": true
+    },
+    {
+      "name": "two fingers arm without drive; midpoint translation builds propulsion only",
+      "pass": true
+    },
+    {
+      "name": "rotation about midpoint produces heading but no propulsion",
+      "pass": true
+    },
+    {
+      "name": "paired translation and rotation retain independent channels",
+      "pass": true
+    },
+    {
+      "name": "separation changes do not generate drive or heading",
+      "pass": true
+    },
+    {
+      "name": "release one foot neutralizes, remaining finger cannot propel, recontact starts neutral",
+      "pass": true
+    },
+    {
+      "name": "crossing singularity neutralizes and re-arms without a heading jump",
+      "pass": true
+    },
+    {
+      "name": "third contact rejected, cancellation clears pair, no flight even at saturation",
+      "pass": true
+    },
+    {
+      "name": "surface replay translates and carves with no automatic flight",
+      "pass": true
+    },
+    {
+      "name": "projected points follow articulated front and rear poses and viewport offsets",
+      "pass": true
+    },
+    {
+      "name": "direct targets remain at actual projection; guide explicit if too close or out of frame",
+      "pass": true
+    },
+    {
+      "name": "acquisition rejects off-deck contact and locks targets after first foot",
+      "pass": true
+    },
+    {
+      "name": "explicit projected foot identity survives inverted deck and reverse touch order",
+      "pass": true
+    },
+    {
+      "name": "partial release exposes missing footprint relative to surviving finger; neutral recontact",
+      "pass": true
+    },
+    {
+      "name": "resting camera composition enlarges deck without altering heading or physical state",
+      "pass": true
+    },
+    {
+      "name": "ordinary brake cannot initiate withdrawal without observed blockage",
+      "pass": true
+    },
+    {
+      "name": "withdraw requires blocked grip, strong brake, near zero and dwell",
+      "pass": true
+    },
+    {
+      "name": "withdraw recovers using exact contact without a turnaround or launch",
+      "pass": true
+    },
+    {
+      "name": "lateral rider escape and explicit retreat remain available",
+      "pass": true
+    },
+    {
+      "name": "missing history cannot authorize displacement or launch",
+      "pass": true
+    }
+  ],
+  "data": [
+    {
+      "mode": "retreat",
+      "blocked": 206,
+      "first": 1.6833333333333333,
+      "displacement": 0.01202795782128574,
+      "headingChange": 3.0558723712975073,
+      "maxSpeed": 0.07575302198793084,
+      "flights": 0,
+      "status": null,
+      "releaseSpeed": 0.0005104198471752327,
+      "ride": 0.026778597767329076
+    },
+    {
+      "mode": "back",
+      "blocked": 206,
+      "first": 0.5583333333333333,
+      "displacement": 0.021687682629979433,
+      "headingChange": 0,
+      "maxSpeed": 0.04470393835720101,
+      "flights": 0,
+      "status": {
+        "attempt": 1,
+        "active": false,
+        "stopping": true,
+        "completed": true,
+        "history": 29,
+        "target": [
+          0,
+          0.011,
+          -0.09480506707933069
+        ],
+        "steps": 80,
+        "resistance": 0.028948700448647453,
+        "blocked": false,
+        "requested": true
+      },
+      "releaseSpeed": 0,
+      "ride": 0.021694993929433984
+    },
+    {
+      "mode": "lateral",
+      "blocked": 206,
+      "first": 1.6916666666666667,
+      "displacement": 0.01273431893364838,
+      "headingChange": 1.5707855258089336,
+      "maxSpeed": 0.10088408778877936,
+      "flights": 0,
+      "status": {
+        "attempt": null,
+        "active": false,
+        "stopping": false,
+        "completed": false,
+        "history": 32,
+        "target": null,
+        "steps": 0,
+        "resistance": 8.468308037473075e-8,
+        "blocked": false,
+        "requested": false
+      },
+      "releaseSpeed": 0.0006797516365718787,
+      "ride": 0.0323639222102106
+    }
+  ]
+}

@@ -140,3 +140,6 @@
 .tangent-ribbon{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;overflow:hidden}.tangent-ribbon path{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .tangent-intent{stroke:#dfff70;stroke-width:2;stroke-dasharray:4 5;opacity:.72}.tangent-travel{stroke:#a7caff;stroke-width:1.5;opacity:.4}.cockpit[data-blocked=true] .tangent-intent{stroke:#f0be83}
 @media(orientation:landscape){.cockpit[data-thumb=tangent] .riptide-zone{height:72%;width:42%}.tangent-dock{bottom:calc(48px + env(safe-area-inset-bottom,0px))}.tangent-status{bottom:calc(20px + env(safe-area-inset-bottom,0px))}.tangent-recovery{bottom:calc(48px + env(safe-area-inset-bottom,0px))}}
+
+/* RECOIL: state-correlated resistance, never a simulated collision animation. */
+.cockpit[data-recoil=true][data-resistance=true] .tangent-status{color:#f3c48b}.cockpit[data-recoil=true][data-resistance=true] .riptide-zone[data-role=flow] .tangent-envelope{border-color:#f3c48b;box-shadow:inset 0 0 calc(12px * var(--recoil-resistance,0)) #f3c48b45}.cockpit[data-recoil=true][data-withdraw=true] .riptide-zone[data-role=flow] .tangent-envelope{border-color:#a7caff;background:#a7caff19}
