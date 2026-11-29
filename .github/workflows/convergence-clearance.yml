@@ -305,3 +305,43 @@ jobs:
           name: compliance-motion-${{ github.sha }}
           path: compliance-motion-results/
           if-no-files-found: error
+  compliance-positive-reference:
+    if: contains(github.event.head_commit.message, '[verify positive geometry]')
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: fluidity-recovery-*-4f395dc8c99a643ba977e9dfe84ac94cda4198d6
+          run-id: 46208683980
+          github-token: ${{ github.token }}
+          path: regional
+          merge-multiple: true
+      - run: |
+          node --check scripts/qualify_compliance_geometry.mjs
+          mkdir -p compliance-geometry-results
+          fail=0
+          for spec in 'cranial 960' 'lumbar 600' 'vertebral 1320'; do
+            read -r region step <<< "$spec"
+            for variant in baseline candidate; do
+              file="$(find regional -path "*/$region/$variant-motion.json" -print -quit)"
+              timeout --kill-after=3s 30s node --max-old-space-size=6144 scripts/qualify_compliance_geometry.mjs positive-reference "$file" "$region" "$variant" "$step" || fail=1
+            done
+          done
+          file="$(find regional -path '*/cranial/baseline-motion.json' -print -quit)"
+          timeout --kill-after=3s 30s node --max-old-space-size=6144 scripts/qualify_compliance_geometry.mjs static-crossing "$file" cranial baseline 960 || fail=1
+          exit "$fail"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compliance-positive-reference-${{ github.sha }}
+          path: compliance-geometry-results/
+          if-no-files-found: error
