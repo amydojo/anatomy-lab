@@ -12,7 +12,7 @@ test('deliberate regional remount from TANGENT with held controls, cancel and ne
   if(region!=='cranial')await page.getByRole('combobox',{name:'WORLD TOUR region'}).selectOption(region);
   const initial=await ready(region);expect(initial.convergence.refinement).toBe('intention');expect(initial.convergence.sourceRegion).toBe(axis);expect(initial.camera.anchor.tracking).toBe('optical');await expect(open).toBeHidden();
   const g=await grip(10);await expect.poll(async()=>distance((await read()).simulation.p,initial.simulation.p),{timeout:25000}).toBeGreaterThan(.003);expect((await read()).simulation.remounts).toBe(initial.simulation.remounts);
-  await menu.locator('summary').click();await expect(open).toBeVisible();await expect.poll(async()=>(await read()).cockpit.active).toBe(0);
+  await menu.locator(':scope > summary').click();await expect(open).toBeVisible();await expect.poll(async()=>(await read()).cockpit.active).toBe(0);
   await open.click();await expect(apply).toBeVisible();await cancel.click();await expect(apply).toBeHidden();expect((await read()).simulation.remounts).toBe(initial.simulation.remounts);
   await open.click();await page.screenshot({path:info.outputPath(region+'-confirm.png')});await apply.click();await expect(menu).not.toHaveAttribute('open','');await expect.poll(async()=>(await read()).simulation.remounts).toBe(initial.simulation.remounts+1);
   // Stale moves without new pointerdown cannot reacquire either channel.
