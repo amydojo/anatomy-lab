@@ -17,6 +17,7 @@ on:
       - 'scripts/qualify_fluidity_recovery.mjs'
       - 'scripts/qualify_cranial_recovery.mjs'
       - 'scripts/qualify_cranial_escape_study.mjs'
+      - 'scripts/qualify_compliance_geometry.mjs'
       - '.github/workflows/convergence-clearance.yml'
 permissions:
   contents: read
@@ -222,4 +223,52 @@ jobs:
         with:
           name: cranial-escape-study-${{ github.sha }}
           path: cranial-escape-study/
+          if-no-files-found: error
+  compliance-geometry:
+    if: contains(github.event.head_commit.message, '[qualify compliance]')
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: cranial-escape-study-9586188fa2630d27668a1be5d7eef144a9c21739
+          run-id: 46210077717
+          github-token: ${{ github.token }}
+          path: cranial-study
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: fluidity-recovery-*-4f395dc8c99a643ba977e9dfe84ac94cda4198d6
+          run-id: 46208683980
+          github-token: ${{ github.token }}
+          path: regional
+          merge-multiple: true
+      - name: Independent static and regional geometry
+        run: |
+          node --check scripts/qualify_compliance_geometry.mjs
+          mkdir -p compliance-geometry-results
+          fail=0
+          for mode in static full-reference; do
+            timeout --kill-after=3s 45s node --max-old-space-size=6144 scripts/qualify_compliance_geometry.mjs "$mode" cranial-study/report.json || fail=1
+          done
+          for region in cranial iliac dorsal costal vertebral lumbar; do
+            for variant in baseline candidate; do
+              file="$(find regional -path "*/$region/$variant-motion.json" -print -quit)"
+              test -n "$file" || { fail=1; continue; }
+              timeout --kill-after=3s 20s node --max-old-space-size=6144 scripts/qualify_compliance_geometry.mjs regional "$file" "$region" "$variant" || fail=1
+            done
+          done
+          exit "$fail"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compliance-geometry-${{ github.sha }}
+          path: compliance-geometry-results/
           if-no-files-found: error
