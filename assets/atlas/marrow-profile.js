@@ -7,6 +7,7 @@ function canonical(p){
  if(r!=='cranial'||!['coupled','rhythmic'].includes(p.get('torsion')))p.delete('torsion');
  if(!['precision','linkage','embodiment'].includes(p.get('instrument'))||r!=='cranial'&&['linkage','embodiment'].includes(p.get('instrument')))p.delete('instrument');
  if(r!=='cranial'||p.get('instrument')!=='embodiment'||p.get('feedback')!=='calibrated')p.delete('feedback');
+ if(r!=='cranial'||p.get('instrument')!=='embodiment'||p.get('torsion')!=='rhythmic'||p.get('rideRefinement')!=='intention'||p.get('magneticRelease')!=='impulse')p.delete('magneticRelease');
  if(p.get('cameraRefinement')!=='lookahead')p.delete('cameraRefinement');
  for(const k of ["terrain","flow","kinesisRoute","stance","footprint","cockpitVersion","presenceResume","fieldCamera","fieldLook","liftMapping","resistance"])p.delete(k);
  return true;
@@ -19,6 +20,7 @@ function entry(url,request){
   if(request.get('cameraRefinement')==='lookahead')url.searchParams.set('cameraRefinement','lookahead');
   if(['coupled','rhythmic'].includes(request.get('torsion')))url.searchParams.set('torsion',request.get('torsion'));
   if(['precision','linkage','embodiment'].includes(request.get('instrument')))url.searchParams.set('instrument',request.get('instrument'));
+  if(request.get('magneticRelease')==='impulse')url.searchParams.set('magneticRelease','impulse');
   if(request.get('feedback')==='calibrated')url.searchParams.set('feedback','calibrated');
   if(['fluidity','intention'].includes(request.get('rideRefinement')))url.searchParams.set('rideRefinement',request.get('rideRefinement'));
   return canonical(url.searchParams);

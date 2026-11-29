@@ -221,3 +221,8 @@
 #atlas-stage.marrow-touch-isolated :where(canvas,.stage-wash,.stage-meta,.hotspots,.cockpit .riptide-zone,.cockpit-legacy-look,.tangent-ribbon,.kinetic-linkage){touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 #atlas-stage.marrow-touch-isolated :where(.flow-menu,.cockpit-settings,.cockpit-research){touch-action:pan-y;-webkit-touch-callout:default}
 #atlas-stage.marrow-touch-isolated :where(input,textarea,[contenteditable=true]){-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+
+/* IMPULSE: contextual cue only; no permanent flight or retreat controls. */
+.cockpit[data-impulse=true] .impulse-hint{padding:5px 8px;border-radius:8px;background:#12181cbb;color:#e6f1ff;font:600 10px system-ui;letter-spacing:.05em;pointer-events:none}
+.body-instrument [data-body=impulse]{stroke:#b7d8ff;stroke-width:2.5}
+#atlas-stage.marrow-touch-isolated :where(.stage-wash,.stage-meta,.hotspots,.cockpit,.riptide-zones,.tangent-ribbon,.body-instrument):not(.flow-menu){-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}

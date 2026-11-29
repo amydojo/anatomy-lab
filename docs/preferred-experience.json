@@ -316,7 +316,7 @@
       }
     },
     "impulse": {
-      "status": "offline only; physical Safari P0 prerequisite",
+      "status": "restricted opt-in implementation; browser gate pending; physical Safari not accepted",
       "trace": {
         "sha256": "1f2d072d2b98af92faa07eec470bbb9e085086679515381fbc57fe4c298884da",
         "samples": 900,
@@ -397,6 +397,36 @@
           "swept": "not qualified"
         },
         "limitations": "Single reconstructed reference obstruction, synthetic gestures; no proof of intended tap versus stationary blocked reacquisition; previous 603-step prelude failure and incomplete overtravel dwell preserved; tap-hold best onward movement in this comparison, not complete recovery; no activation"
+      },
+      "confirmedHold": {
+        "checkpoint": "6813ad51963a23899f0b2d46b759396108bdbe0f",
+        "workflow": 46307601035,
+        "artifact": 15328647748,
+        "recognizer": "tap confirmation followed by stationary hold, retained obstruction location",
+        "negativeCases": 11,
+        "flightCount": 1,
+        "landings": 1,
+        "activationSteps": 45,
+        "flightSeconds": 1.1083333333333334,
+        "onwardNet": 0.1502645523337025,
+        "onwardBlocked": 0,
+        "heldHeadingChange": 1.9363485279253643,
+        "geometry": {
+          "intervals": 418,
+          "checks": 1672,
+          "passed": 1672,
+          "conditional": true
+        },
+        "priorFailure": {
+          "checkpoint": "4221adc45e0c767f10c366cff1ab31bbef8dc154",
+          "workflow": 46307445798,
+          "flightCount": 0,
+          "firstCrossing": {
+            "step": 1168,
+            "pairs": 46
+          }
+        },
+        "status": "targeted numerical and conditional geometry passed; physical Safari outstanding; opt-in browser qualification"
       }
     }
   },
@@ -406,7 +436,7 @@
     "disableActiveComparison": "coordinate with operator and other workstream; record reason and rollback",
     "scope": "cranial experimental only"
   },
-  "next": "Physical iPhone Safari P0 test; preserve original RHYTHM and calibrated EMBODIMENT. Offline IMPULSE tap-hold promising but not qualified. Resolve ambiguity and swept capture/onward clearance before activation.",
+  "next": "Qualify opt-in IMPULSE live gesture, capture, remount and native gesture suppression; physical iPhone Safari acceptance required before any default promotion.",
   "comparisons": {
     "precision": {
       "mode": "marrow",
