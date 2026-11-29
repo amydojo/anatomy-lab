@@ -143,3 +143,23 @@
 
 /* RECOIL: state-correlated resistance, never a simulated collision animation. */
 .cockpit[data-recoil=true][data-resistance=true] .tangent-status{color:#f3c48b}.cockpit[data-recoil=true][data-resistance=true] .riptide-zone[data-role=flow] .tangent-envelope{border-color:#f3c48b;box-shadow:inset 0 0 calc(12px * var(--recoil-resistance,0)) #f3c48b45}.cockpit[data-recoil=true][data-withdraw=true] .riptide-zone[data-role=flow] .tangent-envelope{border-color:#a7caff;background:#a7caff19}
+
+/* Opt-in visual instrument; acquisition and input mathematics untouched. */
+.cockpit[data-instrument=precision] .tangent-dock{width:80px;height:80px;background:#14171be8;border:1px solid #d9ed9b;color:#d9ed9b;box-shadow:0 0 0 1px #111;bottom:calc(48px + env(safe-area-inset-bottom,0px))}
+.cockpit[data-instrument=precision] .tangent-dock svg{width:54px;height:54px;pointer-events:none}
+.cockpit[data-instrument=precision] [data-role=flow] .tangent-dock{color:#b7d8ff;border-color:#b7d8ff}
+.cockpit[data-instrument=precision] .riptide-label{background:#14171bea;border-radius:12px;padding:4px 9px;color:#fff;text-shadow:none;font-size:11px}
+.cockpit[data-instrument=precision] .tangent-envelope{background:#14171bc9;border:1px solid #d9ed9b;box-shadow:0 0 0 1px #111}
+.cockpit[data-instrument=precision] .tangent-envelope b:after{content:'';position:absolute;right:-4px;top:-4px;width:8px;height:8px;border-radius:50%;border:1px solid currentColor;background:#15191b}
+.cockpit[data-instrument=precision] .instrument-neutral{position:absolute;width:6px;height:6px;left:calc(50% - 3px);top:calc(50% - 3px);border-radius:50%;background:#fff;pointer-events:none}
+.cockpit[data-instrument=precision] [data-role=flow] .tangent-envelope{background:#14171be6;border-color:#b7d8ff}
+.cockpit[data-instrument=precision] .instrument-energy{position:absolute;bottom:calc(135px + env(safe-area-inset-bottom,0px));left:calc(50% - 36px);width:72px;height:7px;background:#14171be8;border:1px solid #a4a5aa;border-radius:8px;overflow:hidden;pointer-events:none}
+.cockpit[data-instrument=precision] .instrument-energy span,.cockpit[data-instrument=precision] .instrument-energy b{position:absolute;top:0;height:100%;left:50%;width:calc(50% * var(--riptide-power,0));background:#b7d8ff}
+.cockpit[data-instrument=precision] .instrument-energy b{left:auto;right:50%;width:calc(50% * var(--riptide-brake,0));background:#edb682}
+.cockpit[data-instrument=precision] .instrument-energy:after{content:'';position:absolute;left:50%;width:1px;height:100%;background:#fff}
+.cockpit[data-instrument=precision] .tangent-status{bottom:calc(158px + env(safe-area-inset-bottom,0px));left:50%;right:auto;transform:translateX(-50%);white-space:nowrap;background:#14171bf2;border:1px solid #ffffff38;border-radius:12px;padding:6px 10px;color:#fff;text-shadow:none;font-size:10px}
+.cockpit[data-instrument=precision] .tangent-intent{stroke:#d9ed9b;stroke-width:2;stroke-dasharray:3 4;opacity:1;filter:drop-shadow(0 0 1px #111)}
+.cockpit[data-instrument=precision] .tangent-travel{stroke:#b7d8ff;opacity:.55}
+.cockpit[data-instrument=precision] .instrument-accepted{stroke:white;stroke-width:2.5;filter:drop-shadow(0 0 1px #111)}
+#marrow-hud[data-instrument=precision]>div:first-of-type small,#marrow-hud[data-instrument=precision]>div:first-of-type h1,#marrow-hud[data-instrument=precision] #marrow-status{display:none}
+@media(orientation:landscape){.cockpit[data-instrument=precision] .tangent-dock{bottom:calc(34px + env(safe-area-inset-bottom,0px))}.cockpit[data-instrument=precision] .instrument-energy{bottom:calc(119px + env(safe-area-inset-bottom,0px))}.cockpit[data-instrument=precision] .tangent-status{bottom:calc(14px + env(safe-area-inset-bottom,0px))}}
