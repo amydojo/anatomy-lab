@@ -49,7 +49,7 @@ jobs:
           node --test tests/marrow-profile.test.mjs tests/marrow-recoil.test.mjs tests/marrow-tangent.test.mjs tests/marrow-calm.test.mjs tests/marrow-anchor.test.mjs tests/marrow-fluidity.test.mjs tests/marrow-intention.test.mjs
           echo 'e64ef983520090af7b07b2e3f67e6fc365a615b17d5ba457faf2039f3920fb66  experiments/hairpin/vector/velocity/generated/VECTOR-005-VELOCITY-20000.glb' | sha256sum -c -
   browser:
-    if: contains(github.event.head_commit.message, '[qualify convergence]') || contains(github.event.head_commit.message, '[qualify fluidity]') || contains(github.event.head_commit.message, '[qualify intention]') || contains(github.event.head_commit.message, '[qualify remount]') || contains(github.event.head_commit.message, '[qualify instrument]') || contains(github.event.head_commit.message, '[qualify lookahead]') || contains(github.event.head_commit.message, '[qualify combined instrument]')
+    if: contains(github.event.head_commit.message, '[qualify convergence]') || contains(github.event.head_commit.message, '[qualify fluidity]') || contains(github.event.head_commit.message, '[qualify intention]') || contains(github.event.head_commit.message, '[qualify remount]') || contains(github.event.head_commit.message, '[qualify instrument]') || contains(github.event.head_commit.message, '[qualify lookahead]') || contains(github.event.head_commit.message, '[qualify combined instrument]') || contains(github.event.head_commit.message, '[qualify rhythm]')
     needs: unit
     runs-on: ubuntu-latest
     container:
@@ -80,6 +80,8 @@ jobs:
         run: npx playwright test tests/marrow-fluidity.spec.mjs --project=${{ matrix.project }} --workers=1 --retries=0
       - if: contains(github.event.head_commit.message, '[qualify intention]')
         run: npx playwright test tests/marrow-intention.spec.mjs --project=${{ matrix.project }} --workers=1 --retries=0
+      - if: contains(github.event.head_commit.message, '[qualify rhythm]')
+        run: npx playwright test tests/marrow-rhythm.spec.mjs --project=${{ matrix.project }} --workers=1 --retries=0
       - if: contains(github.event.head_commit.message, '[qualify combined instrument]')
         run: npx playwright test tests/marrow-combined.spec.mjs --project=${{ matrix.project }} --workers=1 --retries=0
       - if: contains(github.event.head_commit.message, '[qualify lookahead]')

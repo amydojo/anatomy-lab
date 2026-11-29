@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "authority": "CONVERGENCE #65",
+  "recorded": "2026-11-28",
+  "reference": "96b482a14727585d6073b490ebfc7a56b581acdd",
+  "supersedes": "ff3f17ba10ca6802f8ca3fb0d04c868368aaa0f9",
+  "preference": {
+    "source": "Explicit operator acceptance correction",
+    "combinedVisualCamera": "feels better",
+    "expression": "RHYTHM most enjoyable; greatest perceived directional control",
+    "status": "positive physical preference, not full acceptance"
+  },
+  "preferred": {
+    "mode": "marrow",
+    "tourRegion": "cranial",
+    "rideRefinement": "intention",
+    "instrument": "precision",
+    "cameraRefinement": "lookahead",
+    "torsion": "rhythmic",
+    "recoil": true,
+    "remount": "explicit-entry-reset",
+    "vehicle": "VECTOR 005 / AFTERBURN",
+    "continuousFlight": false
+  },
+  "qualification": {
+    "historicalRhythm": {
+      "unit": 46234076543,
+      "physicalPreference": "confirmed by operator",
+      "browser": "restoration gate required",
+      "geometry": "not fully qualified"
+    },
+    "combinedBaseline": {
+      "workflow": 46234292014,
+      "browser": "passed"
+    },
+    "remount": {
+      "workflow": 46231148900,
+      "browser": "passed"
+    },
+    "torsionNumerical": {
+      "workflow": 46234292014,
+      "result": "limited isolated gain; preserve failures"
+    },
+    "rhythmAblation": {
+      "checkpoint": "e1f33ca6d3a9cc35fb3e75c742f0672851d179fe",
+      "workflow": 46235902373,
+      "status": "execution evidence pending"
+    },
+    "geometry": "sampled intersections and incomplete empty crop verification; no swept acceptance",
+    "completeProduct": "pending"
+  },
+  "governance": {
+    "defaultPromotion": false,
+    "productionPromotion": false,
+    "disableActiveComparison": "coordinate with operator and other workstream; record reason and rollback",
+    "scope": "cranial experimental only"
+  },
+  "next": "offline continuous two-thumb deliberate lift study; no change to calibration or live flight until separately qualified"
+}

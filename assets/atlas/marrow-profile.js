@@ -4,7 +4,7 @@ function canonical(p){
  if(p.get("mode")!=="marrow"||p.get("rideProfile")==="historical")return false;
  const regions={cranial:3,iliac:0,costal:1,dorsal:1,vertebral:1,lumbar:0},r=Object.hasOwn(regions,p.get("tourRegion"))?p.get("tourRegion"):"cranial";
  for(const [k,v] of Object.entries({mode:"marrow",rideProfile:"convergence",worldTour:"1",tourRegion:r,source:"axis",axisMode:"regional",axisRegion:String(regions[r]),expedition:"1",nexus:"1",essence:"1",presence:"1",gravity:"1",vehicle:"vector",resolution:"auto",cockpit:"1",touch:"field",fieldSteering:"calm",thumb:"tangent",elastic:"recoil",anchor:"contact",contactTracking:"optical",anchorSteering:"screen",cockpitUI:"bare",steering:"vehicle"}))p.set(k,v);
- p.delete('torsion'); // EXPRESSION research held until matched terrain acceptance.
+ if(r!=='cranial'||!['coupled','rhythmic'].includes(p.get('torsion')))p.delete('torsion');
  if(p.get('instrument')!=='precision')p.delete('instrument');
  if(p.get('cameraRefinement')!=='lookahead')p.delete('cameraRefinement');
  for(const k of ["terrain","flow","kinesisRoute","stance","footprint","cockpitVersion","presenceResume","fieldCamera","fieldLook","liftMapping","resistance"])p.delete(k);
@@ -16,7 +16,7 @@ function entry(url,request){
   url.searchParams.set('mode','marrow');
   if(request.has('tourRegion'))url.searchParams.set('tourRegion',request.get('tourRegion'));
   if(request.get('cameraRefinement')==='lookahead')url.searchParams.set('cameraRefinement','lookahead');
-  // Torsion remains offline pending matched anatomy qualification.
+  if(['coupled','rhythmic'].includes(request.get('torsion')))url.searchParams.set('torsion',request.get('torsion'));
   if(request.get('instrument')==='precision')url.searchParams.set('instrument','precision');
   if(['fluidity','intention'].includes(request.get('rideRefinement')))url.searchParams.set('rideRefinement',request.get('rideRefinement'));
   return canonical(url.searchParams);
