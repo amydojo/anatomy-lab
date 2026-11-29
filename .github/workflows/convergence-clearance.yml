@@ -14,6 +14,7 @@ on:
       - 'experiments/hairpin/vector/velocity/ride-asset.mjs'
       - 'tests/marrow*.mjs'
       - 'scripts/qualify_fluidity.mjs'
+      - 'scripts/qualify_fluidity_recovery.mjs'
       - '.github/workflows/convergence-clearance.yml'
 permissions:
   contents: read
@@ -102,3 +103,62 @@ jobs:
           name: fluidity-comparison-${{ github.sha }}
           path: fluidity-results/
           if-no-files-found: warn
+  recover-fluidity:
+    if: contains(github.event.head_commit.message, '[recover fluidity]')
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        regions: ['cranial iliac', 'dorsal costal', 'vertebral lumbar']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: convergence-desktop-chromium-92040946a8eb6347601e4f514d209f8674506b23
+          run-id: 46197120183
+          github-token: ${{ github.token }}
+          path: baseline
+      - name: Check candidate and replay source identity
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git diff --exit-code dc31c0bf23deb1e151aec5e0e6653075de7eed5e HEAD -- assets/atlas/ experiments/ play/ atlas/
+          node --check scripts/qualify_fluidity_recovery.mjs
+      - name: Bounded regional motion and independent sampled geometry
+        env:
+          REGIONS: ${{ matrix.regions }}
+        run: |
+          trace="$(find baseline -name convergence-evidence.json -print -quit)"
+          test -n "$trace"
+          mkdir -p fluidity-results
+          fail=0
+          for region in $REGIONS; do
+            mkdir -p "fluidity-results/$region"
+            set +e
+            timeout --kill-after=5s 150s node --max-old-space-size=6144 scripts/qualify_fluidity_recovery.mjs "$trace" "$region" motion
+            motion=$?
+            geometry=125
+            if [ "$motion" -eq 0 ]; then
+              timeout --kill-after=5s 150s node --max-old-space-size=6144 scripts/qualify_fluidity_recovery.mjs "$trace" "$region" geometry
+              geometry=$?
+            fi
+            set -e
+            printf '{"motionExit":%s,"geometryExit":%s}\n' "$motion" "$geometry" > "fluidity-results/$region/exit.json"
+            if [ "$motion" -ne 0 ] || [ "$geometry" -ne 0 ]; then fail=1; fi
+          done
+          exit "$fail"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fluidity-recovery-${{ strategy.job-index }}-${{ github.sha }}
+          path: fluidity-results/
+          if-no-files-found: error
