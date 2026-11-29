@@ -44,45 +44,48 @@ function compare(g,r){for(const k of ['pairs','nearCoplanar','boundaryCandidates
 const out='expression-results';fs.mkdirSync(out,{recursive:true});const save=(n,x)=>{const f=path.join(out,n);fs.writeFileSync(f+'.tmp',JSON.stringify(x,null,2));fs.renameSync(f+'.tmp',f);};
 const data=JSON.parse(fs.readFileSync(process.argv[2],'utf8')),entry=data.find(x=>x.phase==='entry'&&x.id==='cranial'),ride=data.find(x=>x.phase==='ride'&&x.id==='cranial'),f=ride.trace.frames,first=f.findIndex(x=>x.intent.push>.1),seed={...f[first-1],id:entry.report.simulation.id},parts=regionParts(3);
 const unit=v=>mul(v,1/Math.max(1e-12,len(v))),add=(a,b)=>a.map((v,k)=>v+b[k]),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),quant=(a,q)=>{const b=a.filter(Number.isFinite).sort((x,y)=>x-y);return b.length?b[Math.floor((b.length-1)*q)]:null;};
-const report={assetSHA:SHA,manifestSHA:MANIFEST,sourceArtifact:15284043751,checkpoint:'96b482a14727585d6073b490ebfc7a56b581acdd',limitations:'Same original 30s reference prelude, branches at 8s and 18s. Fixed-step controller sampling with fixed screen basis; latency is simulation response, not physical touchscreen latency. Coupling from existing EXPRESSIVE TORSION only. No rhythmic execution. Sampled reference intersections do not establish swept clearance.',trials:[]};save('motion.json',report);
-for(const start of [960,2160])for(const mode of ['baseline','coupled']){
+const report={assetSHA:SHA,manifestSHA:MANIFEST,sourceArtifact:15284043751,checkpoint:'96b482a14727585d6073b490ebfc7a56b581acdd',limitations:'Same original 30s reference prelude, branches at 8s and 18s. Fixed-step controller sampling with fixed screen basis; latency is simulation response, not physical touchscreen latency. RHYTHM reference and propulsion-only ablation retain reference controller constants; continuous flight candidate is offline. Synthetic cadence, not measured operator cadence. Sampled reference intersections do not establish swept clearance.',trials:[]};save('motion.json',report);
+for(const start of [960,2160])for(const mode of ['baseline','coupled','rhythmic','propulsion-only','continuity']){
  const world=M.collision(parts,null,true),hit=world.ray(seed.p,mul(seed.contactNormal,-1),.03);if(!hit||hit.id!==seed.id)throw Error('seed mismatch');const up=unit(hit.normal),forward=unit(sub(seed.f,mul(up,dot(seed.f,up)))),right=unit(cross(forward,up)),basis=[...right,...forward,...up],sim=S.create(world,{...hit,forward}),kin=createKinetic(B);let c=C.createTangent({recoil:true}),pose=null;
  function preTick(){let i=C.merge(neutral,c.read(sim.s));if(i.mono){i.mono={...i.mono,screen:true};i.screenBasis=basis;}sim.advance(1/120,i);const v=sim.visual();pose=kin.update(v,M.boardMatrix(v),1/120,{hover:.00035});}
  const preRun=n=>{for(let j=0;j<n;j++)preTick();},move=(angle,power)=>{c.move(1,40*Math.sin(angle),-40*Math.cos(angle));c.move(2,0,-power);};
  c.down(1,'carve',0,0);c.down(2,'flow',0,0);move(Math.PI/4,41);preRun(603);move(3*Math.PI/4,41);preRun(357);
  if(start===2160){move(Math.PI/2,29);preRun(480);move(Math.PI/2,-41);preRun(240);c.up(2);c.up(1);c.down(3,'rise',0,0);preRun(60);c.up(3);c.down(1,'carve',0,0);c.move(1,40,0);preRun(420);c.up(1);}
  // New grip at identical state. Keep the existing solver and geometry, not an alternate movement domain.
- c=C.createTangent({recoil:true,expression:mode});c.down(11,'carve',0,0);c.down(12,'flow',100,0);
+ c=C.createTangent({recoil:true,expression:['propulsion-only','continuity'].includes(mode)?'rhythmic':mode,continuousFlight:mode==='continuity'});c.down(11,'carve',0,0);c.down(12,'flow',100,0);
  const initial=sim.report(),startPose=pose,phases=[],samples=[],trace=[];let priorV=initial.v.slice(),priorA=null,priorCurv=null,priorRate=null;
  const schedule=[['cruise',120],['gentle',180],['deep',180],['countersteer',180],['alternating',360],['brake',180],['release',120]];
+ schedule.splice(5,0,['opposed-rhythm',360]);if(mode==='continuity')schedule.splice(6,0,['lift-arm',60],['lift',72],['air-turn',120],['landing',360],['post-landing',240]);
  let clock=0;
- for(const [name,count] of schedule){const begin=sim.s.p.slice(),row={name,steps:count,blocked:0,ground:0,path:0,queries:0,errors:[],curvature:[],curvatureDelta:[],jerk:[],ms:[],tension:[],gain:[],actualRates:[],latencySteps:null,pushMismatch:0,unexpectedFlight:0};let baseHeading=sim.s.f.slice(),sign0=0;
+ for(const [name,count] of schedule){const begin=sim.s.p.slice(),row={name,steps:count,blocked:0,ground:0,path:0,queries:0,errors:[],curvature:[],curvatureDelta:[],jerk:[],ms:[],tension:[],gain:[],actualRates:[],latencySteps:null,pushMismatch:0,bonus:[],coordinated:0,unexpectedFlight:0,landings:0};let baseHeading=sim.s.f.slice(),sign0=0;
  for(let j=0;j<count;j++,clock++){const t=j/120;let x=40,y=0,bx=0,by=-29;
  if(name==='gentle'){x=35;y=-8*Math.sin(2*Math.PI*t/1.5);bx=-10*Math.sin(2*Math.PI*t/1.5);}
  if(name==='deep'){x=27;y=-27*Math.sin(Math.PI*t/1.5);bx=-30*Math.sin(Math.PI*t/1.5);}
  if(name==='countersteer'){x=30;y=28*Math.sin(2*Math.PI*t/1.5);bx=28*Math.sin(2*Math.PI*t/1.5);}
  if(name==='alternating'){x=30;y=25*Math.sin(2*Math.PI*t/.9);bx=-28*Math.sin(2*Math.PI*t/.9);}
+ if(name==='opposed-rhythm'){x=32*Math.sin(2*Math.PI*t/.9);y=-14;bx=-x;}
+ if(name==='lift-arm'){x=0;y=-40;by=-45;}if(name==='lift'){x=0;y=-40;by=-70;}if(name==='air-turn'){x=30;y=-20;by=-70;}if(name==='landing'){x=30;y=-20;by=-20;}if(name==='post-landing'){x=25;y=-30;by=-26;}
  if(name==='brake')by=32;
  if(name==='release'){if(j===0){c.up(11);c.up(12);}}
  else{c.move(11,x,y);c.move(12,100+bx,by);}
- const raw=c.read(sim.s),i=C.merge(neutral,raw);if(i.mono){i.mono={...i.mono,screen:true};i.screenBasis=basis;}
- const p=sim.s.p.slice(),v=sim.s.v.slice(),n=sim.s.n.slice(),flights=sim.s.explicitFlights,before=world.stats().calls,now=performance.now();sim.advance(1/120,i);const ms=performance.now()-now,r=sim.report(),delta=sub(r.p,p),vel=mul(delta,120),a=mul(sub(vel,priorV),120);
+ const raw=c.read(sim.s),i=C.merge(neutral,raw);if(i.mono){i.mono={...i.mono,screen:true};if(mode==='propulsion-only')delete i.mono.torsion;i.screenBasis=basis;}
+ const p=sim.s.p.slice(),v=sim.s.v.slice(),n=sim.s.n.slice(),flights=sim.s.explicitFlights,landings=sim.s.landings,before=world.stats().calls,now=performance.now();sim.advance(1/120,i);const ms=performance.now()-now,r=sim.report(),delta=sub(r.p,p),vel=mul(delta,120),a=mul(sub(vel,priorV),120);
  if(priorA)row.jerk.push(len(sub(a,priorA))*120);priorA=a;priorV=vel;
  const d=len(delta),angleError=r.syncAim&&d>1e-6?angle(delta,r.syncAim):null;if(angleError!==null&&raw.push>.05)row.errors.push(angleError);
  const curv=len(v)>.01&&len(r.v)>.01&&d>1e-6?angle(v,r.v)/d:null;if(curv!==null&&Number.isFinite(curv)){row.curvature.push(curv);if(priorCurv!==null)row.curvatureDelta.push(Math.abs(curv-priorCurv));priorCurv=curv;}
  const rate=r.monoSteering?.actualRate||0;if(Number.isFinite(rate))row.actualRates.push(rate);
  if(row.latencySteps===null&&raw.push>.05&&angle(baseHeading,r.f)>.02)row.latencySteps=j+1;
- row.blocked+=Number(r.edgeBlocked);row.ground+=Number(r.ground);row.path+=d;row.queries+=world.stats().calls-before;row.ms.push(ms);row.tension.push(raw.tangent?.expression?.tension||0);row.unexpectedFlight+=r.explicitFlights-flights;
+ row.blocked+=Number(r.edgeBlocked);row.ground+=Number(r.ground);row.path+=d;row.queries+=world.stats().calls-before;row.ms.push(ms);row.tension.push(raw.tangent?.expression?.tension||0);row.unexpectedFlight+=r.explicitFlights-flights;row.landings+=r.landings-landings;row.bonus.push(raw.tangent?.expression?.bonus||0);row.coordinated+=Number(!!raw.tangent?.expression?.coordinated);
  // Direct propulsion expectation for unobstructed flow. Actual blocked-grip cap is part of preserved RECOIL.
  if(raw.tangent?.expression)row.pushMismatch=Math.max(row.pushMismatch,Math.abs(raw.push-raw.tangent.expression.basePower));
  const visual=sim.visual();pose=kin.update(visual,M.boardMatrix(visual),1/120,{hover:.00035});
  if(j===count-1||j===Math.floor(count/2))samples.push({phase:name,step:r.steps,pose,p:r.p});
  if(j%12===0)trace.push({phase:name,step:r.steps,p:r.p,v:r.v,aim:r.syncAim||null,blocked:r.edgeBlocked,throttle:raw.push,brake:raw.brake,tension:raw.tangent?.expression?.tension||0,requestedRate:r.monoSteering?.requestedRate??null,actualRate:rate});
  }
- phases.push({name,steps:count,blocked:row.blocked,ground:row.ground,path:row.path,net:len(sub(sim.s.p,begin)),queries:row.queries,directionErrorP95:quant(row.errors,.95),curvatureP95:quant(row.curvature,.95),curvatureDeltaP95:quant(row.curvatureDelta,.95),jerkP95:quant(row.jerk,.95),peakMs:Math.max(...row.ms),tensionMax:Math.max(...row.tension.map(Math.abs)),latencySteps:row.latencySteps,pushMismatch:row.pushMismatch,unexpectedFlight:row.unexpectedFlight,endSpeed:len(sim.s.v),active:c.report().active});
+ phases.push({name,steps:count,blocked:row.blocked,ground:row.ground,path:row.path,net:len(sub(sim.s.p,begin)),queries:row.queries,directionErrorP95:quant(row.errors,.95),curvatureP95:quant(row.curvature,.95),curvatureDeltaP95:quant(row.curvatureDelta,.95),jerkP95:quant(row.jerk,.95),peakMs:Math.max(...row.ms),tensionMax:Math.max(...row.tension.map(Math.abs)),latencySteps:row.latencySteps,pushMismatch:row.pushMismatch,bonusMax:Math.max(...row.bonus),bonusIntegral:row.bonus.reduce((a,b)=>a+b,0)/120,coordinatedSteps:row.coordinated,flightDelta:row.unexpectedFlight,landings:row.landings,endSpeed:len(sim.s.v),active:c.report().active});
  }
  const q={start,mode,initial:{p:initial.p,n:initial.contactNormal,v:initial.v,id:initial.id},phases,samples,trace,finalSpeed:len(sim.s.v),flightDelta:sim.s.explicitFlights-initial.explicitFlights};report.trials.push(q);save('motion.json',report);console.log('EXPRESSION',start,mode,JSON.stringify(phases));
 }
 report.complete=true;save('motion.json',report);
 const geo={limitations:'Full protected vehicle, conservative cropped source and independent exact crossing reference, sampled only. New paths not accepted without continuous qualification.',samples:[]};save('geometry.json',geo);
-for(const t of report.trials){for(const row of t.samples.filter(x=>['gentle','deep','countersteer','alternating'].includes(x.phase)).filter((x,j)=>j%2===1)){const rows=crop(parts,row.pose).map(p=>{const r=createIntersectionAudit(p,board,B).measure(row.pose),g=gridAudit(p,board,row.pose);compare(g,r);return {id:p.id,pairs:r.pairs,candidates:r.candidates,nearCoplanar:r.nearCoplanar,boundaryCandidates:r.boundaryCandidates};});geo.samples.push({start:t.start,mode:t.mode,phase:row.phase,step:row.step,rows,totalPairs:rows.reduce((a,x)=>a+x.pairs,0)});save('geometry.json',geo);}}geo.complete=true;save('geometry.json',geo);
+for(const t of report.trials){for(const row of t.samples.filter(x=>['gentle','deep','countersteer','alternating','opposed-rhythm','lift','air-turn','landing','post-landing'].includes(x.phase)).filter((x,j)=>j%2===1)){const rows=crop(parts,row.pose).map(p=>{const r=createIntersectionAudit(p,board,B).measure(row.pose),g=gridAudit(p,board,row.pose);compare(g,r);return {id:p.id,pairs:r.pairs,candidates:r.candidates,nearCoplanar:r.nearCoplanar,boundaryCandidates:r.boundaryCandidates};});geo.samples.push({start:t.start,mode:t.mode,phase:row.phase,step:row.step,rows,totalPairs:rows.reduce((a,x)=>a+x.pairs,0)});save('geometry.json',geo);}}geo.complete=true;save('geometry.json',geo);

@@ -34,3 +34,22 @@ test('rapid shaking and same-direction strokes cannot earn rhythmic bonus',()=>{
 test('expressive profiles preserve resolved direction and steering slew on flat fixture',()=>{
  for(const expression of ['coupled','rhythmic']){const {sim}=fixture(),c=C.createTangent({expression});c.down(1,'carve',0,0);c.down(2,'flow',100,0);c.move(2,75,-25);c.move(1,30,-20);const q=step(sim,c,180);assert.ok(q.maxRate<=2.32);assert.ok(q.maxSlew<=7.001);assert.ok(sim.s.syncAim[0]>.8);assert.ok(sim.s.syncAim[2]<-.5);assert.equal(sim.s.explicitFlights,0);}
 });
+
+
+test('continuous flight research requires deliberate two-stage overtravel, not pumping or direct overshoot',()=>{
+ const c=C.createTangent({expression:'rhythmic',continuousFlight:true});c.down(1,'carve',0,0);c.down(2,'flow',100,0);c.move(1,20,-30);
+ let t;for(let steps=0;steps<120;steps++){c.move(2,100,-75);t=c.read({steps,ground:true});assert.equal(t.propulsion.lift,0);}
+ for(let steps=120;steps<240;steps++){c.move(2,100+30*Math.sin(steps/10),-42);t=c.read({steps,ground:true});assert.equal(t.propulsion.lift,0);}
+ c.move(2,100,-25);c.read({steps:240,ground:true});c.move(2,100,-45);
+ for(let steps=241;steps<275;steps++)t=c.read({steps,ground:true});assert.equal(t.tangent.continuousFlight.stage,'armed');assert.equal(t.propulsion.lift,0);
+ c.move(2,100,-70);for(let steps=275;steps<299;steps++){t=c.read({steps,ground:true});if(t.propulsion.lift)break;}
+ assert.ok(t.propulsion.lift>.15);assert.equal(t.thumbs.length,2);assert.ok(t.mono.handle);
+ t=c.read({steps:300,ground:false,glide:true});assert.ok(t.propulsion.lift>.15);
+ c.move(2,100,25);t=c.read({steps:301,ground:false,glide:true});assert.equal(t.propulsion.lift,0);assert.ok(t.brake>0&&t.propulsion.descent>0);
+ c.move(2,100,-70);t=c.read({steps:302,ground:true});assert.equal(t.propulsion.lift,0);
+ for(let steps=303;steps<360;steps++)assert.equal(c.read({steps,ground:true}).propulsion.lift,0);
+ c.up(1,true);assert.equal(c.read({steps:361,ground:true}).push,0);
+});
+test('continuous grip launches, redirects, lands and resumes on real flat triangles',()=>{
+ const {sim}=fixture(),c=C.createTangent({expression:'rhythmic',continuousFlight:true});c.down(1,'carve',0,0);c.down(2,'flow',100,0);c.move(1,0,-40);c.move(2,100,-45);step(sim,c,60);c.move(2,100,-70);step(sim,c,70);assert.equal(sim.s.explicitFlights,1);assert.ok(sim.s.glide);c.move(1,35,-20);c.move(2,100,-28);step(sim,c,360);assert.equal(sim.s.landings,1);assert.ok(sim.s.ground);assert.ok(sim.s.f[0]>.3);const d=sim.s.rideDistance;step(sim,c,120);assert.ok(sim.s.rideDistance>d+.02);assert.equal(sim.s.explicitFlights,1);assert.equal(c.report().active,2);
+});

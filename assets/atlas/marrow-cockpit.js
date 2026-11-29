@@ -26,6 +26,25 @@ function createTangent(options={}){const recoil=options.recoil===true,expression
  const contacts=new Map();let revision=0,handle=null,lastXY=null,retreat=null,neutralPending=false,last={},peak=0,cancels=0,observed=0,liftSpent=false,blockedGrip=false,nearZeroAt=null,withdraw=false,attempt=0;
  // EXPRESSION: bounded modifier; existing contact ownership and directional aim remain authoritative.
  let ex=null;const clearExpression=()=>{ex=null;};
+ // Offline-only continuity candidate: two-stage forward overtravel; never inferred from torsion or pressure.
+ const continuous=options.continuousFlight===true&&expression==='rhythmic';
+ let flightGrip=null;
+ function clearFlightGrip(){flightGrip=null;}
+ function flightIntent(a,b,s){
+  if(!continuous)return null;
+  const result={stage:'idle',lift:0,vertical:0};
+  if(!a||b?.role!=='flow'||!Number.isFinite(s.steps)){clearFlightGrip();return result;}
+  const y=b.oy-b.y,x=Math.abs(b.x-b.ox),tick=s.steps;
+  if(!flightGrip||tick<flightGrip.tick||tick-flightGrip.tick>24)flightGrip={tick,stage:'idle',held:0};
+  const q=flightGrip,dt=tick-q.tick;q.tick=tick;
+  if(s.glide){q.stage='airborne';q.held=0;return {stage:q.stage,lift:x<=12&&y>=65?.45:0,vertical:y};}
+  if(q.stage==='airborne'||q.stage==='fired'){q.stage='spent';q.held=0;}
+  if(q.stage==='spent'){if(y<35){q.stage='idle';q.held=0;}return {...result,stage:q.stage,vertical:y};}
+  if(x>8||y<35){q.stage='idle';q.held=0;return {...result,vertical:y};}
+  if(q.stage==='idle'){if(y>=41&&y<=50){q.held+=dt;if(q.held>=24){q.stage='armed';q.held=0;}}else q.held=0;}
+  else if(q.stage==='armed'){if(y>=65){q.held+=dt;if(q.held>=24){q.stage='fired';return {stage:q.stage,lift:.45,vertical:y};}}else q.held=0;}
+  return {...result,stage:q.stage,vertical:y};
+ }
  function express(a,b,s,power,engaged){
   const neutral={mode:expression,tension:0,release:0,pump:0,bonus:0,relative:0,velocity:0,coordinated:false,basePower:Math.max(0,power)};if(expression==='baseline')return null;
   if(!a||b?.role!=='flow'||!s.ground||s.glide||s.edgeBlocked||withdraw||power<=.12||!Number.isFinite(s.steps)){clearExpression();return neutral;}
@@ -43,8 +62,8 @@ function createTangent(options={}){const recoil=options.recoil===true,expression
  const find=role=>[...contacts.values()].find(q=>q.role===role),anchor=()=>find('flow')||find('retreat')||find('rise'),dz=(v,d)=>Math.sign(v)*Math.max(0,Math.abs(v)-d),curve=v=>Math.sign(v)*Math.pow(Math.min(1,Math.abs(v)),1.12);
  function down(id,role,x,y,type='touch'){if(!['carve','flow','retreat','rise'].includes(role)||contacts.has(id)||![x,y].every(Number.isFinite)||(role==='carve'?find('carve'):anchor()))return false;contacts.set(id,{role,x,y,ox:x,oy:y,type});peak=Math.max(peak,contacts.size);observed=Math.max(observed,[...contacts.values()].filter(q=>q.type==='touch').length);if(role==='rise')liftSpent=false;if(role==='retreat'){retreat=null;revision++;}return true;}
  function move(id,x,y){const q=contacts.get(id);if(!q||![x,y].every(Number.isFinite))return false;q.x=x;q.y=y;return true;}
- function up(id,cancel=false){const q=contacts.get(id);if(!q)return false;clearExpression();contacts.delete(id);if(q.role==='flow'||cancel){blockedGrip=false;nearZeroAt=null;withdraw=false;}if(q.role==='carve'||q.role==='retreat'){handle=null;lastXY=null;retreat=null;revision++;}if(cancel){cancels++;contacts.clear();handle=lastXY=retreat=null;revision++;}if(!contacts.size)neutralPending=true;return true;}
- function reset(){clearExpression();blockedGrip=false;nearZeroAt=null;withdraw=false;contacts.clear();revision++;handle=lastXY=retreat=null;neutralPending=false;liftSpent=false;last={};}
+ function up(id,cancel=false){const q=contacts.get(id);if(!q)return false;clearExpression();clearFlightGrip();contacts.delete(id);if(q.role==='flow'||cancel){blockedGrip=false;nearZeroAt=null;withdraw=false;}if(q.role==='carve'||q.role==='retreat'){handle=null;lastXY=null;retreat=null;revision++;}if(cancel){cancels++;contacts.clear();handle=lastXY=retreat=null;revision++;}if(!contacts.size)neutralPending=true;return true;}
+ function reset(){clearExpression();clearFlightGrip();blockedGrip=false;nearZeroAt=null;withdraw=false;contacts.clear();revision++;handle=lastXY=retreat=null;neutralPending=false;liftSpent=false;last={};}
  function read(s={}){
  const a=find('carve'),b=anchor();let power=0,lift=0,descent=0,world=null,engaged=false,retreatReady=false;
  if(neutralPending){neutralPending=false;last={active:false,push:0,brake:0,mono:null,thumbs:[],profile:'tangent'};return last;}
@@ -52,8 +71,8 @@ function createTangent(options={}){const recoil=options.recoil===true,expression
  else if(b?.role==='rise'){if(s.glide)liftSpent=true;if(!liftSpent||s.glide)lift=.45;}
  else if(b?.role==='flow'){power=curve(dz(b.oy-b.y,3)/38);if(s.glide){blockedGrip=false;nearZeroAt=null;withdraw=false;descent=Math.max(0,-power);power=Math.max(0,power);}else if(recoil&&s.ground){if(s.edgeBlocked)blockedGrip=true;const speed=Math.hypot(...(s.v||[0,0,0])),step=s.steps||0;if(blockedGrip&&power<-.65){if(speed<=.012){if(nearZeroAt===null)nearZeroAt=step;if(!withdraw&&step-nearZeroAt>=18){withdraw=true;attempt++;}}else if(!withdraw)nearZeroAt=null;}else{withdraw=false;nearZeroAt=null;}if(withdraw)power=Math.min(.30,-power*.30);else if(blockedGrip&&power>0&&s.edgeBlocked)power=Math.min(power,.65);if(s.recoil?.completed&&s.recoil.attempt===attempt&&withdraw)power=0;}}
  if(!world){if(a){const x=a.x-a.ox,y=a.oy-a.y,mag=Math.hypot(x,y),strength=clamp((mag-4)/36,0,1);if(mag>4){if(!lastXY||Math.hypot(x-lastXY[0],y-lastXY[1])>=1.5){handle=[x/mag,y/mag,strength];lastXY=[x,y];revision++;}engaged=true;}else if(handle){handle=lastXY=null;revision++;}}else if(handle){handle=lastXY=null;revision++;}}
- const expressive=express(a,b,s,power,engaged&&!world&&!!handle),active=contacts.size>0,push=Math.min(1,Math.max(0,power)+(expressive?.bonus||0)),brake=Math.max(0,-power);
- last={x:0,y:0,push,brake,drive:active,active,assist:false,land:false,descend:false,grind:false,lookActive:false,mono:active?{steer:0,reference:'vehicle',flow:true,levitation:true,sync:true,calm:true,turn:0,tangent:true,...(recoil?{recoil:true,withdraw,attempt}:{}),revision,handle:world?null:handle,world,strength:world?1:handle?.[2]||0,...(expressive?{torsion:expressive}:{})}:null,propulsion:{lift,descent},profile:'tangent',tangent:{engaged,retreat:!!world,retreatReady,blocked:!!s.edgeBlocked,...(recoil?{recoil:true,blockedGrip,withdraw,brakeArmed:nearZeroAt!==null,attempt}:{}),mode:b?.role||'coast',strength:handle?.[2]||0,...(expressive?{expression:expressive}:{})},thumbs:[...contacts].map(([id,q])=>({id,role:q.role,x:q.x,y:q.y,originX:q.ox,originY:q.oy}))};return last;
+ const flight=flightIntent(a,b,s);if(flight?.lift){lift=Math.max(lift,flight.lift);clearExpression();}const expressive=express(a,b,s,power,engaged&&!world&&!!handle&&!flight?.lift),active=contacts.size>0,push=Math.min(1,Math.max(0,power)+(expressive?.bonus||0)),brake=Math.max(Math.max(0,-power),continuous&&s.glide?descent:0);
+ last={x:0,y:0,push,brake,drive:active,active,assist:false,land:false,descend:false,grind:false,lookActive:false,mono:active?{steer:0,reference:'vehicle',flow:true,levitation:true,sync:true,calm:true,turn:0,tangent:true,...(recoil?{recoil:true,withdraw,attempt}:{}),revision,handle:world?null:handle,world,strength:world?1:handle?.[2]||0,...(expressive?{torsion:expressive}:{})}:null,propulsion:{lift,descent},profile:'tangent',tangent:{engaged,retreat:!!world,retreatReady,blocked:!!s.edgeBlocked,...(recoil?{recoil:true,blockedGrip,withdraw,brakeArmed:nearZeroAt!==null,attempt}:{}),mode:b?.role||'coast',strength:handle?.[2]||0,...(expressive?{expression:expressive}:{}),...(flight?{continuousFlight:flight}:{})},thumbs:[...contacts].map(([id,q])=>({id,role:q.role,x:q.x,y:q.y,originX:q.ox,originY:q.oy}))};return last;
  }
  return {down,move,up,reset,read,report:()=>({active:contacts.size,peak,cancels,observedTouchPoints:observed,intent:last,profile:'tangent'})};
 }
