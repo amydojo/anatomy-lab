@@ -316,7 +316,7 @@
       }
     },
     "impulse": {
-      "status": "restricted opt-in implementation; browser gate pending; physical Safari not accepted",
+      "status": "cranial opt-in enabled; targeted geometry and mobile WebKit passed; desktop and physical Safari outstanding; no default promotion",
       "trace": {
         "sha256": "1f2d072d2b98af92faa07eec470bbb9e085086679515381fbc57fe4c298884da",
         "samples": 900,
@@ -427,6 +427,45 @@
           }
         },
         "status": "targeted numerical and conditional geometry passed; physical Safari outstanding; opt-in browser qualification"
+      },
+      "playable": {
+        "runtime": "831954f38cfed24709e0297c44f3b6c9d17d84e3",
+        "workflow": 46308171850,
+        "route": "magneticRelease=impulse",
+        "deployment": "https://anatomy-rbch2wesk-amy-dos-projects.vercel.app",
+        "unit": "50/50 pass",
+        "calibrationParity": "2520 exact original outputs with impulse off",
+        "clearanceArtifact": 15328103388,
+        "geometry": {
+          "intervals": 418,
+          "checks": 1672,
+          "passed": 1672,
+          "conditional": "single matched offline cranial route; not general live terrain clearance"
+        },
+        "webkit": {
+          "artifact": 15328372999,
+          "result": "passed",
+          "launch": 1,
+          "landing": 1,
+          "steering": "retained carve owner; handle y +.707 to -.707 in flight",
+          "remount": "zero velocity, exact original support",
+          "nativeEventsPrevented": 9,
+          "menuExempt": true,
+          "method": "synthetic DOM PointerEvents with explicit monotonic timestamps; not physical Safari"
+        },
+        "desktop": {
+          "artifact": 15328544193,
+          "result": "failed",
+          "reason": "expired-hold; no launch after browser scheduling delay"
+        },
+        "priorBrowser": {
+          "workflow": 46307905412,
+          "result": "failed; tap-duration or expiry ambiguity",
+          "webkitArtifact": 15328822861
+        },
+        "physicalSafari": "not verified; user requested actual opt-in physical comparison after targeted clearance, no hardware acceptance claim",
+        "controls": "legacy HOLD LIFT and HOLD RETREAT absent on IMPULSE only; contextual hint, downward RECOIL and explicit remount retained",
+        "gesture": "blocked driven >=30 steps, keep carve owner, release flow, tap once and recontact stationary; .45 lift maximum 500ms, release/drag/cancel ends authority"
       }
     }
   },
@@ -436,7 +475,7 @@
     "disableActiveComparison": "coordinate with operator and other workstream; record reason and rollback",
     "scope": "cranial experimental only"
   },
-  "next": "Qualify opt-in IMPULSE live gesture, capture, remount and native gesture suppression; physical iPhone Safari acceptance required before any default promotion.",
+  "next": "Physical iPhone test of enabled IMPULSE, native magnification and gesture ergonomics; investigate desktop expired-hold without relaxing thresholds arbitrarily.",
   "comparisons": {
     "precision": {
       "mode": "marrow",
