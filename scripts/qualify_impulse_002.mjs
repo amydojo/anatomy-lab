@@ -45,7 +45,7 @@ const data=JSON.parse(fs.readFileSync(process.argv[2],'utf8')),entry=data.find(x
 const unit=v=>mul(v,1/len(v)),add=(a,b)=>a.map((x,k)=>x+b[k]);
 // Offline adapter only. Same TANGENT ownership and existing lift authority. Tap recognition is event-based, not sampled position inference.
 
-const negative=[];{const a=C.createImpulse(),g={ground:true,glide:false,edgeBlocked:false,p:[0,0,0]};a.arm(0,1,true,true,g.p);a.down(10,2,0,0,1);a.up(80,2,false,1);a.down(120,3,0,0,1);const q=a.read(230,1,{...g,p:[.002,0,0]});negative.push({mode:'board-moved-away',...q});}
+const negative=[];{const a=C.createImpulse(),g={ground:true,glide:false,edgeBlocked:true,p:[0,0,0]};a.arm(0,1,true,true,g.p);a.down(10,2,0,0,1);a.read(95,1,g);a.up(80,2,false,1);a.down(120,3,0,0,1);const q=a.read(230,1,g);if(q.lift!==.45)throw Error('queued pointer timestamps incorrectly rejected');}{const a=C.createImpulse(),g={ground:true,glide:false,edgeBlocked:false,p:[0,0,0]};a.arm(0,1,true,true,g.p);a.down(10,2,0,0,1);a.up(80,2,false,1);a.down(120,3,0,0,1);const q=a.read(230,1,{...g,p:[.002,0,0]});negative.push({mode:'board-moved-away',...q});}
 for(const mode of ['ordinary','blocked-single-tap','blocked-stationary-reacquire','drag','long-press','cancel','owner-lost','rhythmic-pumping','late-reacquire','brake']){
  const a=C.createImpulse(),ground={ground:true,glide:false,edgeBlocked:true,p:[0,0,0]};a.arm(0,1,mode!=='ordinary',true,ground.p);a.down(10,2,0,0,1);
  if(mode==='drag'||mode==='rhythmic-pumping')a.move(30,2,40,0,1);
