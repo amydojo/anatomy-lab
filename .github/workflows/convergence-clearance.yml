@@ -25,6 +25,7 @@ on:
       - 'scripts/qualify_optical_continuity.mjs'
       - 'scripts/qualify_experience_reference.mjs'
       - 'scripts/qualify_expression.mjs'
+      - 'scripts/qualify_continuity_clearance.mjs'
       - 'atlas/cockpit.css'
       - 'scripts/qualify_compliance_motion.mjs'
       - '.github/workflows/convergence-clearance.yml'
@@ -589,4 +590,39 @@ jobs:
         with:
           name: expression-${{ github.sha }}
           path: expression-results/
+          if-no-files-found: error
+
+  continuity-clearance:
+    if: contains(github.event.head_commit.message, '[study continuity clearance]')
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: convergence-desktop-chromium-92040946a8eb6347601e4f514d209f8674506b23
+          run-id: 46197120183
+          github-token: ${{ github.token }}
+          path: baseline
+      - uses: actions/download-artifact@v4
+        with:
+          name: expression-e1f33ca6d3a9cc35fb3e75c742f0672851d179fe
+          run-id: 46235902373
+          github-token: ${{ github.token }}
+          path: historic
+      - run: |
+          node --check scripts/qualify_continuity_clearance.mjs
+          timeout --kill-after=3s 180s node --max-old-space-size=6144 scripts/qualify_continuity_clearance.mjs "$(find baseline -name convergence-evidence.json -print -quit)" "$(find historic -name motion.json -print -quit)"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: continuity-clearance-${{ github.sha }}
+          path: continuity-clearance-results/
           if-no-files-found: error
