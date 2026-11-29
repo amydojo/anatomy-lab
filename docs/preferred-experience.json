@@ -16,14 +16,15 @@
     "mode": "marrow",
     "tourRegion": "cranial",
     "rideRefinement": "intention",
-    "instrument": "precision",
+    "instrument": "embodiment",
     "cameraRefinement": "lookahead",
     "torsion": "rhythmic",
     "recoil": true,
     "remount": "explicit-entry-reset",
     "vehicle": "VECTOR 005 / AFTERBURN",
     "continuousFlight": false,
-    "runtimeCheckpoint": "caeb1c38755c43ae50bd8afa4b49b84ed7f7acaa"
+    "runtimeCheckpoint": "24e67d81eeb5497b1f28528521dcc2bcbcd10afd",
+    "feedback": "baseline"
   },
   "qualification": {
     "historicalRhythm": {
@@ -231,7 +232,7 @@
         },
         "limits": "single drive observation per profile; not hardware/display-paint latency; no reliable performance advantage established"
       },
-      "physicalPreference": "pending"
+      "physicalPreference": "operator explicitly designated preferred experiential reference; not full technical acceptance"
     },
     "physicalTelemetry": {
       "sha256": "7428db729866261578b595fafd8e8f84c4f5c5d2d1b2689540f4ea960d8f3ed2",
@@ -290,7 +291,29 @@
         "medianPower": 0.75371324,
         "status": "descriptive remapping only, not physics replay or live calibration"
       },
-      "limitations": "41.773s short sampled intervals, two gaps totaling 32.971s; counter reset and position discontinuity at row 262; no raw trace committed; no exact runtime SHA in export"
+      "limitations": "41.773s short sampled intervals, two gaps totaling 32.971s; counter reset and position discontinuity at row 262; no raw trace committed; no exact runtime SHA in export",
+      "stableMovingSubset": {
+        "definition": "push>.12, grounded, current and adjacent sample unblocked, sample displacement>.001",
+        "samples": 194,
+        "carveCount": 193,
+        "flowCount": 193,
+        "carveSaturated": 192,
+        "flowSaturated": 186,
+        "medianCarvePx": 89.713742,
+        "medianFlowForwardPx": 85.333333,
+        "p90CarvePx": 92.562168,
+        "p90FlowForwardPx": 136.666667
+      },
+      "rangeIllustration": {
+        "carvePx": 100,
+        "flowPx": 140,
+        "carveSaturated": 12,
+        "flowSaturated": 0,
+        "denominator": 193,
+        "medianStrength": 0.892851,
+        "medianPower": 0.56535,
+        "activation": false
+      }
     }
   },
   "governance": {
@@ -299,5 +322,30 @@
     "disableActiveComparison": "coordinate with operator and other workstream; record reason and rollback",
     "scope": "cranial experimental only"
   },
-  "next": "Physical comparison of calibrated cues; isolate natural unblocked thumb envelope; targeted continuity postlanding failure retained."
+  "next": "Physical comparison of calibrated cues; isolate natural unblocked thumb envelope; targeted continuity postlanding failure retained.",
+  "comparisons": {
+    "precision": {
+      "mode": "marrow",
+      "tourRegion": "cranial",
+      "rideRefinement": "intention",
+      "instrument": "precision",
+      "cameraRefinement": "lookahead",
+      "torsion": "rhythmic",
+      "recoil": true,
+      "remount": "explicit-entry-reset",
+      "vehicle": "VECTOR 005 / AFTERBURN",
+      "continuousFlight": false,
+      "runtimeCheckpoint": "caeb1c38755c43ae50bd8afa4b49b84ed7f7acaa"
+    },
+    "linkage": {
+      "instrument": "linkage",
+      "runtimeCheckpoint": "9b1368917f7296dd888695191914ec31eab32009"
+    },
+    "calibratedFeedback": {
+      "instrument": "embodiment",
+      "feedback": "calibrated",
+      "runtimeCheckpoint": "9219d644bbcf7ba54c3cd656a2a0d78dcd231a62",
+      "physicalPreference": "pending"
+    }
+  }
 }
