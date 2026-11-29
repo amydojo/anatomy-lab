@@ -176,7 +176,20 @@
       },
       "vehicleTopology": "all five assemblies closed under existing exact-weld topology check",
       "browserFlight": "not qualified; runtime disabled",
-      "landingSelection": "existing solver, not rider-aligned qualified"
+      "landingSelection": "existing solver, not rider-aligned qualified",
+      "targeted": {
+        "checkpoint": "31383ec331f7343867cc72b07433d86ccb6362e5",
+        "workflow": 46240727955,
+        "artifact": 15301853173,
+        "poses": 39,
+        "firstObservedCrossing": 4250,
+        "firstPairs": 73,
+        "assembly": "__marrow_front_0",
+        "peakPairs": 614,
+        "peakStep": 4266,
+        "finalPairs": 490,
+        "status": "rejected; exact sampled endpoints not a swept clearance proof"
+      }
     },
     "embodiment": {
       "runtime": "24e67d81eeb5497b1f28528521dcc2bcbcd10afd",
@@ -237,8 +250,47 @@
       "eligibleFullBasePower": 198,
       "resetDiscontinuity": 262,
       "recordedSpanSeconds": 74.744,
-      "feedback": "separate opt-in calibrated visual cue; no calibration changes; browser pending",
-      "continuity": "prior geometry rejection preserved; no activation"
+      "feedback": {
+        "runtime": "9219d644bbcf7ba54c3cd656a2a0d78dcd231a62",
+        "workflow": 46240587001,
+        "jobs": [
+          {
+            "name": "unit",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "browser (webkit-mobile)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "browser (desktop-chromium)",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ],
+        "webkitArtifact": 15302245081,
+        "acceptedDisplacementCue": "observed batch displacement; suppressed under blocking; raw direction from handle; saturation marks at 40/41",
+        "calibration": "unchanged"
+      },
+      "continuity": "prior geometry rejection preserved; no activation",
+      "rejectionDeltasExcludingReset": {
+        "offsetDistance": 63094,
+        "noHit": 67958,
+        "forward": 22407,
+        "intent": 16446,
+        "localGap": 5251,
+        "normal": 885
+      },
+      "shadowCalibration": {
+        "movingUnblockedCarveP90": 98.0874704,
+        "forwardP90": 136.6666667,
+        "medianStrength": 0.91507698,
+        "medianPower": 0.75371324,
+        "status": "descriptive remapping only, not physics replay or live calibration"
+      },
+      "limitations": "41.773s short sampled intervals, two gaps totaling 32.971s; counter reset and position discontinuity at row 262; no raw trace committed; no exact runtime SHA in export"
     }
   },
   "governance": {
