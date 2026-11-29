@@ -14,3 +14,23 @@ function replay(mode){const {sim,w}=fixture(),c=mode==='tangent'?C.createTangent
 test('matched fixture keeps framing and no implicit flight',()=>{for(const mode of ['riptide','tangent']){const q=replay(mode);assert.equal(q.framed,q.frames);assert.equal(q.flights,0);assert.ok(q.ride>.1);}});
 function recoveryReplay(){const {sim}=fixture(.12),c=C.createTangent();c.down(1,'flow',0,0);c.move(1,0,-41);step(sim,c,300);const blocked=sim.s.blockedSteps,before=sim.s.rideDistance;c.up(1);step(sim,c,1);c.down(2,'retreat',0,0);step(sim,c,400);c.up(2);step(sim,c,12);return {blocked,before,after:sim.s.rideDistance,flights:sim.s.explicitFlights,heading:sim.s.f,position:sim.s.p};}
 test('bounded retreat attempts recovery using actual contact solver',()=>{const q=recoveryReplay();assert.ok(q.blocked>0);assert.ok(q.after>q.before+.01);assert.equal(q.flights,0);});
+
+test('expressive torsion preserves aim, direct power, braking and release',()=>{
+ const a=C.createTangent(),b=C.createTangent({expression:'coupled'});for(const c of [a,b]){c.down(1,'carve',0,0);c.down(2,'flow',100,0);c.move(1,30,-12);c.move(2,70,-25);}
+ let t;for(let steps=0;steps<120;steps++){const st={steps,ground:true},x=a.read(st);t=b.read(st);assert.deepEqual(t.mono.handle,x.mono.handle);assert.equal(t.push,x.push);}
+ assert.ok(t.tangent.expression.tension>.6);assert.equal(t.tangent.expression.bonus,0);
+ b.move(2,70,30);t=b.read({steps:120,ground:true});assert.ok(t.brake>0);assert.equal(t.push,0);assert.equal(t.tangent.expression.tension,0);
+ b.up(2);assert.equal(b.read({steps:121,ground:true}).push,0);b.down(3,'flow',100,0);assert.equal(b.read({steps:122,ground:true}).push,0);b.up(1,true);assert.equal(b.read({steps:123,ground:true}).push,0);
+});
+test('rhythmic propulsion rewards bounded coordination and clears on neutral or blocked input',()=>{
+ const c=C.createTangent({expression:'rhythmic'});c.down(1,'carve',0,0);c.down(2,'flow',100,0);let max=0,t;
+ for(let steps=0;steps<360;steps++){const x=32*Math.sin(2*Math.PI*steps/120);c.move(1,x,0);c.move(2,100-x,-23);t=c.read({steps,ground:true});max=Math.max(max,t.tangent.expression.bonus);assert.ok(t.push<=1);assert.ok(Math.abs(t.tangent.expression.tension)<=1);if(Math.abs(x)<=4)assert.equal(t.tangent.expression.bonus,0);}
+ assert.ok(max>.015&&max<=.18);for(let steps=360;steps<480;steps++)t=c.read({steps,ground:true});assert.ok(t.tangent.expression.bonus<.001);
+ c.move(2,100,0);t=c.read({steps:480,ground:true});assert.equal(t.push,0);c.move(2,100,-23);t=c.read({steps:481,ground:true,edgeBlocked:true});assert.equal(t.tangent.expression.bonus,0);c.up(2,true);assert.equal(c.read({steps:482,ground:true}).push,0);
+});
+test('rapid shaking and same-direction strokes cannot earn rhythmic bonus',()=>{
+ for(const [freq,sign] of [[6,-1],[1,1]]){const c=C.createTangent({expression:'rhythmic'});c.down(1,'carve',0,0);c.down(2,'flow',100,0);for(let steps=0;steps<360;steps++){const x=32*Math.sin(2*Math.PI*freq*steps/120);c.move(1,x,-14);c.move(2,100+sign*x,-23);assert.ok(c.read({steps,ground:true}).tangent.expression.bonus<.001);}}
+});
+test('expressive profiles preserve resolved direction and steering slew on flat fixture',()=>{
+ for(const expression of ['coupled','rhythmic']){const {sim}=fixture(),c=C.createTangent({expression});c.down(1,'carve',0,0);c.down(2,'flow',100,0);c.move(2,75,-25);c.move(1,30,-20);const q=step(sim,c,180);assert.ok(q.maxRate<=2.32);assert.ok(q.maxSlew<=7.001);assert.ok(sim.s.syncAim[0]>.8);assert.ok(sim.s.syncAim[2]<-.5);assert.equal(sim.s.explicitFlights,0);}
+});
