@@ -116,6 +116,61 @@
       "desktopArtifact": 15300346532,
       "calibrationParity": "2520 exact output comparisons across baseline/coupled/rhythmic against 96b482a, continuousFlight false",
       "scope": "static grip input, brake, cancellation, remount; not physical cadence"
+    },
+    "linkage": {
+      "runtime": "9b1368917f7296dd888695191914ec31eab32009",
+      "profile": "instrument=linkage",
+      "scope": "cranial only; presentation, no controller mathematics or flight changes",
+      "workflow": 46237400547,
+      "jobs": [
+        {
+          "name": "unit",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "browser (webkit-mobile)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "browser (desktop-chromium)",
+          "status": "in_progress",
+          "conclusion": null
+        }
+      ],
+      "webkitArtifact": 15300234262,
+      "priorWorkflow": 46237142528,
+      "priorDesktopFailure": "positive tension assertion after actual resistance; zero tension required by original RHYTHM; visual layering correction",
+      "calibrationParity": "2520 matched controller outputs against 96b482a; continuousFlight false",
+      "physicalPreference": "pending",
+      "mobileVerified": true
+    },
+    "continuityClearance": {
+      "checkpoint": "f24b3b5677e25aaf33470b3aafc1a62b6129580a",
+      "workflow": 46237258204,
+      "artifact": 15300054327,
+      "result": "rejected; offline only",
+      "emptyCrops": 16,
+      "sourceTrianglesPerEmptyAudit": 965172,
+      "emptyAabbOverlaps": 0,
+      "actualIntervals": 1704,
+      "sweepChecks": 5820,
+      "passedConditionalChecks": 5819,
+      "firstUncertified": {
+        "seed": 2160,
+        "step": 4248,
+        "phase": "post-landing",
+        "source": "bonehub-vhf-skull_cranial_maxilla"
+      },
+      "positiveReference": {
+        "seed": 2160,
+        "step": 4273,
+        "pairs": 490
+      },
+      "vehicleTopology": "all five assemblies closed under existing exact-weld topology check",
+      "browserFlight": "not qualified; runtime disabled",
+      "landingSelection": "existing solver, not rider-aligned qualified"
     }
   },
   "governance": {
@@ -124,5 +179,5 @@
     "disableActiveComparison": "coordinate with operator and other workstream; record reason and rollback",
     "scope": "cranial experimental only"
   },
-  "next": "offline continuous two-thumb deliberate lift study; no change to calibration or live flight until separately qualified"
+  "next": "Physical linkage comparison first. Preserve preferred RHYTHM. Investigate specific post-landing maxilla crossing and onward configuration clearance before continuity activation; no regional expansion."
 }
