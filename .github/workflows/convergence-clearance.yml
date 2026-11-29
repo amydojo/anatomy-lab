@@ -21,6 +21,7 @@ on:
       - 'scripts/qualify_magnetic_freedom.mjs'
       - 'scripts/qualify_magnetic_fallback.mjs'
       - 'scripts/qualify_reachability.mjs'
+      - 'scripts/qualify_embodiment_camera.mjs'
       - 'scripts/qualify_compliance_motion.mjs'
       - '.github/workflows/convergence-clearance.yml'
 permissions:
@@ -450,4 +451,38 @@ jobs:
         with:
           name: reachability-${{ github.sha }}
           path: reachability-results/
+          if-no-files-found: error
+  embodiment-camera:
+    if: contains(github.event.head_commit.message, '[study embodiment camera]')
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: convergence-desktop-chromium-92040946a8eb6347601e4f514d209f8674506b23
+          run-id: 46197120183
+          github-token: ${{ github.token }}
+          path: baseline
+      - uses: actions/download-artifact@v4
+        with:
+          name: reachability-1a7bf0db9774c87151e8bc7ebd34f2b3921d5144
+          run-id: 46230105945
+          github-token: ${{ github.token }}
+          path: route
+      - run: |
+          node --check scripts/qualify_embodiment_camera.mjs
+          timeout --kill-after=3s 90s node --max-old-space-size=6144 scripts/qualify_embodiment_camera.mjs "$(find baseline -name convergence-evidence.json -print -quit)" route/motion.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: embodiment-camera-${{ github.sha }}
+          path: embodiment-camera-results/
           if-no-files-found: error
