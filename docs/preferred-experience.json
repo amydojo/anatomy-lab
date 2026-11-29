@@ -135,8 +135,8 @@
         },
         {
           "name": "browser (desktop-chromium)",
-          "status": "in_progress",
-          "conclusion": null
+          "status": "completed",
+          "conclusion": "failure"
         }
       ],
       "webkitArtifact": 15300234262,
@@ -144,7 +144,11 @@
       "priorDesktopFailure": "positive tension assertion after actual resistance; zero tension required by original RHYTHM; visual layering correction",
       "calibrationParity": "2520 matched controller outputs against 96b482a; continuousFlight false",
       "physicalPreference": "pending",
-      "mobileVerified": true
+      "mobileVerified": true,
+      "desktopRetest": {
+        "artifact": 15300657434,
+        "result": "resistance-state fidelity passed; subsequent brake > .5 assertion returned 0 after obstruction. Existing RECOIL state active; exact terminal withdrawal state not captured. Desktop not accepted."
+      }
     },
     "continuityClearance": {
       "checkpoint": "f24b3b5677e25aaf33470b3aafc1a62b6129580a",
