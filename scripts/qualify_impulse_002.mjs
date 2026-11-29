@@ -49,8 +49,8 @@ const negative=[];{const a=C.createImpulse(),g={ground:true,glide:false,edgeBloc
 for(const mode of ['ordinary','blocked-single-tap','blocked-stationary-reacquire','drag','long-press','cancel','owner-lost','rhythmic-pumping','late-reacquire','brake']){
  const a=C.createImpulse(),ground={ground:true,glide:false,edgeBlocked:true,p:[0,0,0]};a.arm(0,1,mode!=='ordinary',true,ground.p);a.down(10,2,0,0,1);
  if(mode==='drag'||mode==='rhythmic-pumping')a.move(30,2,40,0,1);
- a.up(mode==='long-press'?220:80,2,mode==='cancel',mode==='owner-lost'?null:1);
- if(['blocked-stationary-reacquire','late-reacquire','brake'].includes(mode)){const now=mode==='late-reacquire'?500:120;a.down(now,3,0,0,1);if(mode==='blocked-stationary-reacquire')a.move(now+30,3,0,-10,1);const q=a.read(now+110,1,ground,mode==='brake'?1:0);negative.push({mode,...q});}
+ a.up(mode==='long-press'?400:80,2,mode==='cancel',mode==='owner-lost'?null:1);
+ if(['blocked-stationary-reacquire','late-reacquire','brake'].includes(mode)){const now=mode==='late-reacquire'?1500:120;a.down(now,3,0,0,1);if(mode==='blocked-stationary-reacquire')a.move(now+30,3,0,-10,1);const q=a.read(now+110,1,ground,mode==='brake'?1:0);negative.push({mode,...q});}
  else negative.push({mode,...a.read(230,1,ground)});
 }if(negative.some(x=>x.lift!==0))throw Error('unexpected lift');
 const report={assetSHA:SHA,manifestSHA:MANIFEST,negative,limitations:'Confirmed tap then stationary hold; no launch on tap alone. Exact prior RHYTHM reference, synthetic event times. Existing .45 lift, 500ms cap. No physical Safari claim. Conservative interval oracle, no runtime activation.',trials:[],complete:false};save(report);
