@@ -44,12 +44,12 @@ function createImpulse(){
 function createContextRelease(){let evidence=null,press=null,stage='idle',reason='idle',until=0,events=[];
  const note=(kind,now,detail={})=>{events.push({kind,now,stage,reason,...detail});if(events.length>256)events.shift();};
  const near=(s,p)=>s?.ground&&Array.isArray(s.p)&&p&&Math.hypot(...s.p.map((x,k)=>x-p[k]))<=.001;
- const ready=(now,s)=>!!(evidence&&evidence.last-evidence.start>=30&&now-evidence.at<=4000&&near(s,evidence.p)&&!press);
+ const ready=(now,s)=>!!(evidence&&evidence.last-evidence.start>=30&&s.id===evidence.source&&s.steps>=evidence.last&&near(s,evidence.p)&&!press);
  const reset=(why='neutralized',now=0)=>{evidence=press=null;stage='idle';reason=why;until=0;note('reset',now);};
- return {observe(now,s,push,brake){if(evidence&&(!near(s,evidence.p)||brake>.01||now-evidence.at>4000||s.steps<evidence.last))evidence=null;if(!press&&s.ground&&s.edgeBlocked&&push>.12&&brake===0){if(!evidence)evidence={p:s.p.slice(),start:s.steps,last:s.steps,at:now};else{evidence.last=s.steps;evidence.at=now;}}},
- ready,down(now,id,s){if(!ready(now,s)){reason='not-eligible';note('rejected-down',now,{id});return false;}press={id,at:now,p:s.p.slice(),flights:s.explicitFlights||0};evidence=null;stage='hold';reason='target-pressed';note('target-down',now,{id});return true;},
+ return {observe(now,s,push,brake){if(evidence&&(!near(s,evidence.p)||s.id!==evidence.source||brake>.01||s.steps<evidence.last))evidence=null;if(!press&&s.ground&&s.edgeBlocked&&push>.12&&brake===0){if(!evidence)evidence={p:s.p.slice(),source:s.id,start:s.steps,last:s.steps,at:now};else{evidence.last=s.steps;evidence.at=now;}}},
+ ready,down(now,id,s){if(!ready(now,s)){reason='not-eligible';note('rejected-down',now,{id});return false;}press={id,at:now,p:s.p.slice(),source:s.id,flights:s.explicitFlights||0};evidence=null;stage='hold';reason='target-pressed';note('target-down',now,{id});return true;},
  up(now,id,type){if(press?.id!==id)return;note(type,now,{id});reset(type,now);},
- read(now,s,brake=0){if(press){if(brake>.01||(!s.ground&&!s.glide)){reset('brake-or-invalid-contact',now);}else if(stage==='hold'&&now-press.at>=100){if(now-press.at>2500||!near(s,press.p)){reset('stale-or-moved',now);}else{stage='lifting';until=now+500;reason='hold-confirmed';note('lift-authority',now,{id:press.id});}}else if(stage==='lifting'&&(now>=until||s.ground&&(s.explicitFlights||0)>press.flights)){stage='spent';reason='bounded-lift-ended';note('bounded-end',now);}}
+ read(now,s,brake=0){if(press){if(brake>.01||(!s.ground&&!s.glide)){reset('brake-or-invalid-contact',now);}else if(stage==='hold'&&now-press.at>=100){if(now-press.at>2500||s.id!==press.source||!near(s,press.p)){reset('stale-or-moved',now);}else{stage='lifting';until=now+500;reason='hold-confirmed';note('lift-authority',now,{id:press.id});}}else if(stage==='lifting'&&(now>=until||s.ground&&(s.explicitFlights||0)>press.flights)){stage='spent';reason='bounded-lift-ended';note('bounded-end',now);}}
  return {stage,reason,lift:stage==='lifting'?.45:0,ready:ready(now,s),held:!!press};},
  reset,report:()=>({stage,reason,events:events.slice(),blockedSteps:evidence?evidence.last-evidence.start:0,held:!!press})};}
 

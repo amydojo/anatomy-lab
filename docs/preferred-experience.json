@@ -547,9 +547,39 @@
           ],
           "failure": "cancel-or-carve-release before tap recognition; actual native event cause unknown"
         },
-        "status": "contextual hold using existing rise role; new targeted gate pending",
+        "status": "follow-up qualification pending",
         "limits": "100ms hold, .45 existing lift, 500ms maximum; valid stationary obstruction required; no continuous carve ownership requirement",
-        "rawTraceCommitted": false
+        "rawTraceCommitted": false,
+        "priorRuntime": "0aadc297f9c6d8f1d5d14ae7f7b2dc4c0ad9f529",
+        "priorWorkflow": 46318285966,
+        "priorMobile": {
+          "result": "passed",
+          "artifact": 15332976247,
+          "launch": 1,
+          "landing": 1,
+          "steeringReacquired": true,
+          "releaseAndRemount": true
+        },
+        "priorDesktop": {
+          "result": "failed",
+          "artifact": 15332683154,
+          "reason": "not-eligible after 4535ms between original grip release and target down; four-second evidence expiry"
+        },
+        "geometry": {
+          "artifact": 15332279662,
+          "trials": 2,
+          "checks": 3344,
+          "passed": 3344,
+          "flights": 2,
+          "landings": 2,
+          "onwardBlocked": [
+            0,
+            0
+          ],
+          "negativeCases": 7,
+          "conditional": "matched offline paths only"
+        },
+        "change": "remove countdown from valid stationary target; invalidate on support identity, step rollback, displacement, brake, cancellation; fresh target press and existing 500ms bounded lift remain"
       }
     }
   },
