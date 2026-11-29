@@ -242,4 +242,12 @@
 .kinetic-field[data-resisted=true] [data-kf=request],.kinetic-field[data-braking=true] [data-kf=request]{stroke:#ffc18b;stroke-dasharray:3 3}
 .cockpit[data-feedback=kinetic][data-kinetic-state=flight] .kinetic-field [data-kf=range]{stroke-dasharray:5 4}
 .cockpit[data-feedback=kinetic][data-kinetic-state=capture] .kinetic-field [data-kf=range]{stroke:#f8f9f7;stroke-dasharray:none}
-.cockpit[data-feedback=kinetic] .impulse-release{border-radius:18px;box-shadow:0 0 0 1px #b7d8ff42}
+.cockpit[data-impulse=true][data-feedback=kinetic] .impulse-release{position:relative;box-sizing:border-box;width:112px;height:48px;min-width:112px;min-height:48px;flex:0 0 48px;padding:0!important;border:0!important;border-radius:0;background:transparent!important;box-shadow:none;color:#e6f1ff!important;letter-spacing:.10em;font:600 9px system-ui;text-shadow:0 1px 3px #0a1015,0 0 5px #0a1015;isolation:isolate}
+.cockpit[data-impulse=true][data-feedback=kinetic] .impulse-release::before,.cockpit[data-impulse=true][data-feedback=kinetic] .impulse-release::after{content:'';position:absolute;pointer-events:none;left:50%;transform:translateX(-50%);border:1.5px solid #b7d8ff;border-left-color:transparent;border-right-color:transparent;border-bottom-color:transparent;border-radius:50%;width:86px;height:34px;top:1px;box-sizing:border-box;opacity:.8}
+.cockpit[data-impulse=true][data-feedback=kinetic] .impulse-release::after{width:65px;height:23px;top:24px;transform:translateX(-50%) rotate(180deg);opacity:.35;border-top-style:dashed}
+.cockpit[data-impulse=true][data-feedback=kinetic] .impulse-release[data-held=true]{background:transparent!important}
+.cockpit[data-impulse=true][data-feedback=kinetic] .impulse-release[data-held=true]::before{border-top-width:3px;opacity:1}
+.cockpit[data-impulse=true][data-feedback=kinetic] .impulse-release[data-magnetic-stage=spent]::before{border-top-color:#ffc18b;border-top-style:dashed}
+.cockpit[data-impulse=true][data-feedback=kinetic] .impulse-release:focus-visible{outline:2px solid #b7d8ff;outline-offset:2px}
+.cockpit[data-impulse=true][data-feedback=kinetic] .impulse-hint{background:none;border-radius:0;text-shadow:0 1px 4px #101419}
+
