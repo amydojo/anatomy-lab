@@ -18,6 +18,7 @@ on:
       - 'scripts/qualify_cranial_recovery.mjs'
       - 'scripts/qualify_cranial_escape_study.mjs'
       - 'scripts/qualify_compliance_geometry.mjs'
+      - 'scripts/qualify_compliance_motion.mjs'
       - '.github/workflows/convergence-clearance.yml'
 permissions:
   contents: read
@@ -271,4 +272,36 @@ jobs:
         with:
           name: compliance-geometry-${{ github.sha }}
           path: compliance-geometry-results/
+          if-no-files-found: error
+  compliance-motion:
+    if: contains(github.event.head_commit.message, '[study compliance motion]')
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: convergence-desktop-chromium-92040946a8eb6347601e4f514d209f8674506b23
+          run-id: 46197120183
+          github-token: ${{ github.token }}
+          path: baseline
+      - run: |
+          node --check scripts/qualify_compliance_motion.mjs
+          fail=0
+          for region in cranial costal vertebral lumbar; do
+            timeout --kill-after=3s 45s node --max-old-space-size=6144 scripts/qualify_compliance_motion.mjs "$(find baseline -name convergence-evidence.json -print -quit)" "$region" || fail=1
+          done
+          exit "$fail"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compliance-motion-${{ github.sha }}
+          path: compliance-motion-results/
           if-no-files-found: error
