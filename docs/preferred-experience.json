@@ -349,9 +349,55 @@
       },
       "nativeIsolation": {
         "status": "implemented; targeted browser gate pending; physical iPhone Safari mandatory",
-        "scope": "active CONVERGENCE stage; interactive controls excluded; no global viewport restriction"
+        "scope": "active CONVERGENCE stage; interactive controls excluded; no global viewport restriction",
+        "runtime": "b4111d2193bb306f1dd022d62fe0c517a0693ebd",
+        "workflow": 46247121045,
+        "desktop": "passed",
+        "webkit": "passed",
+        "webkitArtifact": 15304181879,
+        "physicalSafari": "pending; required before gesture activation"
       },
-      "geometry": "prior CONTINUITY maxilla failure retained; no flight activation"
+      "geometry": "prior CONTINUITY maxilla failure retained; no flight activation",
+      "offlineComparison": {
+        "checkpoint": "83b28402fb1c0b7a8cefa04e37def3d4ddceb775",
+        "workflow": 46247483367,
+        "artifact": 15304647458,
+        "approachSteps": 614,
+        "negativeCases": 6,
+        "results": [
+          {
+            "mode": "overtravel",
+            "activationSteps": 66,
+            "flightSeconds": 0.95,
+            "landingNet": 0.06445831451246198,
+            "onwardNet": 0.043019775402730234,
+            "onwardBlocked": 81
+          },
+          {
+            "mode": "tap",
+            "activationSteps": 21,
+            "flightSeconds": 0.425,
+            "landingNet": 0.00390792103078258,
+            "onwardNet": 0.0035285031590166346,
+            "onwardBlocked": 104
+          },
+          {
+            "mode": "tap-hold",
+            "activationSteps": 21,
+            "flightSeconds": 1.2083333333333333,
+            "landingNet": 0.0005163913394745835,
+            "onwardNet": 0.09778164855855223,
+            "onwardBlocked": 44
+          }
+        ],
+        "sampledGeometry": {
+          "poses": 12,
+          "observedCrossings": 0,
+          "emptyCrops": 0,
+          "swept": "not qualified"
+        },
+        "limitations": "Single reconstructed reference obstruction, synthetic gestures; no proof of intended tap versus stationary blocked reacquisition; previous 603-step prelude failure and incomplete overtravel dwell preserved; tap-hold best onward movement in this comparison, not complete recovery; no activation"
+      }
     }
   },
   "governance": {
@@ -360,7 +406,7 @@
     "disableActiveComparison": "coordinate with operator and other workstream; record reason and rollback",
     "scope": "cranial experimental only"
   },
-  "next": "Physical iPhone Safari long-press/tap/reacquisition test of native isolation; IMPULSE offline only.",
+  "next": "Physical iPhone Safari P0 test; preserve original RHYTHM and calibrated EMBODIMENT. Offline IMPULSE tap-hold promising but not qualified. Resolve ambiguity and swept capture/onward clearance before activation.",
   "comparisons": {
     "precision": {
       "mode": "marrow",
