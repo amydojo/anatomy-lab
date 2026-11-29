@@ -215,3 +215,9 @@
 .cockpit[data-feedback=calibrated] .riptide-zone[data-limit=true]>i{background:transparent;border:2px solid #e5efa8;box-shadow:none;opacity:.9}
 .cockpit[data-feedback=calibrated] .riptide-zone[data-resisted=true]>i{border-color:#ffc18b}
 .body-instrument [data-body=carve-limit],.body-instrument [data-body=flow-limit]{stroke:#e5efa8;stroke-width:2}
+
+/* Native touch isolation is ride-local: no viewport maximum-scale/user-scalable changes. */
+#atlas-stage.marrow-touch-isolated{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;overscroll-behavior:contain}
+#atlas-stage.marrow-touch-isolated :where(canvas,.stage-wash,.stage-meta,.hotspots,.cockpit .riptide-zone,.cockpit-legacy-look,.tangent-ribbon,.kinetic-linkage){touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#atlas-stage.marrow-touch-isolated :where(.flow-menu,.cockpit-settings,.cockpit-research){touch-action:pan-y;-webkit-touch-callout:default}
+#atlas-stage.marrow-touch-isolated :where(input,textarea,[contenteditable=true]){-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}

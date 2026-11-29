@@ -314,6 +314,44 @@
         "medianPower": 0.56535,
         "activation": false
       }
+    },
+    "impulse": {
+      "status": "offline only; physical Safari P0 prerequisite",
+      "trace": {
+        "sha256": "1f2d072d2b98af92faa07eec470bbb9e085086679515381fbc57fe4c298884da",
+        "samples": 900,
+        "driven": 716,
+        "blocked": 297,
+        "stall": {
+          "startRow": 499,
+          "endRow": 664,
+          "duration": 7.952,
+          "net": 0,
+          "steps": 954,
+          "noHit": 44803,
+          "offsetDistance": 25760,
+          "forward": 21935,
+          "localGap": 9617,
+          "intent": 4733
+        },
+        "explicitFlightsStart": 3,
+        "explicitFlightsEnd": 3,
+        "liftSamples": 0,
+        "spanSeconds": 110.671,
+        "gapsSeconds": [
+          62.694,
+          2.922,
+          3.105
+        ],
+        "rhythmBonusSamples": 0,
+        "coordinatedSamples": 3,
+        "limitations": "sampled rendered frames, not pointer events or native Safari magnifier trace"
+      },
+      "nativeIsolation": {
+        "status": "implemented; targeted browser gate pending; physical iPhone Safari mandatory",
+        "scope": "active CONVERGENCE stage; interactive controls excluded; no global viewport restriction"
+      },
+      "geometry": "prior CONTINUITY maxilla failure retained; no flight activation"
     }
   },
   "governance": {
@@ -322,7 +360,7 @@
     "disableActiveComparison": "coordinate with operator and other workstream; record reason and rollback",
     "scope": "cranial experimental only"
   },
-  "next": "Physical comparison of calibrated cues; isolate natural unblocked thumb envelope; targeted continuity postlanding failure retained.",
+  "next": "Physical iPhone Safari long-press/tap/reacquisition test of native isolation; IMPULSE offline only.",
   "comparisons": {
     "precision": {
       "mode": "marrow",
