@@ -466,6 +466,72 @@
         "physicalSafari": "not verified; user requested actual opt-in physical comparison after targeted clearance, no hardware acceptance claim",
         "controls": "legacy HOLD LIFT and HOLD RETREAT absent on IMPULSE only; contextual hint, downward RECOIL and explicit remount retained",
         "gesture": "blocked driven >=30 steps, keep carve owner, release flow, tap once and recontact stationary; .45 lift maximum 500ms, release/drag/cancel ends authority"
+      },
+      "reliabilityRepair": {
+        "runtime": "f261b0b8cd80979221ebbf59c6b1170b8377f6f9",
+        "deployment": "https://anatomy-2j5uqodxb-amy-dos-projects.vercel.app",
+        "workflow": 46315010411,
+        "physicalFeedback": "tap not activating after sustained contact; no new physical trace",
+        "confirmedPriorDefect": "desktop artifact expired-hold after timely second down",
+        "changes": {
+          "armMs": 1500,
+          "tapMs": [
+            20,
+            300
+          ],
+          "confirmMs": 1200,
+          "jitterPx": 8,
+          "holdMs": 100,
+          "staleHoldMs": 2500,
+          "liftMs": 500,
+          "liftAuthority": 0.45,
+          "stationaryEvidenceRetentionSteps": 60
+        },
+        "unit": "52/52 passed",
+        "geometry": {
+          "artifact": 15331612126,
+          "checks": 1672,
+          "passed": 1672,
+          "negativeCases": 11,
+          "flightCount": 1,
+          "landings": 1,
+          "onwardBlocked": 0,
+          "limits": "single matched offline conditional path"
+        },
+        "webkit": {
+          "artifact": 15330833703,
+          "result": "passed",
+          "tapDurationMs": 200,
+          "holdToAuthorityMs": 308,
+          "launch": 1,
+          "landing": 1,
+          "remount": "exact zero velocity",
+          "method": "synthetic timestamped events"
+        },
+        "jobs": [
+          {
+            "name": "unit",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "browser (desktop-chromium)",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "name": "impulse-002",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "browser (webkit-mobile)",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ],
+        "physicalSafari": "operator confirmation outstanding; no claim physical defect resolved",
+        "fallback": "unchanged"
       }
     }
   },
@@ -475,7 +541,7 @@
     "disableActiveComparison": "coordinate with operator and other workstream; record reason and rollback",
     "scope": "cranial experimental only"
   },
-  "next": "Physical iPhone test of enabled IMPULSE, native magnification and gesture ergonomics; investigate desktop expired-hold without relaxing thresholds arbitrarily.",
+  "next": "Physical IMPULSE repaired route; preserve diagnostics, no default promotion.",
   "comparisons": {
     "precision": {
       "mode": "marrow",
