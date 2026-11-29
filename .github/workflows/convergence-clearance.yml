@@ -23,6 +23,7 @@ on:
       - 'scripts/qualify_reachability.mjs'
       - 'scripts/qualify_embodiment_camera.mjs'
       - 'scripts/qualify_optical_continuity.mjs'
+      - 'scripts/qualify_experience_reference.mjs'
       - 'atlas/cockpit.css'
       - 'scripts/qualify_compliance_motion.mjs'
       - '.github/workflows/convergence-clearance.yml'
@@ -47,7 +48,7 @@ jobs:
           node --test tests/marrow-profile.test.mjs tests/marrow-recoil.test.mjs tests/marrow-tangent.test.mjs tests/marrow-calm.test.mjs tests/marrow-anchor.test.mjs tests/marrow-fluidity.test.mjs tests/marrow-intention.test.mjs
           echo 'e64ef983520090af7b07b2e3f67e6fc365a615b17d5ba457faf2039f3920fb66  experiments/hairpin/vector/velocity/generated/VECTOR-005-VELOCITY-20000.glb' | sha256sum -c -
   browser:
-    if: contains(github.event.head_commit.message, '[qualify convergence]') || contains(github.event.head_commit.message, '[qualify fluidity]') || contains(github.event.head_commit.message, '[qualify intention]') || contains(github.event.head_commit.message, '[qualify remount]') || contains(github.event.head_commit.message, '[qualify instrument]')
+    if: contains(github.event.head_commit.message, '[qualify convergence]') || contains(github.event.head_commit.message, '[qualify fluidity]') || contains(github.event.head_commit.message, '[qualify intention]') || contains(github.event.head_commit.message, '[qualify remount]') || contains(github.event.head_commit.message, '[qualify instrument]') || contains(github.event.head_commit.message, '[qualify lookahead]')
     needs: unit
     runs-on: ubuntu-latest
     container:
@@ -78,6 +79,8 @@ jobs:
         run: npx playwright test tests/marrow-fluidity.spec.mjs --project=${{ matrix.project }} --workers=1 --retries=0
       - if: contains(github.event.head_commit.message, '[qualify intention]')
         run: npx playwright test tests/marrow-intention.spec.mjs --project=${{ matrix.project }} --workers=1 --retries=0
+      - if: contains(github.event.head_commit.message, '[qualify lookahead]')
+        run: npx playwright test tests/marrow-lookahead.spec.mjs --project=${{ matrix.project }} --workers=1 --retries=0
       - if: contains(github.event.head_commit.message, '[qualify instrument]')
         run: npx playwright test tests/marrow-instrument.spec.mjs --project=${{ matrix.project }} --workers=1 --retries=0
       - if: contains(github.event.head_commit.message, '[qualify remount]')
@@ -523,4 +526,32 @@ jobs:
         with:
           name: optical-continuity-${{ github.sha }}
           path: optical-continuity-results/
+          if-no-files-found: error
+  experience-reference:
+    if: contains(github.event.head_commit.message, '[study experience reference]')
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: convergence-desktop-chromium-92040946a8eb6347601e4f514d209f8674506b23
+          run-id: 46197120183
+          github-token: ${{ github.token }}
+          path: baseline
+      - run: |
+          node --check scripts/qualify_experience_reference.mjs
+          timeout --kill-after=3s 120s node --max-old-space-size=6144 scripts/qualify_experience_reference.mjs "$(find baseline -name convergence-evidence.json -print -quit)"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: experience-reference-${{ github.sha }}
+          path: experience-reference-results/
           if-no-files-found: error
