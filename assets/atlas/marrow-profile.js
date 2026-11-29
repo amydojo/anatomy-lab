@@ -6,7 +6,7 @@ function canonical(p){
  for(const [k,v] of Object.entries({mode:"marrow",rideProfile:"convergence",worldTour:"1",tourRegion:r,source:"axis",axisMode:"regional",axisRegion:String(regions[r]),expedition:"1",nexus:"1",essence:"1",presence:"1",gravity:"1",vehicle:"vector",resolution:"auto",cockpit:"1",touch:"field",fieldSteering:"calm",thumb:"tangent",elastic:"recoil",anchor:"contact",contactTracking:"optical",anchorSteering:"screen",cockpitUI:"bare",steering:"vehicle"}))p.set(k,v);
  if(r!=='cranial'||!['coupled','rhythmic'].includes(p.get('torsion')))p.delete('torsion');
  if(!['precision','linkage','embodiment'].includes(p.get('instrument'))||r!=='cranial'&&['linkage','embodiment'].includes(p.get('instrument')))p.delete('instrument');
- if(r!=='cranial'||p.get('instrument')!=='embodiment'||p.get('feedback')!=='calibrated')p.delete('feedback');
+ if(r!=='cranial'||p.get('instrument')!=='embodiment'||!['calibrated','kinetic'].includes(p.get('feedback')))p.delete('feedback');
  if(r!=='cranial'||p.get('instrument')!=='embodiment'||p.get('torsion')!=='rhythmic'||p.get('rideRefinement')!=='intention'||p.get('magneticRelease')!=='impulse')p.delete('magneticRelease');
  if(p.get('cameraRefinement')!=='lookahead')p.delete('cameraRefinement');
  for(const k of ["terrain","flow","kinesisRoute","stance","footprint","cockpitVersion","presenceResume","fieldCamera","fieldLook","liftMapping","resistance"])p.delete(k);
@@ -21,7 +21,7 @@ function entry(url,request){
   if(['coupled','rhythmic'].includes(request.get('torsion')))url.searchParams.set('torsion',request.get('torsion'));
   if(['precision','linkage','embodiment'].includes(request.get('instrument')))url.searchParams.set('instrument',request.get('instrument'));
   if(request.get('magneticRelease')==='impulse')url.searchParams.set('magneticRelease','impulse');
-  if(request.get('feedback')==='calibrated')url.searchParams.set('feedback','calibrated');
+  if(['calibrated','kinetic'].includes(request.get('feedback')))url.searchParams.set('feedback',request.get('feedback'));
   if(['fluidity','intention'].includes(request.get('rideRefinement')))url.searchParams.set('rideRefinement',request.get('rideRefinement'));
   return canonical(url.searchParams);
  }
