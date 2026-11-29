@@ -20,13 +20,14 @@
     "recoil": true,
     "remount": "explicit-entry-reset",
     "vehicle": "VECTOR 005 / AFTERBURN",
-    "continuousFlight": false
+    "continuousFlight": false,
+    "runtimeCheckpoint": "caeb1c38755c43ae50bd8afa4b49b84ed7f7acaa"
   },
   "qualification": {
     "historicalRhythm": {
       "unit": 46234076543,
       "physicalPreference": "confirmed by operator",
-      "browser": "restoration gate required",
+      "browser": "restored combined browser qualification passed",
       "geometry": "not fully qualified"
     },
     "combinedBaseline": {
@@ -44,10 +45,78 @@
     "rhythmAblation": {
       "checkpoint": "e1f33ca6d3a9cc35fb3e75c742f0672851d179fe",
       "workflow": 46235902373,
-      "status": "execution evidence pending"
+      "artifact": 15299922275,
+      "status": "completed",
+      "findings": {
+        "broadAreaOpposedRhythm": {
+          "path": [
+            0.365756336,
+            0.365748812,
+            0.38124997,
+            0.381021986
+          ],
+          "profiles": [
+            "baseline",
+            "coupled",
+            "rhythmic",
+            "propulsion-only"
+          ],
+          "responseSteps": [
+            8,
+            4,
+            4,
+            8
+          ],
+          "bonusMax": 0.065448,
+          "blocked": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "obstructedArea": {
+          "blocked": 331,
+          "steps": 360,
+          "bonus": 0
+        },
+        "geometry": {
+          "sampledPoses": 58,
+          "nonemptyCrops": 42,
+          "unverifiedEmptyCrops": 16,
+          "observedCrossings": 0,
+          "swept": "not established"
+        },
+        "continuousFlight": {
+          "status": "offline only",
+          "trials": 2,
+          "deliberateFlights": 2,
+          "landings": 2,
+          "postLandingBlockedSteps": [
+            0,
+            0
+          ],
+          "postLandingNet": [
+            0.123489758,
+            0.117270297
+          ],
+          "landingSelection": "existing solver; rider-aligned landing selection not independently qualified"
+        }
+      }
     },
     "geometry": "sampled intersections and incomplete empty crop verification; no swept acceptance",
-    "completeProduct": "pending"
+    "completeProduct": "pending",
+    "restoration": {
+      "checkpoint": "caeb1c38755c43ae50bd8afa4b49b84ed7f7acaa",
+      "workflow": 46236043047,
+      "unit": "passed",
+      "chromium": "passed",
+      "webkit": "passed",
+      "webkitArtifact": 15299658563,
+      "desktopArtifact": 15300346532,
+      "calibrationParity": "2520 exact output comparisons across baseline/coupled/rhythmic against 96b482a, continuousFlight false",
+      "scope": "static grip input, brake, cancellation, remount; not physical cadence"
+    }
   },
   "governance": {
     "defaultPromotion": false,
