@@ -26,6 +26,7 @@ on:
       - 'scripts/qualify_experience_reference.mjs'
       - 'scripts/qualify_expression.mjs'
       - 'scripts/qualify_continuity_clearance.mjs'
+      - 'scripts/qualify_continuity_contact.mjs'
       - 'atlas/cockpit.css'
       - 'scripts/qualify_compliance_motion.mjs'
       - '.github/workflows/convergence-clearance.yml'
@@ -629,4 +630,33 @@ jobs:
         with:
           name: continuity-clearance-${{ github.sha }}
           path: continuity-clearance-results/
+          if-no-files-found: error
+
+  continuity-contact:
+    if: contains(github.event.head_commit.message, '[study continuity contact]')
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: continuity-clearance-f24b3b5677e25aaf33470b3aafc1a62b6129580a
+          run-id: 46237258204
+          github-token: ${{ github.token }}
+          path: historic
+      - run: |
+          node --check scripts/qualify_continuity_contact.mjs
+          timeout --kill-after=3s 150s node --max-old-space-size=6144 scripts/qualify_continuity_contact.mjs "$(find historic -name motion.json -print -quit)"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: continuity-contact-${{ github.sha }}
+          path: continuity-contact-results/
           if-no-files-found: error
