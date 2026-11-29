@@ -16,6 +16,7 @@ on:
       - 'scripts/qualify_fluidity.mjs'
       - 'scripts/qualify_fluidity_recovery.mjs'
       - 'scripts/qualify_cranial_recovery.mjs'
+      - 'scripts/qualify_cranial_escape_study.mjs'
       - '.github/workflows/convergence-clearance.yml'
 permissions:
   contents: read
@@ -192,4 +193,33 @@ jobs:
         with:
           name: cranial-recovery-${{ github.sha }}
           path: cranial-recovery-results/
+          if-no-files-found: error
+  cranial-escape-study:
+    if: contains(github.event.head_commit.message, '[study cranial escape]')
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: convergence-desktop-chromium-92040946a8eb6347601e4f514d209f8674506b23
+          run-id: 46197120183
+          github-token: ${{ github.token }}
+          path: baseline
+      - name: Bounded isolated escape study
+        run: |
+          node --check scripts/qualify_cranial_escape_study.mjs
+          timeout --kill-after=5s 60s node --max-old-space-size=6144 scripts/qualify_cranial_escape_study.mjs "$(find baseline -name convergence-evidence.json -print -quit)"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cranial-escape-study-${{ github.sha }}
+          path: cranial-escape-study/
           if-no-files-found: error
