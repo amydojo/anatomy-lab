@@ -18,6 +18,7 @@ on:
       - 'scripts/qualify_cranial_recovery.mjs'
       - 'scripts/qualify_cranial_escape_study.mjs'
       - 'scripts/qualify_compliance_geometry.mjs'
+      - 'scripts/qualify_magnetic_freedom.mjs'
       - 'scripts/qualify_compliance_motion.mjs'
       - '.github/workflows/convergence-clearance.yml'
 permissions:
@@ -344,4 +345,49 @@ jobs:
         with:
           name: compliance-positive-reference-${{ github.sha }}
           path: compliance-geometry-results/
+          if-no-files-found: error
+  magnetic-freedom:
+    if: contains(github.event.head_commit.message, '[study magnetic freedom]')
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: convergence-desktop-chromium-92040946a8eb6347601e4f514d209f8674506b23
+          run-id: 46197120183
+          github-token: ${{ github.token }}
+          path: baseline
+      - uses: actions/download-artifact@v4
+        with:
+          name: fluidity-recovery-1-4f395dc8c99a643ba977e9dfe84ac94cda4198d6
+          run-id: 46208683980
+          github-token: ${{ github.token }}
+          path: regional
+      - name: Recover dorsal geometry
+        run: |
+          node --check scripts/qualify_compliance_geometry.mjs
+          for variant in baseline candidate; do
+            file="$(find regional -path "*/dorsal/$variant-motion.json" -print -quit)"
+            timeout --kill-after=3s 45s node --max-old-space-size=6144 scripts/qualify_compliance_geometry.mjs regional "$file" dorsal "$variant"
+          done
+      - name: Isolated guide and budget experiment
+        if: always()
+        run: |
+          node --check scripts/qualify_magnetic_freedom.mjs
+          timeout --kill-after=5s 180s node --max-old-space-size=6144 scripts/qualify_magnetic_freedom.mjs "$(find baseline -name convergence-evidence.json -print -quit)"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: magnetic-freedom-${{ github.sha }}
+          path: |
+            magnetic-freedom-results/
+            compliance-geometry-results/
           if-no-files-found: error
