@@ -210,3 +210,8 @@
 .body-instrument [data-body=separation]{stroke:#c2dfff;stroke-dasharray:3 4}
 .body-instrument [data-body=capture]{stroke:#b7d8ff;stroke-width:2.5}
 #marrow-hud[data-embodiment=true] #marrow-capture{display:none}
+
+/* Calibration feedback, not a new control: split contact ticks mark existing saturation. */
+.cockpit[data-feedback=calibrated] .riptide-zone[data-limit=true]>i{background:transparent;border:2px solid #e5efa8;box-shadow:none;opacity:.9}
+.cockpit[data-feedback=calibrated] .riptide-zone[data-resisted=true]>i{border-color:#ffc18b}
+.body-instrument [data-body=carve-limit],.body-instrument [data-body=flow-limit]{stroke:#e5efa8;stroke-width:2}

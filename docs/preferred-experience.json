@@ -9,7 +9,8 @@
     "combinedVisualCamera": "feels better",
     "expression": "RHYTHM most enjoyable; greatest perceived directional control",
     "status": "positive physical preference, not full acceptance",
-    "linkage": "Operator reports more expressive, but visually detached from vehicle; prefer investigating vehicle-centered presentation."
+    "linkage": "Operator reports more expressive, but visually detached from vehicle; prefer investigating vehicle-centered presentation.",
+    "embodiment": "Operator preferred EMBODIMENT and RHYTHM; physical trace confirms rhythmic profile, but exact build not embedded."
   },
   "preferred": {
     "mode": "marrow",
@@ -195,8 +196,8 @@
         },
         {
           "name": "browser (desktop-chromium)",
-          "status": "in_progress",
-          "conclusion": null
+          "status": "completed",
+          "conclusion": "success"
         }
       ],
       "webkitArtifact": 15301346404,
@@ -218,6 +219,26 @@
         "limits": "single drive observation per profile; not hardware/display-paint latency; no reliable performance advantage established"
       },
       "physicalPreference": "pending"
+    },
+    "physicalTelemetry": {
+      "sha256": "7428db729866261578b595fafd8e8f84c4f5c5d2d1b2689540f4ea960d8f3ed2",
+      "samples": 900,
+      "source": "bonehub-vhf-skull_cranial_maxilla",
+      "activeThreshold": 0.12,
+      "active": 464,
+      "blocked": 243,
+      "stationaryBlockedWithNonzeroVelocity": 231,
+      "freeMovingCarveSaturated": 201,
+      "freeMovingCarveCount": 202,
+      "expressionSamples": 890,
+      "bonusSamples": 0,
+      "coordinatedSamples": 1,
+      "eligibleBothThumbs": 211,
+      "eligibleFullBasePower": 198,
+      "resetDiscontinuity": 262,
+      "recordedSpanSeconds": 74.744,
+      "feedback": "separate opt-in calibrated visual cue; no calibration changes; browser pending",
+      "continuity": "prior geometry rejection preserved; no activation"
     }
   },
   "governance": {
@@ -226,5 +247,5 @@
     "disableActiveComparison": "coordinate with operator and other workstream; record reason and rollback",
     "scope": "cranial experimental only"
   },
-  "next": "Physical comparison of quiet embodied surface against precision and linkage; retain flight hold and source geometry failures."
+  "next": "Physical comparison of calibrated cues; isolate natural unblocked thumb envelope; targeted continuity postlanding failure retained."
 }
