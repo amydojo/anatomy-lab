@@ -23,16 +23,16 @@ function createAcquisition(){
  return {update,acquire,move,release,reset,report:()=>({layout:locked||layout,locked:!!locked,contacts:[...contacts].map(([id,q])=>({id,...q}))})};
 }
 // IMPULSE 002 qualification-only gesture recognizer. Time is monotonic milliseconds.
-function createImpulse(){let stage='idle',owner=null,press=null,expires=0,until=0,last=0,reason='idle';
- const reset=(why='reset')=>{stage='idle';owner=null;press=null;expires=until=0;reason=why;};
+function createImpulse(){let stage='idle',owner=null,press=null,origin=null,expires=0,until=0,last=0,reason='idle';
+ const reset=(why='reset')=>{stage='idle';owner=null;press=null;origin=null;expires=until=0;reason=why;};
  function valid(now,id){if(!Number.isFinite(now)||now<last||id!==owner){reset('owner-or-clock');return false;}last=now;return true;}
- return {arm(now,id,blocked,driven){reset('arm-rejected');last=now;if(blocked&&driven&&id!=null){owner=id;stage='armed';expires=now+450;reason='blocked-drive-released';}},
+ return {arm(now,id,blocked,driven,p){reset('arm-rejected');last=now;if(blocked&&driven&&id!=null&&Array.isArray(p)&&p.length===3&&p.every(Number.isFinite)){origin=p.slice();owner=id;stage='armed';expires=now+450;reason='blocked-drive-released';}},
  down(now,id,x,y,carve){if(!valid(now,carve))return;if(stage==='armed'&&now<=expires){stage='tap';press={id,x,y,t:now};}else if(stage==='confirm'&&now<=expires){stage='hold';press={id,x,y,t:now};}else reset('unarmed-acquisition');},
  move(now,id,x,y,carve){if(!valid(now,carve))return;if(press?.id===id&&Math.hypot(x-press.x,y-press.y)>6)reset('drag-not-tap');},
  up(now,id,cancel,carve){if(cancel){reset('cancel');return;}if(!valid(now,carve))return;if(press?.id!==id)return;if(stage==='tap'&&now-press.t>=34&&now-press.t<=150&&now<=expires){stage='confirm';press=null;expires=now+350;reason='tap-recognized';}else reset('release');},
  read(now,carve,s,brake=0){if(stage==='idle')return {stage,reason,lift:0};if(!valid(now,carve)||brake>.01||(!s.ground&&!s.glide)){reset('cancel-or-brake');return {stage,reason,lift:0};}
- if((stage==='armed'||stage==='tap'||stage==='confirm')&&now>expires)reset('expired');
- if(stage==='hold'&&now-press.t>=100){if(!s.ground||!s.edgeBlocked){reset('contact-not-blocked');}else{stage='lifting';until=now+500;reason='hold-confirmed';}}
+ if((stage==='armed'||stage==='tap'||stage==='confirm')&&now>expires)reset('expired');if(stage==='hold'&&now>expires+100)reset('expired-hold');
+ if(stage==='hold'&&now-press.t>=100){if(!s.ground||!Array.isArray(s.p)||!origin||Math.hypot(...s.p.map((x,k)=>x-origin[k]))>.001){reset('obstruction-location-changed');}else{stage='lifting';until=now+500;reason='hold-confirmed';}}
  if(stage==='lifting'&&now>=until)reset('bounded-hold-ended');
  return {stage,reason,lift:stage==='lifting'?.45:0};},reset,report:()=>({stage,reason})};}
 
