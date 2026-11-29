@@ -171,7 +171,7 @@
 .cockpit[data-linkage=true] .riptide-label{left:50%;right:auto;transform:translateX(-50%);opacity:1;font-size:10px;letter-spacing:.17em;bottom:calc(22px + env(safe-area-inset-bottom,0px))}
 .cockpit[data-linkage=true] .riptide-zone[data-held=true] .riptide-label{opacity:.65}
 .cockpit[data-linkage=true] .tangent-envelope,.cockpit[data-linkage=true] .riptide-zone>i,.cockpit[data-linkage=true] .instrument-energy{visibility:hidden!important}
-.kinetic-linkage{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-events:none;z-index:3;--link-tension:0;--link-bonus:0}
+.kinetic-linkage{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-events:none;z-index:1;--link-tension:0;--link-bonus:0}
 .kinetic-linkage *{pointer-events:none;vector-effect:non-scaling-stroke}
 .kinetic-linkage path{fill:none;stroke-linecap:round;stroke-linejoin:round}
 .kinetic-linkage .link-shadow{stroke:#101418;stroke-width:5;opacity:.48}
