@@ -226,3 +226,10 @@
 .cockpit[data-impulse=true] .impulse-hint{padding:5px 8px;border-radius:8px;background:#12181cbb;color:#e6f1ff;font:600 10px system-ui;letter-spacing:.05em;pointer-events:none}
 .body-instrument [data-body=impulse]{stroke:#b7d8ff;stroke-width:2.5}
 #atlas-stage.marrow-touch-isolated :where(.stage-wash,.stage-meta,.hotspots,.cockpit,.riptide-zones,.tangent-ribbon,.body-instrument):not(.flow-menu){-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+
+/* Single contextual release target near ANCHOR; stays in place until release. */
+.cockpit[data-impulse=true] .tangent-recovery{left:75%;bottom:calc(78px + env(safe-area-inset-bottom,0px));z-index:8;gap:0;flex-direction:column;align-items:center}
+.cockpit[data-impulse=true][data-hand=left] .tangent-recovery{left:25%}
+.cockpit[data-impulse=true] .impulse-release{touch-action:none!important;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;min-width:84px;min-height:48px;color:#e6f1ff!important;border-color:#b7d8ff!important;background:#17232ce8!important}
+.cockpit[data-impulse=true] .impulse-release[data-held=true]{background:#263d50!important}
+.cockpit[data-impulse=true] .impulse-release[hidden],.cockpit[data-impulse=true] .impulse-hint[hidden]{display:none!important}

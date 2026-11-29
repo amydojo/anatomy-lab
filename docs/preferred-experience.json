@@ -532,6 +532,24 @@
         ],
         "physicalSafari": "operator confirmation outstanding; no claim physical defect resolved",
         "fallback": "unchanged"
+      },
+      "contextualCorrection": {
+        "physicalTrace": {
+          "sha256": "1817e82bbcaef3ae4e509aeb34575b02f1816b4e51d54d4091f7d8c055573f1f",
+          "samples": 805,
+          "liftCommands": 0,
+          "launches": 0,
+          "driven": 472,
+          "blockedDriven": 140,
+          "arming": [
+            28.97,
+            34.237
+          ],
+          "failure": "cancel-or-carve-release before tap recognition; actual native event cause unknown"
+        },
+        "status": "contextual hold using existing rise role; new targeted gate pending",
+        "limits": "100ms hold, .45 existing lift, 500ms maximum; valid stationary obstruction required; no continuous carve ownership requirement",
+        "rawTraceCommitted": false
       }
     }
   },
@@ -541,7 +559,7 @@
     "disableActiveComparison": "coordinate with operator and other workstream; record reason and rollback",
     "scope": "cranial experimental only"
   },
-  "next": "Physical IMPULSE repaired route; preserve diagnostics, no default promotion.",
+  "next": "Physical contextual release comparison; prior gesture retained in historical git; qualify new path and events.",
   "comparisons": {
     "precision": {
       "mode": "marrow",
