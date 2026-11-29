@@ -178,9 +178,46 @@
       "landingSelection": "existing solver, not rider-aligned qualified"
     },
     "embodiment": {
-      "status": "experimental alternative; targeted browser gate required",
+      "runtime": "24e67d81eeb5497b1f28528521dcc2bcbcd10afd",
       "profile": "instrument=embodiment",
-      "scope": "cranial, visual only; response instrumentation observes handler/sample/physics/draw return, not display latency; CONTINUITY disabled"
+      "scope": "cranial, presentation only; RHYTHM unchanged; CONTINUITY disabled",
+      "workflow": 46238955329,
+      "jobs": [
+        {
+          "name": "unit",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "browser (webkit-mobile)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "browser (desktop-chromium)",
+          "status": "in_progress",
+          "conclusion": null
+        }
+      ],
+      "webkitArtifact": 15301346404,
+      "priorWorkflow": 46238745366,
+      "priorDesktop": "passed",
+      "priorWebkit": "failed due to instrumentation attributing neutral fence to next grip; corrected, original behavior unchanged",
+      "calibrationParity": "2520 exact controller outputs against 96b482a; continuousFlight false",
+      "syntheticWebkit": {
+        "precision": {
+          "handlerToSampleMs": 21,
+          "handlerToObservedDisplacementMs": 27,
+          "handlerToDrawReturnMs": 55
+        },
+        "embodiment": {
+          "handlerToSampleMs": 8,
+          "handlerToObservedDisplacementMs": 14,
+          "handlerToDrawReturnMs": 46
+        },
+        "limits": "single drive observation per profile; not hardware/display-paint latency; no reliable performance advantage established"
+      },
+      "physicalPreference": "pending"
     }
   },
   "governance": {
