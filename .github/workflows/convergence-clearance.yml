@@ -20,6 +20,7 @@ on:
       - 'scripts/qualify_compliance_geometry.mjs'
       - 'scripts/qualify_magnetic_freedom.mjs'
       - 'scripts/qualify_magnetic_fallback.mjs'
+      - 'scripts/qualify_reachability.mjs'
       - 'scripts/qualify_compliance_motion.mjs'
       - '.github/workflows/convergence-clearance.yml'
 permissions:
@@ -421,4 +422,32 @@ jobs:
         with:
           name: magnetic-fallback-${{ github.sha }}
           path: magnetic-fallback-results/
+          if-no-files-found: error
+  reachability:
+    if: contains(github.event.head_commit.message, '[study reachability]')
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: convergence-desktop-chromium-92040946a8eb6347601e4f514d209f8674506b23
+          run-id: 46197120183
+          github-token: ${{ github.token }}
+          path: baseline
+      - run: |
+          node --check scripts/qualify_reachability.mjs
+          timeout --kill-after=3s 120s node --max-old-space-size=6144 scripts/qualify_reachability.mjs "$(find baseline -name convergence-evidence.json -print -quit)"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reachability-${{ github.sha }}
+          path: reachability-results/
           if-no-files-found: error
