@@ -8,7 +8,8 @@
     "source": "Explicit operator acceptance correction",
     "combinedVisualCamera": "feels better",
     "expression": "RHYTHM most enjoyable; greatest perceived directional control",
-    "status": "positive physical preference, not full acceptance"
+    "status": "positive physical preference, not full acceptance",
+    "linkage": "Operator reports more expressive, but visually detached from vehicle; prefer investigating vehicle-centered presentation."
   },
   "preferred": {
     "mode": "marrow",
@@ -175,6 +176,11 @@
       "vehicleTopology": "all five assemblies closed under existing exact-weld topology check",
       "browserFlight": "not qualified; runtime disabled",
       "landingSelection": "existing solver, not rider-aligned qualified"
+    },
+    "embodiment": {
+      "status": "experimental alternative; targeted browser gate required",
+      "profile": "instrument=embodiment",
+      "scope": "cranial, visual only; response instrumentation observes handler/sample/physics/draw return, not display latency; CONTINUITY disabled"
     }
   },
   "governance": {
@@ -183,5 +189,5 @@
     "disableActiveComparison": "coordinate with operator and other workstream; record reason and rollback",
     "scope": "cranial experimental only"
   },
-  "next": "Physical linkage comparison first. Preserve preferred RHYTHM. Investigate specific post-landing maxilla crossing and onward configuration clearance before continuity activation; no regional expansion."
+  "next": "Physical comparison of quiet embodied surface against precision and linkage; retain flight hold and source geometry failures."
 }

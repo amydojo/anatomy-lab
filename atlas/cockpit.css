@@ -192,3 +192,21 @@
 .cockpit[data-linkage=true] .tangent-status{font-size:10px;bottom:calc(135px + env(safe-area-inset-bottom,0px))}
 .cockpit[data-linkage=true] .tangent-recovery{bottom:calc(175px + env(safe-area-inset-bottom,0px))}
 @media(orientation:landscape){.cockpit[data-linkage=true] .tangent-dock{bottom:calc(40px + env(safe-area-inset-bottom,0px))}.cockpit[data-linkage=true] .tangent-status{bottom:calc(10px + env(safe-area-inset-bottom,0px))}.cockpit[data-linkage=true] .tangent-recovery{bottom:calc(48px + env(safe-area-inset-bottom,0px))}}
+
+/* EMBODIMENT: same acquisition surfaces; only small resting role labels and active contact marks. */
+.cockpit[data-embodiment=true] .tangent-dock,.cockpit[data-embodiment=true] .tangent-envelope,.cockpit[data-embodiment=true] .instrument-energy{display:none!important}
+.cockpit[data-embodiment=true] .riptide-label{background:none;border:0;letter-spacing:.12em;font-size:10px;text-shadow:0 1px 4px #000,0 0 6px #000;color:#f4f4ee;opacity:.7;bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+.cockpit[data-embodiment=true] .riptide-zone[data-held=true] .riptide-label{opacity:0}
+.cockpit[data-embodiment=true] .riptide-zone>i{width:10px;height:10px;margin:-5px;border-radius:50%;background:#f6f6f3;border:1px solid #121619;box-shadow:0 0 0 1px #f6f6f380;opacity:.65}
+.cockpit[data-embodiment=true] .tangent-status{display:none}
+.cockpit[data-embodiment=true] .tangent-recovery{bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+.cockpit[data-embodiment=true] .tangent-ribbon>.tangent-travel,.cockpit[data-embodiment=true] .tangent-ribbon>.tangent-intent,.cockpit[data-embodiment=true] .tangent-ribbon>.instrument-accepted{display:none}
+.body-instrument path{fill:none;stroke-width:1.7;filter:drop-shadow(0 0 1px #111)}
+.body-instrument [data-body=aim]{stroke:#e5efa8;stroke-dasharray:2 3}
+.body-instrument [data-body=motion]{stroke:#f8f9f7}
+.body-instrument [data-body=tension]{stroke:#e5efa8;stroke-width:1.6}
+.body-instrument [data-body=energy]{stroke:#b7d8ff;stroke-width:3}
+.body-instrument [data-body=resistance]{stroke:#ffc18b;stroke-width:2.5}
+.body-instrument [data-body=separation]{stroke:#c2dfff;stroke-dasharray:3 4}
+.body-instrument [data-body=capture]{stroke:#b7d8ff;stroke-width:2.5}
+#marrow-hud[data-embodiment=true] #marrow-capture{display:none}
