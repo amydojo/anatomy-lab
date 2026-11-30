@@ -273,3 +273,10 @@
 .cockpit[data-yoke-presentation=plasma] .flux-plasma{width:240px;height:240px;margin:-120px 0 0 -120px;pointer-events:none;overflow:visible;isolation:isolate;z-index:1;contain:layout style}
 .cockpit[data-yoke-presentation=plasma] .flux-plasma path{fill:none;stroke-linecap:round;stroke-linejoin:round}
 .cockpit[data-yoke-presentation=plasma] .flux-plasma text{font:600 8px system-ui;letter-spacing:.10em;stroke:#18213c;stroke-width:2.5px;opacity:.9}
+
+/* FLUX 003: localized transparent emissive field. Old SVG is failure fallback only. */
+.cockpit[data-yoke-presentation=force] .yoke-force{position:absolute;left:0;top:0;width:240px;height:240px;margin:-120px 0 0 -120px;pointer-events:none;z-index:1;contain:strict;isolation:isolate}
+.cockpit[data-yoke-presentation=force] .flux-plasma{width:240px;height:240px;margin:-120px 0 0 -120px;pointer-events:none}
+
+/* If WebGL is unavailable, retain only a soft optical aura, not the rejected solid body. */
+.cockpit[data-yoke-presentation=force] .flux-plasma [data-plasma=form],.cockpit[data-yoke-presentation=force] .flux-plasma [data-plasma=arc]{display:none}
