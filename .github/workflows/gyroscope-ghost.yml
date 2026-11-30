@@ -29,3 +29,5 @@ jobs:
           name: gyroscope-ghost-${{ github.sha }}
           path: test-results/
           if-no-files-found: warn
+
+# Recording-only qualification repeat. Renderer and riding code unchanged.
