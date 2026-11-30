@@ -262,5 +262,9 @@
 .cockpit[data-feedback=kinetic] .kinetic-remount[data-pressed=true],.cockpit[data-feedback=kinetic] .kinetic-remount:focus-visible{opacity:1;outline:1px solid #b7d8ff;outline-offset:-3px}
 
 /* YOKE observation: shared contour expresses measured convergence, never flight eligibility. */
-.cockpit[data-flight-study=yoke] .yoke-field{position:absolute;left:0;top:0;height:84px;translate:-50% -50%;transform-origin:center;pointer-events:none;z-index:1;overflow:visible;opacity:0}
-.cockpit[data-flight-study=yoke] .yoke-field path{fill:none;stroke:#b7d8ff;stroke-width:1.5;stroke-linecap:round;stroke-dasharray:3 4;vector-effect:non-scaling-stroke}
+.cockpit[data-flight-study=yoke] .yoke-field{position:absolute;left:0;top:0;width:200px;height:152px;margin:-76px 0 0 -100px;pointer-events:none;z-index:1;overflow:visible;opacity:0}
+.cockpit[data-flight-study=yoke] .yoke-field path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.cockpit[data-flight-study=yoke] .yoke-field [data-flux=soft]{stroke-width:8;opacity:.15}
+.cockpit[data-flight-study=yoke] .yoke-field [data-flux=plume]{stroke-width:2}
+.cockpit[data-flight-study=yoke] .yoke-field text{fill:#d9ebff;font:500 8px system-ui;letter-spacing:.12em;paint-order:stroke;stroke:#131a23;stroke-width:2px;stroke-linejoin:round;opacity:.7}
+.cockpit[data-flight-study=yoke] .yoke-field[data-phase=capture] [data-flux=core]{opacity:.65}
