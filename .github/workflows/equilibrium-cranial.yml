@@ -31,7 +31,7 @@ jobs:
           path: prior
       - uses: actions/download-artifact@v4
         with:
-          name: proprioception-fresh-0083a683887ce7d8e021b2bbc1b9a9942ccca
+          name: proprioception-fresh-0083a683887ce7d8e021b2bbc1b9ac9a9942ccca
           run-id: 46343221167
           github-token: ${{ github.token }}
           path: second
