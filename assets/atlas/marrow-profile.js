@@ -16,7 +16,7 @@ function entry(url,request){
  if(request.get('mode')!=='marrow')return false;
  if(request.get('rideProfile')!=='historical'){
   url.searchParams.set('mode','marrow');
-  if(request.has('tourRegion'))url.searchParams.set('tourRegion',request.get('tourRegion'));if(request.get('equilibriumShadow')==='1')url.searchParams.set('equilibriumShadow','1');else url.searchParams.delete('equilibriumShadow');if(request.get('gyroFieldTest')==='1')url.searchParams.set('gyroFieldTest','1');else url.searchParams.delete('gyroFieldTest');
+  if(request.has('tourRegion'))url.searchParams.set('tourRegion',request.get('tourRegion'));if(request.get('equilibriumShadow')==='1')url.searchParams.set('equilibriumShadow','1');else url.searchParams.delete('equilibriumShadow');if(request.get('gyroFieldTest')==='1')url.searchParams.set('gyroFieldTest','1');else url.searchParams.delete('gyroFieldTest');if(request.get('stallStabilization')==='1')url.searchParams.set('stallStabilization','1');else url.searchParams.delete('stallStabilization');
   if(['lookahead','continuity'].includes(request.get('cameraRefinement')))url.searchParams.set('cameraRefinement',request.get('cameraRefinement'));
   if(['coupled','rhythmic'].includes(request.get('torsion')))url.searchParams.set('torsion',request.get('torsion'));
   if(['precision','linkage','embodiment'].includes(request.get('instrument')))url.searchParams.set('instrument',request.get('instrument'));
