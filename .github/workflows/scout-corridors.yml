@@ -1,0 +1,48 @@
+name: SCOUT cranial corridor audit
+on:
+  push:
+    branches: ['research/marrow-gyroscope-002']
+    paths: ['.github/workflows/scout-corridors.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: scout-cranial-corridors-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  corridors:
+    if: github.ref == 'refs/heads/research/marrow-gyroscope-002'
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: scout-cranial-8a09cf0a469f25352b88a252695813b8d81adb95
+          run-id: 46330516669
+          github-token: ${{ github.token }}
+          path: atlas
+      - uses: actions/download-artifact@v4
+        with:
+          name: reachability-1a7bf0db9774c87151e8bc7ebd34f2b3921d5144
+          run-id: 46230105945
+          github-token: ${{ github.token }}
+          path: route
+      - run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node --check scripts/qualify_scout_004_corridors.mjs
+          timeout --kill-after=5s 600s node --max-old-space-size=6144 scripts/qualify_scout_004_corridors.mjs atlas scout-corridor-results route/motion.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scout-corridors-${{ github.sha }}
+          path: scout-corridor-results/
+          if-no-files-found: warn
