@@ -1,0 +1,53 @@
+name: REFLEX exact cranial shadow qualification
+on:
+  push:
+    branches: ['research/marrow-gyroscope-002']
+    paths: ['.github/workflows/reflex-cranial.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: reflex-cranial-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  reflex:
+    if: github.ref == 'refs/heads/research/marrow-gyroscope-002'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: choreography-refinement-9787b63f73dc45af686e89b9a368b3ce008e3b6e
+          run-id: 46337154188
+          github-token: ${{ github.token }}
+          path: prior
+      - uses: actions/download-artifact@v4
+        with:
+          name: choreography-audit-4bf350a765dda914afd854be1f50b019872e25cc
+          run-id: 46337537759
+          github-token: ${{ github.token }}
+          path: audit
+      - uses: actions/download-artifact@v4
+        with:
+          name: cartography-bridges-79b28ef4363f33da888494ffb243aa76e608df6b
+          run-id: 46332701350
+          github-token: ${{ github.token }}
+          path: roadmap
+      - run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node --check scripts/qualify_reflex_007.mjs
+          timeout --kill-after=5s 480s node scripts/qualify_reflex_007.mjs prior audit roadmap reflex-results
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reflex-cranial-${{ github.sha }}
+          path: reflex-results/
+          if-no-files-found: warn
