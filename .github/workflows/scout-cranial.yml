@@ -1,0 +1,50 @@
+name: SCOUT cranial optical atlas qualification
+on:
+  push:
+    branches: ['research/marrow-gyroscope-002']
+    paths: ['.github/workflows/scout-cranial.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: scout-cranial-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  exact-cranial:
+    if: github.ref == 'refs/heads/research/marrow-gyroscope-002'
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: convergence-desktop-chromium-92040946a8eb6347601e4f514d209f8674506b23
+          run-id: 46197120183
+          github-token: ${{ github.token }}
+          path: baseline
+      - uses: actions/download-artifact@v4
+        with:
+          name: reachability-1a7bf0db9774c87151e8bc7ebd34f2b3921d5144
+          run-id: 46230105945
+          github-token: ${{ github.token }}
+          path: route
+      - name: Verify exact source and execute single-region study
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node --check experiments/gyroscope/scout-optical-atlas.mjs
+          node --check scripts/qualify_scout_004.mjs
+          timeout --kill-after=5s 600s node --max-old-space-size=6144 scripts/qualify_scout_004.mjs "$(find baseline -name convergence-evidence.json -print -quit)" route/motion.json scout-results
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scout-cranial-${{ github.sha }}
+          path: scout-results/
+          if-no-files-found: warn
