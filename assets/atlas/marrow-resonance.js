@@ -81,35 +81,93 @@ function accent(){
  }
  return {sample,reset};
 }
+function instrument(){
+ const valid=v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite),len=v=>Math.hypot(...v),sub=(a,b)=>a.map((x,i)=>x-b[i]),dot=(a,b)=>a.reduce((z,x,i)=>z+x*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=v=>len(v)>1e-8?v.map(x=>x/len(v)):null,clamp=x=>Math.max(0,Math.min(1,x)),angle=(a,b)=>Math.acos(Math.max(-1,Math.min(1,dot(a,b))));
+ let prior=null,window=[],lastStep=-1,lastTime=null,lastCue=-Infinity,blocked=0,obstruction=false,recovery=null,grindDistance=0,grindCount=0,grindDone=false,curveDone=false,quiet=0,flightStart=null,landingStep=-1;
+ const reset=()=>{prior=null;window=[];lastStep=-1;lastTime=null;lastCue=-Infinity;blocked=0;obstruction=false;recovery=null;grindDistance=grindCount=0;grindDone=curveDone=false;quiet=0;flightStart=null;landingStep=-1;};
+ function sample(state,now,settings={},witness){
+ const silence=(why,extra={})=>({name:"SILENCE",strong:0,weak:0,reason:why,...extra});
+ const rows=witness?.rows;if(!Array.isArray(rows)||!rows.length)return silence("no-contact-witness");
+ const fresh=rows.filter(q=>q.step>lastStep);
+ if(lastTime!==null&&(now-lastTime>180||now<=lastTime)||prior&&rows.at(-1).remounts!==prior.remounts||rows.at(-1).step<lastStep||fresh.length&&lastStep>=0&&fresh[0].step!==lastStep+1){reset();prior=rows.at(-1);lastStep=prior.step;lastTime=now;return silence("discontinuity",{cut:true});}
+ lastTime=now;if(!fresh.length)return silence("no-new-physics");
+ let candidate=null,cut=false,reason="ordinary-glide";
+ const gap=1100+700*clamp(settings.restraint??.5);
+ function propose(name,score,strong,weak,duration,q,extra={}){if(candidate&&candidate.score>=score)return;candidate={name,score,strong,weak,duration,eventStep:q.step,point:q.point,id:q.contact?.id??extra.id??null,...extra};}
+ for(const q of fresh){
+ const old=prior;prior=q;lastStep=q.step;
+ if(!old)continue;
+ const airborne=!q.ground||q.glide,wasAir=!old.ground||old.glide;
+ if(airborne){if(!wasAir){flightStart=q.step;cut=true;candidate=null;}window=[];blocked=0;obstruction=false;recovery=null;grindCount=grindDistance=0;grindDone=curveDone=false;quiet=0;reason="magnetic-separation";continue;}
+ if(wasAir||q.landings>old.landings){
+ const w=witness.landing;
+ if(w&&w.step===q.step&&w.step!==landingStep){landingStep=w.step;const approach=w.approach,flight=w.flightSeconds;
+ if(Number.isFinite(approach)&&Number.isFinite(flight)&&((approach>=.085)||(approach>=.035&&flight>=.55))&&w.gap<=.013){const k=clamp(approach/.18);propose("ENGAGEMENT",5,.37+.22*k,.09+.07*k,Math.round(125+30*k),q,{point:w.point,id:w.id,approach,flightSeconds:flight,landingGap:w.gap});}else reason="soft-recapture";}
+ else reason="unverified-recapture";
+ flightStart=null;window=[];curveDone=false;quiet=0;continue;
+ }
+ if(q.blocked){blocked++;window=[];grindCount=grindDistance=0;curveDone=false;quiet=0;recovery=null;
+ if(blocked>=30&&!obstruction&&q.push>.15&&q.brake<.1&&valid(q.v)&&len(q.v)<.065){obstruction=true;propose("RESISTANCE",3,.40,.06,150,q,{blockedSteps:blocked});}
+ reason="rejected-contact";continue;}
+ if(old.blocked){if(obstruction)recovery={start:q.step,distance:0};blocked=0;obstruction=false;}
+ const c=q.contact,oc=old.contact,n=valid(q.normal)?unit(q.normal):null,on=valid(old.normal)?unit(old.normal):null;
+ const travel=valid(q.point)&&valid(old.point)?len(sub(q.point,old.point)):0;
+ const reliable=c?.kind==="traversal"&&oc?.kind==="traversal"&&c.id===oc.id&&!c.assisted&&!oc.assisted&&Number.isFinite(c.correction)&&c.correction<=Math.max(.0012,c.attempted*.8)&&travel>1e-6&&travel<=Math.max(.003,c.attempted*2.7)&&n&&on&&valid(q.v);
+ if(!reliable){window=[];quiet=0;grindCount=grindDistance=0;reason="unqualified-contact";continue;}
+ if(recovery){if(q.step-recovery.start>180)recovery=null;else{recovery.distance+=travel;if(recovery.distance>=.018&&len(q.v)>.045){propose("RELEASE",2,0,.48,125,q,{recoveredDistance:recovery.distance});recovery=null;}}}
+ if(q.grind){grindCount++;grindDistance+=travel;if(!grindDone&&grindCount>=12&&grindDistance>=.012){grindDone=true;propose("RIDGE",4,.05,.54,120,q,{verifiedGrind:true,travel:grindDistance});}}
+ else {grindCount=grindDistance=0;if(!old.grind)grindDone=false;}
+ const theta=angle(on,n),axis=cross(on,n),speed=len(q.v);
+ if(theta>.22){window=[];quiet=0;reason="abrupt-normal-transition";continue;}
+ window.push({travel,theta,axis,speed,point:q.point,step:q.step});if(window.length>24)window.shift();
+ if(theta<.005)quiet++;else quiet=0;if(quiet>=24){curveDone=false;window=[];}
+ if(!curveDone&&window.length>=12&&speed>.08){
+ const distance=window.reduce((z,x)=>z+x.travel,0),turn=window.reduce((z,x)=>z+x.theta,0),sum=window.reduce((z,x)=>z.map((v,i)=>v+x.axis[i]),[0,0,0]),coherence=turn>0?len(sum)/turn:0;
+ const loading=speed*speed*turn/Math.max(.001,distance);
+ if(distance>=.016&&turn>=.11&&coherence>=.78&&loading>=.12){curveDone=true;const k=clamp(loading/.55);propose("CURVATURE",1,.18+.20*k,.25+.14*k,140,q,{distance,turn,coherence,loading});}
+ }
+ }
+ if(!candidate)return silence(reason,{cut});
+ if(qIsAir(prior))return silence("airborne",{cut});
+ if(now-lastCue<gap)return silence("accent-spacing",{cut,rejected:candidate});
+ const intensity=clamp(settings.intensity??.75),texture=clamp(settings.texture??.65),impact=clamp(settings.impact??.75),gain=intensity*(1-.12*clamp(settings.restraint??.5)),scale=candidate.name==="ENGAGEMENT"?impact/.75:["RIDGE","CURVATURE"].includes(candidate.name)?texture/.65:1;
+ if(gain*scale<=0)return silence("muted",{cut});
+ lastCue=now;
+ const {score,...out}=candidate;
+ return {...out,strong:Math.min(.45,out.strong*gain*scale),weak:Math.min(.45,out.weak*gain*scale),token:out.eventStep,cut,reason:"qualified-anatomical-event",observedStep:lastStep,observationLagMs:(lastStep-out.eventStep)*1000/120};
+ }
+ function qIsAir(q){return !q.ground||q.glide;}
+ return {sample,reset};
+}
 function createTransport(){
- let actuator=null, padKey=null, last=-Infinity, playing=false, generation=0, commands=0, failures=0, status="idle", pending=false;
+ let actuator=null, padKey=null, last=-Infinity, playing=false, generation=0, commands=0, failures=0, status="idle", pending=false;const history=[];const clock=()=>typeof performance!=='undefined'?performance.now():Date.now();const record=x=>{history.push(x);if(history.length>240)history.shift();};
  const capability=p=>{const a=p?.connected&&p.vibrationActuator;return a&&typeof a.playEffect==="function"&&(!a.effects||Array.from(a.effects).includes("dual-rumble"))?a:null;};
- function stop(){generation++;pending=false;const a=actuator;actuator=null;padKey=null;if(playing&&a){try{if(typeof a.reset==="function")Promise.resolve(a.reset()).catch(()=>{});else Promise.resolve(a.playEffect("dual-rumble",{duration:1,strongMagnitude:0,weakMagnitude:0})).catch(()=>{});}catch{}}playing=false;status="idle";}
- function send(p,now,out,duration=65,diagnostic=false){const a=capability(p);if(!a){stop();status="unsupported";return false;}const key=String(p.index??0)+":"+String(p.id??"");if(padKey!==key){stop();padKey=key;last=-Infinity;}if(!out.strong&&!out.weak)return false;if((pending||now-last<50)&&!out.priority)return false;actuator=a;last=now;playing=true;pending=true;commands++;status="command sent";const g=++generation;
- try{Promise.resolve(a.playEffect("dual-rumble",{duration:Math.max(1,Math.min(diagnostic?400:160,duration)),startDelay:0,strongMagnitude:Math.max(0,Math.min(diagnostic ? .8 : .45,out.strong)),weakMagnitude:Math.max(0,Math.min(diagnostic ? .8 : .45,out.weak))})).then(result=>{if(g===generation){pending=false;status=String(result??"resolved");}}).catch(()=>{if(g===generation){failures++;stop();status="failed";}});}catch{failures++;stop();status="failed";return false;}return true;}
- return {capability,send,stop,report:()=>({commands,failures,status,pending})};
+ function stop(){if(pending)record({kind:'stop-request',at:clock(),command:commands});generation++;pending=false;const a=actuator;actuator=null;padKey=null;if(playing&&a){try{if(typeof a.reset==="function")Promise.resolve(a.reset()).catch(()=>{});else Promise.resolve(a.playEffect("dual-rumble",{duration:1,strongMagnitude:0,weakMagnitude:0})).catch(()=>{});}catch{}}playing=false;status="idle";}
+ function send(p,now,out,duration=65,diagnostic=false){const a=capability(p);if(!a){stop();status="unsupported";return false;}const key=String(p.index??0)+":"+String(p.id??"");if(padKey!==key){stop();padKey=key;last=-Infinity;}if(!out.strong&&!out.weak)return false;if((pending||now-last<50)&&!out.priority)return false;actuator=a;last=now;playing=true;pending=true;commands++;status="command sent";const g=++generation,command=commands,submitted=clock();record({kind:"submit",command,at:submitted,event:out.name,token:out.token,duration,strong:out.strong,weak:out.weak});
+ try{Promise.resolve(a.playEffect("dual-rumble",{duration:Math.max(1,Math.min(diagnostic?400:160,duration)),startDelay:0,strongMagnitude:Math.max(0,Math.min(diagnostic ? .8 : .45,out.strong)),weakMagnitude:Math.max(0,Math.min(diagnostic ? .8 : .45,out.weak))})).then(result=>{record({kind:"settled",command,at:clock(),elapsedMs:clock()-submitted,result:String(result??"resolved")});if(g===generation){pending=false;status=String(result??"resolved");}}).catch(()=>{record({kind:"rejected",command,at:clock()});if(g===generation){failures++;stop();status="failed";}});}catch{failures++;stop();status="failed";return false;}return true;}
+ return {capability,send,stop,history:()=>history.slice(),report:()=>({commands,failures,status,pending})};
 }
 function mount(getPad){
- const synth=synthesize(),accentSynth=accent(),transport=createTransport(), settings={intensity:.75,texture:.65,impact:.75,restraint:.5,profile:"accent"};
+ const synth=synthesize(),accentSynth=accent(),instrumentSynth=instrument(),transport=createTransport(), settings={intensity:.75,texture:.65,impact:.75,restraint:.5,profile:"instrument"};
  const trace=[];let enabled=false,previewUntil=0,liveAt=0,readAt=0,name="SILENCE",active=false,liveCommands=0,lastLive="—",lastToken=null;
  const ui=document.createElement("details");ui.id="resonance-atelier";ui.style.cssText="position:fixed;right:12px;top:12px;z-index:1000;max-width:min(300px,85vw);color:#eee6d9;background:#181613ed;border:1px solid #84796d;border-radius:8px;padding:8px;font:12px system-ui;max-height:75vh;overflow:auto";
  ui.innerHTML='<summary>RESONANCE / tactile atelier</summary><div style="display:grid;gap:8px;margin-top:8px"><small id="res-status" role="status">Connect controller and press a button.</small><button type="button" id="res-enable">Enable live haptics</button><button type="button" id="res-mute">MUTE / stop now</button><div id="res-sliders"></div><div id="res-tests" style="display:flex;flex-wrap:wrap;gap:4px"></div><button type="button" id="res-export">Download session evidence</button><small>Test pulses are illustrative; live output is derived from ride telemetry. Motor output is not verified by the browser.</small></div>';
  document.body.append(ui);
  const status=ui.querySelector("#res-status"),toggle=ui.querySelector("#res-enable");const diagnosticStatus=document.createElement("small");diagnosticStatus.setAttribute("role","status");diagnosticStatus.textContent="Hardware probe: not run";ui.querySelector("#res-tests").after(diagnosticStatus);
- function stop(){previewUntil=0;transport.stop();synth.reset();accentSynth.reset();lastToken=null;name="SILENCE";}
+ function stop(){previewUntil=0;transport.stop();synth.reset();accentSynth.reset();instrumentSynth.reset();lastToken=null;name="SILENCE";}
  function mute(){enabled=false;stop();toggle.textContent="Enable live haptics";}
  function safe(){return !document.hidden&&document.hasFocus()&&active;}
  function refresh(now,p){if(now-readAt<250)return;readAt=now;const r=transport.report();ui.querySelector("summary").textContent="RESONANCE / "+(enabled?"LIVE · "+liveCommands+" · "+lastLive:"OFF");status.textContent=(transport.capability(p)?"Dual-rumble API detected":"No dual-rumble API")+" · "+(enabled?"LIVE":"OFF")+" · "+name+" · "+r.status+" · "+r.commands+" commands";}
- const profile=document.createElement("select");profile.setAttribute("aria-label","Contact character");for(const [value,label] of [["accent","ACCENT / selective resonance"],["float","FLOAT / minimal contact"],["grain","GRAIN / articulated surface"],["conduction","CONDUCTION / original"]]){const o=document.createElement("option");o.value=value;o.textContent=label;profile.append(o);}profile.value=settings.profile;profile.onchange=()=>{stop();settings.profile=profile.value;};ui.querySelector("#res-sliders").before(profile);
+ const profile=document.createElement("select");profile.setAttribute("aria-label","Contact character");for(const [value,label] of [["instrument","INSTRUMENT / anatomical articulation"],["accent","ACCENT / selective resonance"],["float","FLOAT / minimal contact"],["grain","GRAIN / articulated surface"],["conduction","CONDUCTION / original"]]){const o=document.createElement("option");o.value=value;o.textContent=label;profile.append(o);}profile.value=settings.profile;profile.onchange=()=>{stop();settings.profile=profile.value;};ui.querySelector("#res-sliders").before(profile);
  for(const key of ["intensity","texture","impact","restraint"]){const label=document.createElement("label");label.style.cssText="display:flex;justify-content:space-between;align-items:center";label.textContent=key.toUpperCase();const input=document.createElement("input");input.type="range";input.min="0";input.max="1";input.step=".05";input.value=String(settings[key]);input.setAttribute("aria-label",key);input.oninput=()=>{settings[key]=Number(input.value);if(key==="intensity"&&settings[key]===0)stop();};label.append(input);ui.querySelector("#res-sliders").append(label);}
  const demos={HEAVY:[.35,0],LIGHT:[0,.35],GLIDE:[0,.12],CARVE:[.13,.17],AFTERBURN:[.3,.08],LEVITATION:[.03,.18],CONTACT:[.26,.32],RESISTANCE:[.3,.08],RELEASE:[.07,.3]};
  for(const [key,pair] of Object.entries(demos)){const b=document.createElement("button");b.type="button";b.textContent=key;b.onclick=()=>{stop();const hardware=key==="HEAVY"||key==="LIGHT";const p=getPad();if(!safe()){diagnosticStatus.textContent="Probe blocked: ride not ready or window unfocused";return;}if(!transport.capability(p)){diagnosticStatus.textContent="Probe blocked: "+(p?p.id+" has no dual-rumble API":"no standard gamepad detected; press a controller button");return;}const now=performance.now(),g=settings.intensity*(1-.42*settings.restraint);name=key;previewUntil=now+(hardware?450:160);const out={name:key,strong:hardware?(key==="HEAVY" ? .8 : 0):pair[0]*g,weak:hardware?(key==="LIGHT" ? .8 : 0):pair[1]*g};const sent=transport.send(p,now,out,hardware?400:150,hardware);diagnosticStatus.textContent=key+" · "+(sent?"command submitted":"command blocked")+" · "+p.id+(hardware?" · 80% / 400 ms":"");trace.push({now,mode:"preview",...out,sent});if(trace.length>1200)trace.shift();};ui.querySelector("#res-tests").append(b);}
  toggle.onclick=()=>{if(enabled)mute();else{stop();enabled=true;toggle.textContent="Disable live haptics";ui.open=false;}};
  ui.querySelector("#res-mute").onclick=mute;
- ui.querySelector("#res-export").onclick=()=>{const a=document.createElement("a");const url=URL.createObjectURL(new Blob([JSON.stringify({version:1,settings,transport:transport.report(),trace},null,2)],{type:"application/json"}));a.href=url;a.download="resonance-session.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+ ui.querySelector("#res-export").onclick=()=>{const a=document.createElement("a");const url=URL.createObjectURL(new Blob([JSON.stringify({version:2,settings,transport:transport.report(),commandHistory:transport.history(),trace},null,2)],{type:"application/json"}));a.href=url;a.download="resonance-session.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
  ui.addEventListener("toggle",stop);
  addEventListener("blur",mute);addEventListener("pagehide",mute);addEventListener("gamepaddisconnected",mute);document.addEventListener("visibilitychange",()=>{if(document.hidden)mute();});
- return {stop,mute,guard(now,ready,p){active=ready;if(!ready||!p?.connected||!safe()){if(enabled||previewUntil)stop();if(!ready)previewUntil=0;}if(previewUntil&&now>=previewUntil){diagnosticStatus.textContent+=" · API result: "+transport.report().status;stop();}refresh(now,p);},sample(now,p,state,visual,input,armed){if(!enabled||ui.open||!safe()||previewUntil)return;if(!armed){stop();return;}if(now-liveAt<50)return;liveAt=now;const out=(settings.profile==='accent'?accentSynth:synth).sample({...state,contactNormal:visual.contactNormal,push:input.push},now,settings);name=out.name;const t=performance.now();if(out.cut)transport.stop();const duration=out.duration??150;const sent=out.token!=null&&out.token===lastToken?false:transport.send(p,now,out,duration);if(sent){liveCommands++;lastLive=out.name;if(out.token!=null)lastToken=out.token;}trace.push({now,mode:"live",profile:settings.profile,...out,sent,durationMs:duration,transport:transport.report(),overheadMs:performance.now()-t});if(trace.length>1200)trace.shift();},report:()=>transport.report()};
+ return {stop,mute,guard(now,ready,p){active=ready;if(!ready||!p?.connected||!safe()){if(enabled||previewUntil)stop();if(!ready)previewUntil=0;}if(previewUntil&&now>=previewUntil){diagnosticStatus.textContent+=" · API result: "+transport.report().status;stop();}refresh(now,p);},sample(now,p,state,visual,input,armed,readEvidence){if(!enabled||ui.open||!safe()||previewUntil)return;if(!armed){stop();return;}if(now-liveAt<50)return;liveAt=now;const stateSample={...state,contactNormal:visual.contactNormal,push:input.push};const witness=readEvidence?.();const reference=accentSynth.sample(stateSample,now,settings);const experimental=instrumentSynth.sample(stateSample,now,settings,witness);const out=settings.profile==='instrument'?experimental:settings.profile==='accent'?reference:synth.sample(stateSample,now,settings);name=out.name;const t=performance.now();if(out.cut)transport.stop();const duration=out.duration??150;const sent=out.token!=null&&out.token===lastToken?false:transport.send(p,now,out,duration);if(sent){liveCommands++;lastLive=out.name;if(out.token!=null)lastToken=out.token;}trace.push({now,mode:"live",profile:settings.profile,...out,sent,durationMs:duration,physics:{step:state.steps,id:state.id,p:state.p,v:state.v,normal:visual.contactNormal,orientation:visual.f,ground:state.ground,glide:state.glide,push:input.push,brake:input.brake,landing:witness?.landing,contact:witness?.rows?.at(-1)},comparison:{accent:reference,instrument:experimental},transport:transport.report(),overheadMs:performance.now()-t});if(trace.length>1200)trace.shift();},report:()=>transport.report()};
 }
-root.BodyMarrowResonance=Object.freeze({synthesize,accent,createTransport,mount});
+root.BodyMarrowResonance=Object.freeze({synthesize,accent,instrument,createTransport,mount});
 })(globalThis);
