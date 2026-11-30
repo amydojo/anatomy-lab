@@ -1,0 +1,45 @@
+name: CARTOGRAPHY cranial bridge refinement
+on:
+  push:
+    branches: ['research/marrow-gyroscope-002']
+    paths: ['.github/workflows/cartography-bridges.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: cartography-bridges-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  bridges:
+    if: github.ref == 'refs/heads/research/marrow-gyroscope-002'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: scout-cranial-8a09cf0a469f25352b88a252695813b8d81adb95
+          run-id: 46330516669
+          github-token: ${{ github.token }}
+          path: atlas
+      - uses: actions/download-artifact@v4
+        with:
+          name: cartography-cranial-b641a142a8283b130521e26d3f1fae94ee24584d
+          run-id: 46332409992
+          github-token: ${{ github.token }}
+          path: roadmap
+      - run: |
+          node --check scripts/refine_cartography_005.mjs
+          timeout --kill-after=5s 540s node --max-old-space-size=6144 scripts/refine_cartography_005.mjs atlas roadmap cartography-refinement
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cartography-bridges-${{ github.sha }}
+          path: cartography-refinement/
+          if-no-files-found: warn
