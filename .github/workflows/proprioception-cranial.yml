@@ -1,0 +1,56 @@
+name: PROPRIOCEPTION exact cranial recovery
+on:
+  push:
+    branches: ['research/marrow-gyroscope-002']
+    paths: ['.github/workflows/proprioception-cranial.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: proprioception-cranial-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  recovery:
+    if: github.ref == 'refs/heads/research/marrow-gyroscope-002'
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: reflex-cranial-4ed94195a83f6e06defd876b24be4d0914bf1e49
+          run-id: 46340207701
+          github-token: ${{ github.token }}
+          path: reference
+      - uses: actions/download-artifact@v4
+        with:
+          name: reflex-heldout-2d8bf1e358482f463d5a37a5cc6c8cdca50db5ca
+          run-id: 46340499123
+          github-token: ${{ github.token }}
+          path: alternate
+      - uses: actions/download-artifact@v4
+        with:
+          name: cartography-bridges-79b28ef4363f33da888494ffb243aa76e608df6b
+          run-id: 46332701350
+          github-token: ${{ github.token }}
+          path: roadmap
+      - run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node --check scripts/qualify_proprioception_008.mjs
+          timeout --kill-after=5s 420s node scripts/qualify_proprioception_008.mjs reference roadmap proprioception-reference reference
+          timeout --kill-after=5s 420s node scripts/qualify_proprioception_008.mjs alternate roadmap proprioception-alternate alternate
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: proprioception-cranial-${{ github.sha }}
+          path: |
+            proprioception-reference/
+            proprioception-alternate/
+          if-no-files-found: warn
