@@ -11,7 +11,7 @@ concurrency:
 jobs:
   observe:
     if: github.ref == 'refs/heads/research/marrow-gyroscope-002'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 14
     steps:
       - uses: actions/checkout@v4
