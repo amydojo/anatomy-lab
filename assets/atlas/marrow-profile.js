@@ -9,7 +9,8 @@ function canonical(p){
  if(r!=='cranial'||p.get('instrument')!=='embodiment'||!['calibrated','kinetic'].includes(p.get('feedback')))p.delete('feedback');
  if(r!=='cranial'||p.get('instrument')!=='embodiment'||p.get('torsion')!=='rhythmic'||p.get('rideRefinement')!=='intention'||p.get('magneticRelease')!=='impulse')p.delete('magneticRelease');
  if(p.get('flightStudy')!=='yoke'||p.get('feedback')!=='kinetic'||p.get('magneticRelease')!=='impulse')p.delete('flightStudy');
- if(p.get('flightStudy')!=='yoke'||!['plasma','force'].includes(p.get('fluxPresentation')))p.delete('fluxPresentation');
+ if(p.get('flightStudy')!=='yoke'||!['plasma','force','resonance'].includes(p.get('fluxPresentation')))p.delete('fluxPresentation');
+ if(p.get('fluxPresentation')!=='resonance'||p.get('fluxAudio')!=='1')p.delete('fluxAudio');
  if(p.get('cameraRefinement')!=='lookahead')p.delete('cameraRefinement');
  for(const k of ["terrain","flow","kinesisRoute","stance","footprint","cockpitVersion","presenceResume","fieldCamera","fieldLook","liftMapping","resistance"])p.delete(k);
  return true;
@@ -25,7 +26,8 @@ function entry(url,request){
   if(request.get('magneticRelease')==='impulse')url.searchParams.set('magneticRelease','impulse');
   if(['calibrated','kinetic'].includes(request.get('feedback')))url.searchParams.set('feedback',request.get('feedback'));
   if(request.get('flightStudy')==='yoke')url.searchParams.set('flightStudy','yoke');
-  if(['plasma','force'].includes(request.get('fluxPresentation')))url.searchParams.set('fluxPresentation',request.get('fluxPresentation'));
+  if(['plasma','force','resonance'].includes(request.get('fluxPresentation')))url.searchParams.set('fluxPresentation',request.get('fluxPresentation'));
+  if(request.get('fluxAudio')==='1')url.searchParams.set('fluxAudio','1');
   if(['fluidity','intention'].includes(request.get('rideRefinement')))url.searchParams.set('rideRefinement',request.get('rideRefinement'));
   return canonical(url.searchParams);
  }
