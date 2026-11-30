@@ -1,0 +1,55 @@
+name: CHOREOGRAPHY exact cranial trajectory
+on:
+  push:
+    branches: ['research/marrow-gyroscope-002']
+    paths: ['.github/workflows/choreography-cranial.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: choreography-cranial-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  continuous:
+    if: github.ref == 'refs/heads/research/marrow-gyroscope-002'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: scout-cranial-8a09cf0a469f25352b88a252695813b8d81adb95
+          run-id: 46330516669
+          github-token: ${{ github.token }}
+          path: atlas
+      - uses: actions/download-artifact@v4
+        with:
+          name: reachability-1a7bf0db9774c87151e8bc7ebd34f2b3921d5144
+          run-id: 46230105945
+          github-token: ${{ github.token }}
+          path: route
+      - uses: actions/download-artifact@v4
+        with:
+          name: cartography-bridges-79b28ef4363f33da888494ffb243aa76e608df6b
+          run-id: 46332701350
+          github-token: ${{ github.token }}
+          path: roadmap
+      - run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node --check scripts/reconstruct_choreography_006.mjs
+          node --check scripts/qualify_choreography_006.mjs
+          timeout --kill-after=5s 200s node scripts/reconstruct_choreography_006.mjs atlas/cranial-evidence.json route/motion.json choreography-results
+          timeout --kill-after=5s 700s node --max-old-space-size=6144 scripts/qualify_choreography_006.mjs atlas roadmap choreography-results
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: choreography-cranial-${{ github.sha }}
+          path: choreography-results/
+          if-no-files-found: warn
