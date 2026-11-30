@@ -2,15 +2,15 @@
 (function(root){'use strict';
 function synthesize() {
  const clamp=x=>Math.max(0,Math.min(1,x)), norm=v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite)?Math.hypot(...v):null;
- let prev=null, event=null, lastTexture=-Infinity,blockedAt=null, lastRelease=-Infinity;
- return {reset(){prev=event=null;blockedAt=null;lastTexture=lastRelease=-Infinity;},sample(s,now,settings={}){
+ let prev=null, event=null, lastTexture=-Infinity,blockedAt=null, lastRelease=-Infinity,recoveryUntil=0;
+ return {reset(){prev=event=null;blockedAt=null;recoveryUntil=0;lastTexture=lastRelease=-Infinity;},sample(s,now,settings={}){
  const intensity=clamp(settings.intensity??.55),texture=clamp(settings.texture??.45),impact=clamp(settings.impact??.55),restraint=clamp(settings.restraint??.65);
  const speed=norm(s.v), n=s.contactNormal, f=s.f;
  const silence={name:"SILENCE",strong:0,weak:0};
  if(speed===null||!Number.isFinite(now)){this.reset();return silence;}
  const old=prev,dt=old?(now-old.now)/1000:0,remount=old&&(s.remounts!==old.remounts||s.steps<old.steps);
  prev={now,speed,n:Array.isArray(n)?n.slice():null,f:Array.isArray(f)?f.slice():null,id:s.id,ground:s.ground,glide:s.glide,blocked:s.edgeBlocked,landings:s.landings,remounts:s.remounts,steps:s.steps};
- if(!old||dt<=0||dt>.18||remount){event=null;blockedAt=null;return silence;}
+ if(!old||dt<=0||dt>.18||remount){event=null;blockedAt=null;recoveryUntil=0;return silence;}
  const delta=(a,b)=>norm(a)&&norm(b)?Math.acos(Math.max(-1,Math.min(1,a.reduce((z,x,k)=>z+x*b[k],0)/(norm(a)*norm(b))))):0;
  const stable=s.ground&&old.ground&&s.id===old.id&&!s.edgeBlocked&&!old.blocked;
  const normalRate=stable?delta(n,old.n)/dt:0, headingRate=stable?delta(f,old.f)/dt:0;
@@ -18,9 +18,11 @@ function synthesize() {
  const landing=Number.isFinite(s.landings)&&s.landings>old.landings;
  if(landing){const k=clamp((Number.isFinite(s.impact)?s.impact:0)/.18);event={name:"CONTACT",until:now+95,strong:(.12+.38*k)*impact,weak:(.18+.22*k)*impact};}
  else if(s.ground&&s.edgeBlocked&&!old.blocked){blockedAt=now;event={name:"RESISTANCE",until:now+100,strong:.30,weak:.10};}
- else if(old.blocked&&!s.edgeBlocked&&s.ground){blockedAt=null;if(speed>.012&&now-lastRelease>350){lastRelease=now;event={name:"RELEASE",until:now+85,strong:.07,weak:.30};}}
+ else if(old.blocked&&!s.edgeBlocked&&s.ground){blockedAt=null;recoveryUntil=now+400;}
  else if(s.glide&&!old.glide){event={name:"LEVITATION",until:now+75,strong:.035,weak:.18};}
  if(!s.edgeBlocked)blockedAt=null;
+ if(s.edgeBlocked||!s.ground)recoveryUntil=0;
+ if(recoveryUntil&&now<recoveryUntil&&stable&&speed>.012&&now-lastRelease>350&&!landing){recoveryUntil=0;lastRelease=now;event={name:'RELEASE',until:now+85,strong:.07,weak:.30};}
  let out=silence;
  if(event&&now<event.until)out=event;
  else if(s.ground&&s.edgeBlocked){if(blockedAt!==null&&now-blockedAt<650&&now-lastTexture>350&&s.push>.12){lastTexture=now;out={name:"RESISTANCE",strong:.12,weak:.035};}}
@@ -63,7 +65,7 @@ function mount(getPad){
  ui.querySelector("#res-export").onclick=()=>{const a=document.createElement("a");const url=URL.createObjectURL(new Blob([JSON.stringify({version:1,settings,transport:transport.report(),trace},null,2)],{type:"application/json"}));a.href=url;a.download="resonance-session.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
  ui.addEventListener("toggle",stop);
  addEventListener("blur",mute);addEventListener("pagehide",mute);addEventListener("gamepaddisconnected",mute);document.addEventListener("visibilitychange",()=>{if(document.hidden)mute();});
- return {stop,mute,guard(now,ready,p){active=ready;if(!ready||!p?.connected||!safe()){if(enabled||previewUntil)stop();if(!ready)previewUntil=0;}if(previewUntil&&now>=previewUntil){stop();}refresh(now,p);},sample(now,p,state,visual,input,armed){if(!enabled||ui.open||!armed||!safe()||previewUntil)return;if(now-liveAt<50)return;liveAt=now;const out=synth.sample({...state,contactNormal:visual.contactNormal,push:input.push},now,settings);name=out.name;const t=performance.now();const sent=transport.send(p,now,out);trace.push({now,mode:"live",...out,sent,overheadMs:performance.now()-t});if(trace.length>1200)trace.shift();},report:()=>transport.report()};
+ return {stop,mute,guard(now,ready,p){active=ready;if(!ready||!p?.connected||!safe()){if(enabled||previewUntil)stop();if(!ready)previewUntil=0;}if(previewUntil&&now>=previewUntil){stop();}refresh(now,p);},sample(now,p,state,visual,input,armed){if(!enabled||ui.open||!safe()||previewUntil)return;if(!armed){stop();return;}if(now-liveAt<50)return;liveAt=now;const out=synth.sample({...state,contactNormal:visual.contactNormal,push:input.push},now,settings);name=out.name;const t=performance.now();const sent=transport.send(p,now,out);trace.push({now,mode:"live",...out,sent,overheadMs:performance.now()-t});if(trace.length>1200)trace.shift();},report:()=>transport.report()};
 }
 root.BodyMarrowResonance=Object.freeze({synthesize,createTransport,mount});
 })(globalThis);
