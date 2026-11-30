@@ -1,0 +1,107 @@
+{
+  "coverage": "EXACT C1/C2 ONLY; cranial vault and mandible absent. Surface seed fixture, not recorded cranial replay.",
+  "verified": [
+    {
+      "id": "bonehub-vhf-vertebra_c1",
+      "sha256": "c32c9bf10e85df16552a475139acd721e027be0d365fbdf8f500f08033949ec7",
+      "triangles": 31712,
+      "min": [
+        -0.1782069355249405,
+        2.7584869861602783,
+        -0.12072815001010895
+      ],
+      "max": [
+        0.22177544236183167,
+        2.906144380569458,
+        0.11296279728412628
+      ]
+    },
+    {
+      "id": "bonehub-vhf-vertebra_c2",
+      "sha256": "099376ae8f5ef10a0075dfb8eedd8f0af3a0a4c62b82ff6c0f07ee33849f4c10",
+      "triangles": 28184,
+      "min": [
+        -0.10198913514614105,
+        2.6601390838623047,
+        -0.10762893408536911
+      ],
+      "max": [
+        0.16792190074920654,
+        2.880300998687744,
+        0.14514130353927612
+      ]
+    }
+  ],
+  "buildMs": 702,
+  "train": 1,
+  "hold": 1,
+  "records": [
+    {
+      "adaptive": false,
+      "ms": 142,
+      "tiles": 1,
+      "nodes": 28,
+      "edges": 19,
+      "jsonBytes": 4471,
+      "rays": 245,
+      "localDistances": 52,
+      "atlasHits": 19,
+      "certificates": 19,
+      "failed": 0
+    },
+    {
+      "adaptive": true,
+      "ms": 183,
+      "tiles": 1,
+      "nodes": 52,
+      "edges": 19,
+      "jsonBytes": 8009,
+      "rays": 437,
+      "localDistances": 76,
+      "atlasHits": 19,
+      "certificates": 19,
+      "failed": 0
+    }
+  ],
+  "comparisons": [
+    {
+      "mode": "A",
+      "ms": 175,
+      "success": 0,
+      "selected": [
+        null
+      ],
+      "rays": 149,
+      "localDistances": 52,
+      "atlasHits": 0,
+      "certificates": 0,
+      "failed": 0
+    },
+    {
+      "mode": "B",
+      "ms": 177,
+      "success": 0,
+      "selected": [
+        null
+      ],
+      "rays": 149,
+      "localDistances": 52,
+      "atlasHits": 0,
+      "certificates": 0,
+      "failed": 0
+    },
+    {
+      "mode": "C",
+      "ms": 172,
+      "success": 0,
+      "selected": [
+        null
+      ],
+      "rays": 149,
+      "localDistances": 52,
+      "atlasHits": 0,
+      "certificates": 0,
+      "failed": 0
+    }
+  ]
+}
