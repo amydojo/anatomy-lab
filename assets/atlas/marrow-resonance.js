@@ -5,7 +5,7 @@ function synthesize() {
  let prev=null, event=null, lastTexture=-Infinity,blockedAt=null, lastRelease=-Infinity,recoveryUntil=0,travel=0,normalChange=0;
  return {reset(){prev=event=null;blockedAt=null;recoveryUntil=0;travel=normalChange=0;lastTexture=lastRelease=-Infinity;},sample(s,now,settings={}){
  const intensity=clamp(settings.intensity??.75),texture=clamp(settings.texture??.65),impact=clamp(settings.impact??.75),restraint=clamp(settings.restraint??.5);
- const speed=norm(s.v), n=s.contactNormal, f=s.f, material=settings.profile==="conduction"?"conduction":settings.profile==="grain"?"grain":"float", revised=material!=="conduction";
+ const speed=norm(s.v), n=s.contactNormal, f=s.f, material=settings.profile==="float"?"float":settings.profile==="grain"?"grain":"conduction", revised=material!=="conduction";
  const silence={name:"SILENCE",strong:0,weak:0};
  if(speed===null||!Number.isFinite(now)){this.reset();return silence;}
  const old=prev,dt=old?(now-old.now)/1000:0,remount=old&&(s.remounts!==old.remounts||s.steps<old.steps);
@@ -17,7 +17,7 @@ function synthesize() {
  const moving=clamp((speed-.008)/.12), accel=stable?clamp((speed-old.speed)/dt/.55):0;
  const landing=Number.isFinite(s.landings)&&s.landings>old.landings;
  const separated=!s.ground||s.glide;
- if(revised){if(stable&&!separated&&norm(s.p)&&norm(old.p)){const d=Math.hypot(...s.p.map((x,k)=>x-old.p[k]));if(d<=.06&&speed>.008){travel+=d;normalChange+=delta(n,old.n);}else if(d>.06){travel=normalChange=0;}}else{travel=normalChange=0;}}
+ if(revised){if(stable&&!separated&&norm(s.p)!==null&&norm(old.p)!==null){const d=Math.hypot(...s.p.map((x,k)=>x-old.p[k]));if(d<=.06&&speed>.008){travel+=d;normalChange+=delta(n,old.n);}else if(d>.06){travel=normalChange=0;}}else{travel=normalChange=0;}}
  if(landing){const k=clamp((Number.isFinite(s.impact)?s.impact:0)/.18);event=revised?{name:"CONTACT",until:now+150,strong:(.18+.30*k)*impact,weak:0,duration:Math.round(100+50*k),token:now,priority:true}:{name:"CONTACT",until:now+95,strong:(.12+.38*k)*impact,weak:(.18+.22*k)*impact};}
  else if(s.ground&&s.edgeBlocked&&!old.blocked){blockedAt=now;event={name:"RESISTANCE",until:now+100,strong:.30,weak:.10};}
  else if(old.blocked&&!s.edgeBlocked&&s.ground){blockedAt=null;recoveryUntil=now+400;}
