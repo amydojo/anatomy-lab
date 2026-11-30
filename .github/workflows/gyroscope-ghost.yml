@@ -1,0 +1,31 @@
+name: GYROSCOPE GHOST qualification
+on:
+  push:
+    branches: ['research/marrow-gyroscope-002']
+    paths: ['.github/workflows/gyroscope-ghost.yml']
+permissions:
+  contents: read
+jobs:
+  ghost:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          node --check assets/atlas/atlas-renderer.js
+          node --check assets/atlas/marrow.js
+          npx playwright test tests/gyroscope-ghost.spec.mjs --project=chromium-mobile --workers=1 --retries=0 --reporter=list
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gyroscope-ghost-${{ github.sha }}
+          path: test-results/
+          if-no-files-found: warn
