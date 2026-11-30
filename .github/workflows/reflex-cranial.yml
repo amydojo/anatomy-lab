@@ -51,3 +51,5 @@ jobs:
           name: reflex-cranial-${{ github.sha }}
           path: reflex-results/
           if-no-files-found: warn
+
+# Centered tracking refinement: same frozen inputs and targeted workflow.
