@@ -4,7 +4,7 @@ function synthesize() {
  const clamp=x=>Math.max(0,Math.min(1,x)), norm=v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite)?Math.hypot(...v):null;
  let prev=null, event=null, lastTexture=-Infinity,blockedAt=null, lastRelease=-Infinity,recoveryUntil=0;
  return {reset(){prev=event=null;blockedAt=null;recoveryUntil=0;lastTexture=lastRelease=-Infinity;},sample(s,now,settings={}){
- const intensity=clamp(settings.intensity??.55),texture=clamp(settings.texture??.45),impact=clamp(settings.impact??.55),restraint=clamp(settings.restraint??.65);
+ const intensity=clamp(settings.intensity??.75),texture=clamp(settings.texture??.65),impact=clamp(settings.impact??.75),restraint=clamp(settings.restraint??.5);
  const speed=norm(s.v), n=s.contactNormal, f=s.f;
  const silence={name:"SILENCE",strong:0,weak:0};
  if(speed===null||!Number.isFinite(now)){this.reset();return silence;}
@@ -14,7 +14,7 @@ function synthesize() {
  const delta=(a,b)=>norm(a)&&norm(b)?Math.acos(Math.max(-1,Math.min(1,a.reduce((z,x,k)=>z+x*b[k],0)/(norm(a)*norm(b))))):0;
  const stable=s.ground&&old.ground&&s.id===old.id&&!s.edgeBlocked&&!old.blocked;
  const normalRate=stable?delta(n,old.n)/dt:0, headingRate=stable?delta(f,old.f)/dt:0;
- const moving=clamp((speed-.012)/.16), accel=stable?clamp((speed-old.speed)/dt/.55):0;
+ const moving=clamp((speed-.008)/.12), accel=stable?clamp((speed-old.speed)/dt/.55):0;
  const landing=Number.isFinite(s.landings)&&s.landings>old.landings;
  if(landing){const k=clamp((Number.isFinite(s.impact)?s.impact:0)/.18);event={name:"CONTACT",until:now+95,strong:(.12+.38*k)*impact,weak:(.18+.22*k)*impact};}
  else if(s.ground&&s.edgeBlocked&&!old.blocked){blockedAt=now;event={name:"RESISTANCE",until:now+100,strong:.30,weak:.10};}
@@ -27,28 +27,28 @@ function synthesize() {
  if(event&&now<event.until)out=event;
  else if(s.ground&&s.edgeBlocked){if(blockedAt!==null&&now-blockedAt<650&&now-lastTexture>350&&s.push>.12){lastTexture=now;out={name:"RESISTANCE",strong:.12,weak:.035};}}
  else if(s.glide||!s.ground){out=silence;}
- else if(stable&&moving>0&&now-lastTexture>80+restraint*200){
+ else if(stable&&moving>0&&now-lastTexture>210+restraint*240){
  const carve=clamp(headingRate/3)*moving, grain=clamp(normalRate/4)*moving;
  if(accel>.32)out={name:"AFTERBURN",strong:.26*accel,weak:.08*moving};
  else if(carve>.19)out={name:"CARVE",strong:.18*carve,weak:.18*grain*texture+.07*carve};
- else if(grain>.06||moving>.3)out={name:"GLIDE",strong:0,weak:(.07*moving+.22*grain)*texture};
+ else if(grain>.04||moving>.15)out={name:"GLIDE",strong:0,weak:(.07*moving+.22*grain)*texture};
  if(out!==silence)lastTexture=now;
  }
- const gain=intensity*(1-.42*restraint);
- return {name:out.name,strong:Math.min(.45,clamp(out.strong*gain)),weak:Math.min(.45,clamp(out.weak*gain)),speed,normalRate,headingRate};
+ const gain=intensity*(1-.24*restraint);const motor=x=>x>0?Math.min(.45,gain*(.19+.46*Math.sqrt(clamp(x/.5)))):0;
+ return {name:out.name,strong:motor(out.strong),weak:motor(out.weak),speed,normalRate,headingRate};
  }};
 }
 function createTransport(){
- let actuator=null, last=-Infinity, playing=false, generation=0, commands=0, failures=0, status="idle", pending=false;
+ let actuator=null, padKey=null, last=-Infinity, playing=false, generation=0, commands=0, failures=0, status="idle", pending=false;
  const capability=p=>{const a=p?.connected&&p.vibrationActuator;return a&&typeof a.playEffect==="function"&&(!a.effects||Array.from(a.effects).includes("dual-rumble"))?a:null;};
- function stop(){generation++;pending=false;const a=actuator;actuator=null;if(playing&&a){try{if(typeof a.reset==="function")Promise.resolve(a.reset()).catch(()=>{});else Promise.resolve(a.playEffect("dual-rumble",{duration:1,strongMagnitude:0,weakMagnitude:0})).catch(()=>{});}catch{}}playing=false;status="idle";}
- function send(p,now,out,duration=65,diagnostic=false){const a=capability(p);if(!a){stop();status="unsupported";return false;}if(a!==actuator){stop();actuator=a;last=-Infinity;}if(!out.strong&&!out.weak){if(playing)stop();return false;}if(pending||now-last<50)return false;last=now;playing=true;pending=true;commands++;status="command sent";const g=++generation;
+ function stop(){generation++;pending=false;const a=actuator;actuator=null;padKey=null;if(playing&&a){try{if(typeof a.reset==="function")Promise.resolve(a.reset()).catch(()=>{});else Promise.resolve(a.playEffect("dual-rumble",{duration:1,strongMagnitude:0,weakMagnitude:0})).catch(()=>{});}catch{}}playing=false;status="idle";}
+ function send(p,now,out,duration=65,diagnostic=false){const a=capability(p);if(!a){stop();status="unsupported";return false;}const key=String(p.index??0)+":"+String(p.id??"");if(padKey!==key){stop();padKey=key;last=-Infinity;}if(!out.strong&&!out.weak)return false;if(pending||now-last<50)return false;actuator=a;last=now;playing=true;pending=true;commands++;status="command sent";const g=++generation;
  try{Promise.resolve(a.playEffect("dual-rumble",{duration:Math.max(1,Math.min(diagnostic?400:160,duration)),startDelay:0,strongMagnitude:Math.max(0,Math.min(diagnostic ? .8 : .45,out.strong)),weakMagnitude:Math.max(0,Math.min(diagnostic ? .8 : .45,out.weak))})).then(result=>{if(g===generation){pending=false;status=String(result??"resolved");}}).catch(()=>{if(g===generation){failures++;stop();status="failed";}});}catch{failures++;stop();status="failed";return false;}return true;}
  return {capability,send,stop,report:()=>({commands,failures,status,pending})};
 }
 function mount(getPad){
- const synth=synthesize(),transport=createTransport(), settings={intensity:.55,texture:.45,impact:.55,restraint:.65};
- const trace=[];let enabled=false,previewUntil=0,liveAt=0,readAt=0,name="SILENCE",active=false;
+ const synth=synthesize(),transport=createTransport(), settings={intensity:.75,texture:.65,impact:.75,restraint:.5};
+ const trace=[];let enabled=false,previewUntil=0,liveAt=0,readAt=0,name="SILENCE",active=false,liveCommands=0,lastLive="—";
  const ui=document.createElement("details");ui.id="resonance-atelier";ui.style.cssText="position:fixed;right:12px;top:12px;z-index:1000;max-width:min(300px,85vw);color:#eee6d9;background:#181613ed;border:1px solid #84796d;border-radius:8px;padding:8px;font:12px system-ui;max-height:75vh;overflow:auto";
  ui.innerHTML='<summary>RESONANCE / tactile atelier</summary><div style="display:grid;gap:8px;margin-top:8px"><small id="res-status" role="status">Connect controller and press a button.</small><button type="button" id="res-enable">Enable live haptics</button><button type="button" id="res-mute">MUTE / stop now</button><div id="res-sliders"></div><div id="res-tests" style="display:flex;flex-wrap:wrap;gap:4px"></div><button type="button" id="res-export">Download session evidence</button><small>Test pulses are illustrative; live output is derived from ride telemetry. Motor output is not verified by the browser.</small></div>';
  document.body.append(ui);
@@ -56,16 +56,16 @@ function mount(getPad){
  function stop(){previewUntil=0;transport.stop();synth.reset();name="SILENCE";}
  function mute(){enabled=false;stop();toggle.textContent="Enable live haptics";}
  function safe(){return !document.hidden&&document.hasFocus()&&active;}
- function refresh(now,p){if(now-readAt<250)return;readAt=now;const r=transport.report();status.textContent=(transport.capability(p)?"Dual-rumble API detected":"No dual-rumble API")+" · "+(enabled?"LIVE":"OFF")+" · "+name+" · "+r.status+" · "+r.commands+" commands";}
+ function refresh(now,p){if(now-readAt<250)return;readAt=now;const r=transport.report();ui.querySelector("summary").textContent="RESONANCE / "+(enabled?"LIVE · "+liveCommands+" · "+lastLive:"OFF");status.textContent=(transport.capability(p)?"Dual-rumble API detected":"No dual-rumble API")+" · "+(enabled?"LIVE":"OFF")+" · "+name+" · "+r.status+" · "+r.commands+" commands";}
  for(const key of Object.keys(settings)){const label=document.createElement("label");label.style.cssText="display:flex;justify-content:space-between;align-items:center";label.textContent=key.toUpperCase();const input=document.createElement("input");input.type="range";input.min="0";input.max="1";input.step=".05";input.value=String(settings[key]);input.setAttribute("aria-label",key);input.oninput=()=>{settings[key]=Number(input.value);if(key==="intensity"&&settings[key]===0)stop();};label.append(input);ui.querySelector("#res-sliders").append(label);}
  const demos={HEAVY:[.35,0],LIGHT:[0,.35],GLIDE:[0,.12],CARVE:[.13,.17],AFTERBURN:[.3,.08],LEVITATION:[.03,.18],CONTACT:[.26,.32],RESISTANCE:[.3,.08],RELEASE:[.07,.3]};
  for(const [key,pair] of Object.entries(demos)){const b=document.createElement("button");b.type="button";b.textContent=key;b.onclick=()=>{stop();const hardware=key==="HEAVY"||key==="LIGHT";const p=getPad();if(!safe()){diagnosticStatus.textContent="Probe blocked: ride not ready or window unfocused";return;}if(!transport.capability(p)){diagnosticStatus.textContent="Probe blocked: "+(p?p.id+" has no dual-rumble API":"no standard gamepad detected; press a controller button");return;}const now=performance.now(),g=settings.intensity*(1-.42*settings.restraint);name=key;previewUntil=now+(hardware?450:160);const out={name:key,strong:hardware?(key==="HEAVY" ? .8 : 0):pair[0]*g,weak:hardware?(key==="LIGHT" ? .8 : 0):pair[1]*g};const sent=transport.send(p,now,out,hardware?400:150,hardware);diagnosticStatus.textContent=key+" · "+(sent?"command submitted":"command blocked")+" · "+p.id+(hardware?" · 80% / 400 ms":"");trace.push({now,mode:"preview",...out,sent});if(trace.length>1200)trace.shift();};ui.querySelector("#res-tests").append(b);}
- toggle.onclick=()=>{if(enabled)mute();else{stop();enabled=true;toggle.textContent="Disable live haptics";}};
+ toggle.onclick=()=>{if(enabled)mute();else{stop();enabled=true;toggle.textContent="Disable live haptics";ui.open=false;}};
  ui.querySelector("#res-mute").onclick=mute;
  ui.querySelector("#res-export").onclick=()=>{const a=document.createElement("a");const url=URL.createObjectURL(new Blob([JSON.stringify({version:1,settings,transport:transport.report(),trace},null,2)],{type:"application/json"}));a.href=url;a.download="resonance-session.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
  ui.addEventListener("toggle",stop);
  addEventListener("blur",mute);addEventListener("pagehide",mute);addEventListener("gamepaddisconnected",mute);document.addEventListener("visibilitychange",()=>{if(document.hidden)mute();});
- return {stop,mute,guard(now,ready,p){active=ready;if(!ready||!p?.connected||!safe()){if(enabled||previewUntil)stop();if(!ready)previewUntil=0;}if(previewUntil&&now>=previewUntil){diagnosticStatus.textContent+=" · API result: "+transport.report().status;stop();}refresh(now,p);},sample(now,p,state,visual,input,armed){if(!enabled||ui.open||!safe()||previewUntil)return;if(!armed){stop();return;}if(now-liveAt<50)return;liveAt=now;const out=synth.sample({...state,contactNormal:visual.contactNormal,push:input.push},now,settings);name=out.name;const t=performance.now();const sent=transport.send(p,now,out);trace.push({now,mode:"live",...out,sent,overheadMs:performance.now()-t});if(trace.length>1200)trace.shift();},report:()=>transport.report()};
+ return {stop,mute,guard(now,ready,p){active=ready;if(!ready||!p?.connected||!safe()){if(enabled||previewUntil)stop();if(!ready)previewUntil=0;}if(previewUntil&&now>=previewUntil){diagnosticStatus.textContent+=" · API result: "+transport.report().status;stop();}refresh(now,p);},sample(now,p,state,visual,input,armed){if(!enabled||ui.open||!safe()||previewUntil)return;if(!armed){stop();return;}if(now-liveAt<50)return;liveAt=now;const out=synth.sample({...state,contactNormal:visual.contactNormal,push:input.push},now,settings);name=out.name;const t=performance.now();const sent=transport.send(p,now,out,150);if(sent){liveCommands++;lastLive=out.name;}trace.push({now,mode:"live",...out,sent,durationMs:150,transport:transport.report(),overheadMs:performance.now()-t});if(trace.length>1200)trace.shift();},report:()=>transport.report()};
 }
 root.BodyMarrowResonance=Object.freeze({synthesize,createTransport,mount});
 })(globalThis);
