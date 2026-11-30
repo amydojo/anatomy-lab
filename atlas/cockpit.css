@@ -268,3 +268,8 @@
 .cockpit[data-flight-study=yoke] .yoke-field [data-flux=plume]{stroke-width:2}
 .cockpit[data-flight-study=yoke] .yoke-field text{fill:#d9ebff;font:500 8px system-ui;letter-spacing:.12em;paint-order:stroke;stroke:#131a23;stroke-width:2px;stroke-linejoin:round;opacity:.7}
 .cockpit[data-flight-study=yoke] .yoke-field[data-phase=capture] [data-flux=core]{opacity:.65}
+
+/* FLUX 002: bounded screen-space optical field. No filters, particles, or additional render pass. */
+.cockpit[data-yoke-presentation=plasma] .flux-plasma{width:240px;height:240px;margin:-120px 0 0 -120px;pointer-events:none;overflow:visible;isolation:isolate;z-index:1;contain:layout style}
+.cockpit[data-yoke-presentation=plasma] .flux-plasma path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.cockpit[data-yoke-presentation=plasma] .flux-plasma text{font:600 8px system-ui;letter-spacing:.10em;stroke:#18213c;stroke-width:2.5px;opacity:.9}
