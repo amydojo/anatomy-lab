@@ -40,6 +40,16 @@
       "sha256": "6a8430c881b1c91becc1bf067dc8ed6f060e8ed5f3fd3dc3eb3594210f8d03ff",
       "triangles": 511440,
       "axis": "z"
+    },
+    {
+      "id": "ivory-nacre-001",
+      "family": "IVORY",
+      "revision": "NACRE 001",
+      "description": "Anatomical haute couture · first optical master candidate.",
+      "url": "ivory-nacre-001.glb",
+      "sha256": "9de350337b764128a5ae4215cd3721a0eef6e86e5c3ff4b38944ce738bcd3ee3",
+      "triangles": 154048,
+      "axis": "z"
     }
   ]
 }
