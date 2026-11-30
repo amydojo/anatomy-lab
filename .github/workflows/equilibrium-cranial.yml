@@ -1,0 +1,59 @@
+name: EQUILIBRIUM exact cranial ablation
+on:
+  push:
+    branches: ['research/marrow-gyroscope-002']
+    paths: ['.github/workflows/equilibrium-cranial.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: equilibrium-cranial-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  matched:
+    if: github.ref == 'refs/heads/research/marrow-gyroscope-002'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: proprioception-cranial-b99c32e68a5298bc46cd957ab4a151d88103bb4a
+          run-id: 46343039559
+          github-token: ${{ github.token }}
+          path: prior
+      - uses: actions/download-artifact@v4
+        with:
+          name: proprioception-fresh-0083a683887ce7d8e021b2bbc1b9a9942ccca
+          run-id: 46343221167
+          github-token: ${{ github.token }}
+          path: second
+      - uses: actions/download-artifact@v4
+        with:
+          name: cartography-bridges-79b28ef4363f33da888494ffb243aa76e608df6b
+          run-id: 46332701350
+          github-token: ${{ github.token }}
+          path: roadmap
+      - run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node --check assets/atlas/equilibrium-policy.mjs
+          node --check scripts/qualify_equilibrium_009.mjs
+          timeout 300s node scripts/qualify_equilibrium_009.mjs prior/proprioception-reference roadmap eq-reference reference
+          timeout 300s node scripts/qualify_equilibrium_009.mjs prior/proprioception-alternate roadmap eq-alternate alternate
+          timeout 300s node scripts/qualify_equilibrium_009.mjs second/proprioception-fresh-input-evaluation roadmap eq-second second
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: equilibrium-cranial-${{ github.sha }}
+          path: |
+            eq-reference/
+            eq-alternate/
+            eq-second/
+          if-no-files-found: warn
