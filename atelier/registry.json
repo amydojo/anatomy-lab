@@ -18,7 +18,7 @@
       "id": "arc-couture-003",
       "family": "ARC / CANDY",
       "revision": "COUTURE 003 · Clay",
-      "url": "assets/arc-couture-003.glb",
+      "url": "arc-couture-003.glb",
       "sha256": "f59199a3335e02d40ad89a1517445ba3b231dd9680fcce285d05a057c2c742ea",
       "triangles": 440680,
       "axis": "z"
@@ -27,7 +27,7 @@
       "id": "arc-jewel-004",
       "family": "ARC / CANDY",
       "revision": "JEWEL 004 · Optical",
-      "url": "assets/arc-jewel-004.glb",
+      "url": "arc-jewel-004.glb",
       "sha256": "dd7aca73226a356da53610285b3adcb53a86d56f884a9939ebaa4bbe4df4eb9e",
       "triangles": 440680,
       "axis": "z"
@@ -36,7 +36,7 @@
       "id": "stiletto-001",
       "family": "STILETTO",
       "revision": "BLADE COUTURE 001",
-      "url": "assets/stiletto-001.glb",
+      "url": "stiletto-001.glb",
       "sha256": "6a8430c881b1c91becc1bf067dc8ed6f060e8ed5f3fd3dc3eb3594210f8d03ff",
       "triangles": 511440,
       "axis": "z"
