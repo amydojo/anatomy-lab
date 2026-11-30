@@ -8,7 +8,7 @@ function canonical(p){
  if(!['precision','linkage','embodiment'].includes(p.get('instrument'))||r!=='cranial'&&['linkage','embodiment'].includes(p.get('instrument')))p.delete('instrument');
  if(r!=='cranial'||p.get('instrument')!=='embodiment'||!['calibrated','kinetic'].includes(p.get('feedback')))p.delete('feedback');
  if(r!=='cranial'||p.get('instrument')!=='embodiment'||p.get('torsion')!=='rhythmic'||p.get('rideRefinement')!=='intention'||p.get('magneticRelease')!=='impulse')p.delete('magneticRelease');
- if(p.get('cameraRefinement')!=='lookahead')p.delete('cameraRefinement');
+ if(!['lookahead','continuity'].includes(p.get('cameraRefinement')))p.delete('cameraRefinement');
  for(const k of ["terrain","flow","kinesisRoute","stance","footprint","cockpitVersion","presenceResume","fieldCamera","fieldLook","liftMapping","resistance"])p.delete(k);
  return true;
 }
@@ -17,7 +17,7 @@ function entry(url,request){
  if(request.get('rideProfile')!=='historical'){
   url.searchParams.set('mode','marrow');
   if(request.has('tourRegion'))url.searchParams.set('tourRegion',request.get('tourRegion'));
-  if(request.get('cameraRefinement')==='lookahead')url.searchParams.set('cameraRefinement','lookahead');
+  if(['lookahead','continuity'].includes(request.get('cameraRefinement')))url.searchParams.set('cameraRefinement',request.get('cameraRefinement'));
   if(['coupled','rhythmic'].includes(request.get('torsion')))url.searchParams.set('torsion',request.get('torsion'));
   if(['precision','linkage','embodiment'].includes(request.get('instrument')))url.searchParams.set('instrument',request.get('instrument'));
   if(request.get('magneticRelease')==='impulse')url.searchParams.set('magneticRelease','impulse');
