@@ -242,18 +242,18 @@ function createYokeFlight(){
   if(phase==='idle'){
    if(!s.ground)return emit('ordinary-flight');
    const da=xy[0].map((v,k)=>v-pair.xy[0][k]),db=xy[1].map((v,k)=>v-pair.xy[1][k]),inA=da.reduce((v,x,k)=>v+x*pair.axis[k],0),inB=-db.reduce((v,x,k)=>v+x*pair.axis[k],0);
-   if(gap<=Math.min(config.maxCoupledGap,pair.gap*config.closeRatio)&&inA>=config.minInward&&inB>=config.minInward&&Math.abs(da[1]-db[1])<=config.verticalSkew){phase='coupled';coupled={xy,gap,midX:(a.x+b.x)/2};flightBase=s.explicitFlights||0;return emit('coupled',0,0,neutral());}
+   if((b.x-a.x)*pair.axis[0]+(b.y-a.y)*pair.axis[1]>0&&gap<=Math.min(config.maxCoupledGap,pair.gap*config.closeRatio)&&inA>=config.minInward&&inB>=config.minInward&&Math.abs(da[1]-db[1])<=config.verticalSkew){phase='coupled';coupled={xy,gap,midX:(a.x+b.x)/2};flightBase=s.explicitFlights||0;return emit('coupled',0,0,neutral());}
    return emit('ordinary-rhythm');
   }
   if(!coupled){phase='capture';return emit('missing-reference',0,0,neutral());}
-  const ua=coupled.xy[0][1]-a.y,ub=coupled.xy[1][1]-b.y,up=Math.min(ua,ub),spread=gap>Math.max(coupled.gap*config.spreadRatio,coupled.gap+config.spreadFloor),skew=Math.abs(ua-ub)>config.verticalSkew;
+  const ua=coupled.xy[0][1]-a.y,ub=coupled.xy[1][1]-b.y,up=Math.min(ua,ub),spread=gap>Math.max(coupled.gap*config.spreadRatio,coupled.gap+config.spreadFloor),skew=Math.abs(ua-ub)>config.verticalSkew,crossed=(b.x-a.x)*pair.axis[0]+(b.y-a.y)*pair.axis[1]<=0;
   if(phase==='coupled'){
-   if(spread||skew||!s.ground){phase='spent';return emit('coupling-cancelled',0,0,neutral(),true);}
+   if(spread||skew||crossed||!s.ground){phase='spent';return emit('coupling-cancelled',0,0,neutral(),true);}
    if(up<config.enterUp)return emit('coupled',0,0,neutral());
    phase='lifting';startStep=step;
   }
   if(phase==='lifting'){
-   if(spread||skew||up<config.releaseUp||step-startStep>=config.maxAuthoritySteps||(s.ground&&(s.explicitFlights||0)>flightBase)){phase='capture';spent=true;if(s.ground){phase='spent';return emit('ended-on-ground',0,0,neutral(),true);}return emit(step-startStep>=config.maxAuthoritySteps?'authority-ceiling':'relaxation',0,0,neutral(lastDirection));}
+   if(spread||skew||crossed||up<config.releaseUp||step-startStep>=config.maxAuthoritySteps||(s.ground&&(s.explicitFlights||0)>flightBase)){phase='capture';spent=true;if(s.ground){phase='spent';return emit('ended-on-ground',0,0,neutral(),true);}return emit(step-startStep>=config.maxAuthoritySteps?'authority-ceiling':'relaxation',0,0,neutral(lastDirection));}
    const lift=clamp(.16+(config.maxLift-.16)*(up-config.enterUp)/(config.fullUp-config.enterUp),.08,config.maxLift);
    const dx=(a.x+b.x)*.5-coupled.midX,mag=Math.hypot(dx,config.steerRadius),strength=clamp(Math.abs(dx)/config.steerRadius,0,1),direction=[dx/mag,config.steerRadius/mag,strength];lastDirection=direction;
    return emit('analog-elevation',lift,lift,neutral(direction,lift,config.maxPush*strength));
