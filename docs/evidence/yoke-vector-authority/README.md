@@ -1,0 +1,19 @@
+# YOKE / VECTOR AUTHORITY 001 — offline directional diagnosis
+Frozen playable sensory reference 1584ca8 (FORCE 34393b1, ELASTIC/RESONANCE). No runtime, shader, solver, controller, camera, or deployment changes. All geometric trials use immutable VECTOR and anatomical digests, original refined swept-clearance and independent intersection witness on rejection.
+ 
+## Causal chain
+Exact matched obstruction left/right replay: paired midpoint x=60/100 relative to coupled x=80, signed handle ±0.447214, identical magnitude .5 and throttle .125. Fixed camera basis is the entry seed tangent frame, not a live camera replay. Projected world aims differ, screenDegenerate=false. Step 632 error left 1.48193 rad, right 2.71631 rad; both rate requests clamp to -1.60125 rad/s and commanded rate is -0.35 rad/s. Both remain same-sided and saturated during held flight; accepted velocity and actual displacement identical. 1548/1548 checks each. This establishes a rate-limited inherited RHYTHM heading bottleneck on the matched reconstruction, not a general claim about all camera poses.
+ 
+## Isolated candidate
+Direct signed lateral velocity goal only while tagged YOKE lift is authorized, projected camera right onto existing flightUp, maximum .045 atlas units/s times normalized signed handle; normal lift, damping, collision, capture, reintegration unchanged. No live caller, no parameter or route activation. The harness injects a local copy of the solver in memory, never modifies runtime source. It also directs visual heading toward signed lateral motion; this candidate is not a finished flight controller. Existing frame is fixed for all matched offline tests; live camera-reference changes remain untested. One entry-left rerun via final standalone harness reproduced the complete earlier trace exactly.
+ 
+## Results
+Entry ±20px, 500ms: each 1540/1540 clear, one flight/landing, zero onward blocks; signed displacement ±.0070170, terminal signed velocity ±.0196434. At 200ms each 1312/1312 clear, displacement ±.00156269, terminal velocity ±.0148198, release-to-landing .425s. At 500ms lift .226923/.316154/.45 gives max normal displacement from launch .02578574/.03499309/.04880411 at entry, with 1492/1492, 1516/1516, 1540/1540 clear respectively. Release-to-landing .50/.55/.60 seconds. These are distances along the seed normal, not measured gap to arbitrary anatomical surfaces. At obstruction both directional variants clear 1544/1544 but right has 44 onward blocks; left 0. Both produce same sign of displacement in original seed camera right due to different local flight geometry/inherited velocity; do not claim directional discrimination there. Reject obstruction-site right as continuity failure. No expanded duration qualified. Existing 500ms fallback remains exact.
+ 
+## GYROSCOPE coordination contract
+Keep current camera/reference source unchanged; no integration of research/marrow-gyroscope-002. Future joint qualification must replay same bimanual input under static and moving camera bases, quantify signed screen-to-world displacement, projection degeneracy and sudden camera cuts, preserve direction across capture. A stable flight navigation reference should not be silently redefined by cinematic visibility correction. No claim that a moving-camera version was tested or that parallel workstream was updated.
+ 
+## Reproduction
+VECTOR_DIRECT=0 YOKE_VARIANT=matched node scripts/qualify_yoke_vector.mjs docs/evidence/yoke-reintegration-ii/seed.json
+VECTOR_DIRECT=1 YOKE_VARIANT=entry-left node scripts/qualify_yoke_vector.mjs docs/evidence/yoke-reintegration-ii/seed.json
+Variants: left, matched, entry-left, entry-right, entry-left-short, entry-right-short, entry-right-low, entry-right-mid. Full per-fixed-step traces emitted locally; compressed summary stores selected samples plus full result metadata for ten runs, not every raw frame. Original harness remains unchanged. No physical device testing or live activation.
