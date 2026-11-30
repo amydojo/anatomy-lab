@@ -41,11 +41,17 @@ jobs:
           run-id: 46332701350
           github-token: ${{ github.token }}
           path: roadmap
+      - uses: actions/download-artifact@v4
+        with:
+          name: convergence-desktop-chromium-92040946a8eb6347601e4f514d209f8674506b23
+          run-id: 46197120183
+          github-token: ${{ github.token }}
+          path: baseline
       - run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           node --check scripts/reconstruct_choreography_006.mjs
           node --check scripts/qualify_choreography_006.mjs
-          timeout --kill-after=5s 200s node scripts/reconstruct_choreography_006.mjs atlas/cranial-evidence.json route/motion.json choreography-results
+          timeout --kill-after=5s 200s node scripts/reconstruct_choreography_006.mjs "$(find baseline -name convergence-evidence.json -print -quit)" route/motion.json choreography-results
           timeout --kill-after=5s 700s node --max-old-space-size=6144 scripts/qualify_choreography_006.mjs atlas roadmap choreography-results
       - if: always()
         uses: actions/upload-artifact@v4
