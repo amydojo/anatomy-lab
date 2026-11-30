@@ -1,0 +1,36 @@
+name: GYROSCOPE physical field preview smoke
+on:
+  push:
+    branches: ['research/marrow-gyroscope-002']
+    paths: ['.github/workflows/gyroscope-field-preview.yml']
+permissions:
+  contents: read
+jobs:
+  deployed-preview:
+    if: github.ref == 'refs/heads/research/marrow-gyroscope-002'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      BASE_URL: https://anatomy-gooofsegq-amy-dos-projects.vercel.app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          curl --fail --silent --show-error "$BASE_URL/play/" -o /tmp/field-play.html
+          curl --fail --silent --show-error "$BASE_URL/assets/atlas/marrow.js" -o /tmp/field-marrow.js
+          grep -q 'gyroscope-field-test-010' /tmp/field-marrow.js
+          curl --fail --silent --show-error "$BASE_URL/assets/atlas/equilibrium-shadow-worker.mjs" -o /tmp/field-worker.mjs
+          grep -q "mode:'C'" /tmp/field-worker.mjs
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test tests/gyroscope-field-test.spec.mjs --project=chromium-mobile --workers=1 --retries=0 --reporter=list
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gyroscope-field-preview-${{ github.sha }}
+          path: test-results/
+          if-no-files-found: warn
