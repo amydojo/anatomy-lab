@@ -32,3 +32,5 @@ jobs:
           name: equilibrium-browser-${{ github.sha }}
           path: test-results/
           if-no-files-found: warn
+
+# Receipt-side deadline validation and guarded shutdown evidence.
