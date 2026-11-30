@@ -1,0 +1,85 @@
+{
+  "schema": "cartography-layer-index-1",
+  "region": "cranial",
+  "authority": {
+    "manifestSha256": "2fdd5646e81e66ab16458091fdc9d8a45ffbbc1465f5f2bb0056f07cedc953d7",
+    "transform": "[(240-x)*.005,(z-1000)*.005,(y-235)*.005]",
+    "triangles": 965172,
+    "license": "CC BY 4.0 (source manifest)",
+    "validity": "static pinned four-mesh cranial region; invalidate when mesh bytes, coordinate transform, or scene transforms differ"
+  },
+  "artifacts": {
+    "scout": {
+      "id": 15338200143,
+      "sha256": "f0190379fa5daa76b2e1291ec092a9406621c7d78a3889df0f216b12ba9670f4"
+    },
+    "scoutCorridors": {
+      "id": 15337597948,
+      "sha256": "d6b8b5d425887f3b42b98659515774b03d83e248514ce3680431afaabbe66f7b"
+    },
+    "study": {
+      "id": 15338028994,
+      "sha256": "498552a1cbc8d6980224ee0e5110afa93781c5c958e0d843caab308400d09aae"
+    },
+    "refinement": {
+      "id": 15337989550,
+      "sha256": "790e4d959636db1b4f72d24832467368b15a39dfcbc3c49f32e082142f9c170b",
+      "roadmapSha256": "796495d57d7e8bb2254aa0da099ceb75bfb4c9ad67147551c94f044a09a0a6fa"
+    }
+  },
+  "layers": [
+    {
+      "id": "L0",
+      "name": "Anatomy",
+      "state": "pinned",
+      "source": "assets/atlas/vhf/axis/v1/manifest.json",
+      "resolution": "exact decoded source triangles",
+      "uncertainty": "source coordinate registration unverified"
+    },
+    {
+      "id": "L1",
+      "name": "Clearance",
+      "state": "offline",
+      "source": "refinement/roadmap.json + scout corridor evidence",
+      "resolution": "point distances and conservative straight-segment bounds; radius .004 atlas units",
+      "uncertainty": "unsigned surface distance; no solid occupancy, curved trajectory or numerical tolerance certification"
+    },
+    {
+      "id": "L2",
+      "name": "Connectivity",
+      "state": "offline",
+      "source": "refinement/roadmap.json",
+      "resolution": "1107 nodes, 1842 undirected edges, 23 historical target neighborhoods",
+      "uncertainty": "50 articulation vertices; no unsurveyed target coverage"
+    },
+    {
+      "id": "L3",
+      "name": "Visibility",
+      "state": "sampled",
+      "source": "refinement/roadmap.json",
+      "resolution": "five center sightline samples per edge, endpoint subject and forward witnesses",
+      "uncertainty": "hypothetical target interpolation; no continuous subject/forward visibility or pixel occlusion proof"
+    },
+    {
+      "id": "L4",
+      "name": "Perceptual compatibility",
+      "state": "rejected experiment",
+      "source": "study/report.json",
+      "resolution": "three prescribed tangent probe directions, 20 spatially separated reconstructed poses",
+      "uncertainty": "not physical thumb intent, high orientation changes; no live route policy"
+    },
+    {
+      "id": "L5",
+      "name": "Cinematographic preference",
+      "state": "unimplemented",
+      "source": null,
+      "resolution": null,
+      "uncertainty": "aesthetic preferences and style fields remain independent research"
+    }
+  ],
+  "runtime": {
+    "enabled": false,
+    "storage": "existing repository and qualification artifacts; no database service",
+    "loading": "regional format proposal only; no streaming or live invalidation implementation"
+  }
+}
