@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "default": "arc-jewel-004",
+  "vehicles": [
+    {
+      "id": "vector-afterburn-0042",
+      "family": "VECTOR",
+      "revision": "AFTERBURN 004.2",
+      "description": "Approved sculptural master; high-fidelity showroom export required.",
+      "url": "assets/vector-afterburn-0042.glb",
+      "sha256": null,
+      "masterSha256": "1758f93d990ce18a2b962653457912a3dcf87d7b4431f0291b8b4fd0a20c66e9",
+      "sourceArtifact": 15174259740,
+      "triangles": 101792,
+      "axis": "y"
+    },
+    {
+      "id": "arc-couture-003",
+      "family": "ARC / CANDY",
+      "revision": "COUTURE 003 · Clay",
+      "url": "arc-couture-003.glb",
+      "sha256": "f59199a3335e02d40ad89a1517445ba3b231dd9680fcce285d05a057c2c742ea",
+      "triangles": 440680,
+      "axis": "z"
+    },
+    {
+      "id": "arc-jewel-004",
+      "family": "ARC / CANDY",
+      "revision": "JEWEL 004 · Optical",
+      "url": "arc-jewel-004.glb",
+      "sha256": "dd7aca73226a356da53610285b3adcb53a86d56f884a9939ebaa4bbe4df4eb9e",
+      "triangles": 440680,
+      "axis": "z"
+    },
+    {
+      "id": "stiletto-001",
+      "family": "STILETTO",
+      "revision": "BLADE COUTURE 001",
+      "url": "stiletto-001.glb",
+      "sha256": "6a8430c881b1c91becc1bf067dc8ed6f060e8ed5f3fd3dc3eb3594210f8d03ff",
+      "triangles": 511440,
+      "axis": "z"
+    },
+    {
+      "id": "ivory-nacre-001",
+      "family": "IVORY",
+      "revision": "NACRE 001",
+      "description": "Anatomical haute couture · first optical master candidate.",
+      "url": "ivory-nacre-001.glb",
+      "sha256": "9de350337b764128a5ae4215cd3721a0eef6e86e5c3ff4b38944ce738bcd3ee3",
+      "triangles": 154048,
+      "axis": "z"
+    }
+  ]
+}
