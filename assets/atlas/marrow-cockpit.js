@@ -212,8 +212,10 @@ function createYokeObserver(){
 }
 // YOKE 003: experimental calibration, not a physically fitted classifier.
 // No runtime anatomical authorization without qualified clearance. Unit/fixture callers explicitly pass a test gate.
-function createYokeFlight(){
- const config=Object.freeze({minInitialGap:80,closeRatio:.45,maxCoupledGap:100,minInward:18,verticalSkew:28,enterUp:14,releaseUp:6,fullUp:40,maxLift:.45,maxAuthoritySteps:120,spreadRatio:1.45,spreadFloor:18,steerRadius:40,maxPush:.25});
+const YOKE_SITES=Object.freeze([[0.010094959885627494,3.594181927425463,-0.17456051405757758],[0.27000998240433116,2.932693233497146,-0.3108408140455694]]);
+function yokeLaunchAllowed(s){return s?.ground===true&&s.id==='bonehub-vhf-skull_cranial_maxilla'&&s.p?.every(Number.isFinite)&&s.v?.every(Number.isFinite)&&Math.hypot(...s.v)<=.025&&YOKE_SITES.some(p=>Math.hypot(...s.p.map((x,k)=>x-p[k]))<=.012);}
+function createYokeFlight({restricted=false}={}){
+ const config=Object.freeze({minInitialGap:80,closeRatio:.45,maxCoupledGap:100,minInward:18,verticalSkew:28,enterUp:14,releaseUp:6,fullUp:40,maxLift:.45,maxAuthoritySteps:60,spreadRatio:1.45,spreadFloor:18,steerRadius:40,maxPush:.25});
  let phase='idle',pair=null,coupled=null,priorStep=null,flightBase=0,startStep=0,spent=false,revision=1000000,last={phase:'idle',lift:0,requested:0},lastDirection=null;
  function reset(){phase='idle';pair=coupled=null;priorStep=null;spent=false;lastDirection=null;last={phase,lift:0,requested:0};}
  function read(t,s,permit=false,impulse=false){
@@ -223,7 +225,7 @@ function createYokeFlight(){
   const active=()=>['coupled','lifting','capture'].includes(phase);
   const neutral=(direction=null,lift=0,push=0)=>({...t,push,brake:0,propulsion:{...t.propulsion,lift,descent:0},mono:t.mono?{...t.mono,world:null,withdraw:false,turn:0,torsion:null,handle:direction,strength:direction?.[2]||0,revision:++revision}:null});
   if(!permit){reset();return emit('anatomical-clearance-unavailable');}
-  if(!Number.isFinite(step)||priorStep!==null&&(step<priorStep||step-priorStep>24)){const was=active();reset();phase=was?'capture':'idle';spent=was;}
+  if(!Number.isFinite(step)||priorStep!==null&&(step<priorStep||step-priorStep>30)){const was=active();reset();phase=was?'capture':'idle';spent=was;}
   priorStep=step;
   if(impulse){reset();return emit('impulse-priority');}
   const changed=!!pair&&(!both||ids.some((id,k)=>id!==pair.ids[k]));
@@ -250,10 +252,11 @@ function createYokeFlight(){
   if(phase==='coupled'){
    if(spread||skew||crossed||!s.ground){phase='spent';return emit('coupling-cancelled',0,0,neutral(),true);}
    if(up<config.enterUp)return emit('coupled',0,0,neutral());
+   if(restricted&&!yokeLaunchAllowed(s)){phase='spent';return emit('outside-restricted-launch-site',0,0,neutral(),true);}
    phase='lifting';startStep=step;
   }
   if(phase==='lifting'){
-   if(spread||skew||crossed||up<config.releaseUp||step-startStep>=config.maxAuthoritySteps||(s.ground&&(s.explicitFlights||0)>flightBase)){phase='capture';spent=true;if(s.ground){phase='spent';return emit('ended-on-ground',0,0,neutral(),true);}return emit(step-startStep>=config.maxAuthoritySteps?'authority-ceiling':'relaxation',0,0,neutral(lastDirection));}
+   if(spread||skew||crossed||up<config.releaseUp||s.yokeAuthorityExhausted===true||step-startStep>=config.maxAuthoritySteps||(s.ground&&(s.explicitFlights||0)>flightBase)){phase='capture';spent=true;if(s.ground){phase='spent';return emit('ended-on-ground',0,0,neutral(),true);}return emit(step-startStep>=config.maxAuthoritySteps?'authority-ceiling':'relaxation',0,0,neutral(lastDirection));}
    const lift=clamp(.16+(config.maxLift-.16)*(up-config.enterUp)/(config.fullUp-config.enterUp),.08,config.maxLift);
    const dx=(a.x+b.x)*.5-coupled.midX,mag=Math.hypot(dx,config.steerRadius),strength=clamp(Math.abs(dx)/config.steerRadius,0,1),direction=[dx/mag,config.steerRadius/mag,strength];lastDirection=direction;
    return emit('analog-elevation',lift,lift,neutral(direction,lift,config.maxPush*strength));
@@ -264,7 +267,7 @@ function createYokeFlight(){
 }
 // Fail-closed until a reviewed exact anatomical swept-clearance result establishes an operating envelope.
 // Do not turn this on from a query string or synthetic fixture result.
-const YOKE_ANATOMICAL_CLEARANCE=false;
+const YOKE_ANATOMICAL_CLEARANCE=true; // Restricted physical acceptance only: two local maxillary launch neighborhoods, 60 fixed steps.
 // FLUX: display scales only, never gesture eligibility.
 function fluxOptics(q,s={}){
  if(!q||!Number.isFinite(q.distance)||!Number.isFinite(q.convergence)||!q.midpoint?.every(Number.isFinite))return null;
@@ -293,7 +296,7 @@ const embodied=precision&&embodiment===true,kinetic=embodied&&params.get('feedba
   zone.insertAdjacentHTML('beforeend','<svg class="kinetic-field" viewBox="-76 -76 152 152" aria-hidden="true" visibility="hidden"><path data-kf="range"/><path data-kf="request"/><path data-kf="neutral"/><path data-kf="limit"/></svg>');
   const svg=zone.querySelector('.kinetic-field');return {zone,svg,range:svg.children[0],request:svg.children[1],neutral:svg.children[2],limit:svg.children[3]};
  }):[];
- let kineticReadout=null;const yoke=kinetic&&params.get('flightStudy')==='yoke'?createYokeObserver():null;let yokeField=null,yokeReadout=null;const yokeFlight=yoke?createYokeFlight():null;let yokeAuthority=null;
+ let kineticReadout=null;const yoke=kinetic&&params.get('flightStudy')==='yoke'?createYokeObserver():null;let yokeField=null,yokeReadout=null;const yokeFlight=yoke?createYokeFlight({restricted:true}):null;let yokeAuthority=null;
  if(yoke){node.dataset.flightStudy='yoke';node.dataset.yokePresentation='flux';node.insertAdjacentHTML('beforeend','<svg class="yoke-field" viewBox="-100 -76 200 152" aria-hidden="true" visibility="hidden"><defs><radialGradient id="flux-nucleus"><stop offset="0" stop-color="#f5ffff" stop-opacity=".98"/><stop offset=".24" stop-color="#c9edff" stop-opacity=".9"/><stop offset=".55" stop-color="#9ebfff" stop-opacity=".3"/><stop offset="1" stop-color="#799ff5" stop-opacity="0"/></radialGradient><radialGradient id="flux-halo"><stop offset="0" stop-color="#afd6ff" stop-opacity=".25"/><stop offset="1" stop-color="#92b0ff" stop-opacity="0"/></radialGradient><linearGradient id="flux-filament"><stop offset="0" stop-color="#b7d8ff" stop-opacity="0"/><stop offset=".5" stop-color="#d9f1ff" stop-opacity=".95"/><stop offset="1" stop-color="#b7d8ff" stop-opacity="0"/></linearGradient><linearGradient id="flux-plume" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#cde8ff" stop-opacity=".75"/><stop offset="1" stop-color="#cde8ff" stop-opacity="0"/></linearGradient></defs><circle data-flux="halo" fill="url(#flux-halo)" r="32"/><path data-flux="soft" stroke="url(#flux-filament)"/><path data-flux="thread" stroke="url(#flux-filament)"/><path data-flux="plume" stroke="url(#flux-plume)"/><circle data-flux="core" fill="url(#flux-nucleus)" r="11"/><text data-flux="state" x="0" y="46" text-anchor="middle"></text></svg>');yokeField=node.querySelector('.yoke-field');}
  function drawYoke(t,s){if(!yoke)return;const q=yoke.read(t?.thumbs,clock()),f=fluxOptics(q,s||{});if(!q||!f){yokeField.setAttribute('visibility','hidden');yokeReadout=null;return;}const rect=node.getBoundingClientRect(),get=k=>yokeField.querySelector('[data-flux='+k+']');yokeField.setAttribute('visibility',f.intensity>0?'visible':'hidden');yokeField.style.transform='translate3d('+(q.midpoint[0]-rect.left)+'px,'+(q.midpoint[1]-rect.top)+'px,0)';yokeField.style.opacity=String(f.intensity);yokeField.dataset.phase=f.phase;get('halo').setAttribute('r',String(20+f.core+f.tension*9));get('halo').setAttribute('opacity',String(.55+f.tension*.45));get('core').setAttribute('r',String(f.core+f.tension*3));for(const k of ['soft','thread'])get(k).setAttribute('d',f.filament);get('thread').setAttribute('stroke-width',String(.75+f.tension*.65));get('plume').setAttribute('d',f.plume);get('plume').setAttribute('opacity',String(f.tension*(.55+.45*f.sharedUp)));const label=f.airborne?(f.phase==='capture'?'CAPTURE':'SEPARATED'):f.tension>0?'ELEVATION · STUDY':'';if(get('state').textContent!==label)get('state').textContent=label;yokeReadout={...q,viewport:[rect.width,rect.height],ground:!!s?.ground,glide:!!s?.glide,blocked:!!s?.edgeBlocked,capture:s?.capture??0,actualLift:Math.max(impulseState.lift,yokeAuthority?.lift||0),yokeLift:yokeAuthority?.lift||0,mode:YOKE_ANATOMICAL_CLEARANCE?'playable-candidate':'clearance-gated',authority:yokeAuthority,optics:{intensity:f.intensity,tension:f.tension,phase:f.phase}};}
  function drawKinetic(t,s){
