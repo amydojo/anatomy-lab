@@ -18,6 +18,7 @@ function entry(url,request){
  if(request.get('rideProfile')!=='historical'){
   url.searchParams.set('mode','marrow');
   if(request.has('tourRegion'))url.searchParams.set('tourRegion',request.get('tourRegion'));
+  if(request.get('resonance')==='1')url.searchParams.set('resonance','1');
   if(request.get('cameraRefinement')==='lookahead')url.searchParams.set('cameraRefinement','lookahead');
   if(['coupled','rhythmic'].includes(request.get('torsion')))url.searchParams.set('torsion',request.get('torsion'));
   if(['precision','linkage','embodiment'].includes(request.get('instrument')))url.searchParams.set('instrument',request.get('instrument'));
