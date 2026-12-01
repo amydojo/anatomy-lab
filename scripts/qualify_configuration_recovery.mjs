@@ -64,41 +64,57 @@ function trial(ep,mode,kind,angle=0){
  */
 const ksource=fs.readFileSync('experiments/hairpin/vector/velocity/kinesis-oracle.mjs','utf8');
 const compileOracle=ksource.replace(/export function /g,'function ').replace("if(!topology.closed)return result(false,'source-topology-unqualified');if(local.some(p=>!p.topology.closed))return result(false,'vehicle-topology-unqualified');","").replace("if(!hit){if(!outside(root,c))return result(false,'inside-or-ambiguous');continue;}","if(!hit)continue;").replace("for(const point of topology.components){","for(const point of []){");
-const api=new Function(compileOracle+';return {createConfigurationOracle,solidTopology};')();
+const api=new Function(compileOracle+';return {createConfigurationOracle,solidTopology,rayTri,tri};')();
 const foot=footprint(board),radius=board.reduce((m,p)=>{for(let i=0;i<p.positions.length;i+=3)m=Math.max(m,Math.hypot(p.positions[i],p.positions[i+1],p.positions[i+2]));return m;},0);
 const sourceTopology=parts.map(p=>{const t=api.solidTopology(p);return {id:p.id,closed:t.closed,boundary:t.boundary,nonmanifold:t.nonmanifold,inconsistent:t.inconsistent,degenerate:t.degenerate,components:t.components.length};});
 const source=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));if(source.pin!==pin||source.triangles!==count||source.sourceSha256!==fixture.sourceSha256)throw Error('archive mismatch');
-const output={pin,triangles:count,vehicleTriangles:19986,sourceTopology,vehicleRadius:radius,proxyComparison:[],episodes:[],limitations:'Offline exact surface exclusion against spatial crop containing all sampled and interpolated assembly volumes. No solid occupancy claim. KINESIS midpoint inflation for specified independent assembly interpolation, not true continuous articulation. Test-only correction and existing solver replay; no live authority.'};
+const output={pin,triangles:count,vehicleTriangles:19986,sourceTopology,vehicleRadius:radius,proxyComparison:[],episodes:[],limitations:'Offline exact surface exclusion against spatial crop containing all sampled and interpolated assembly volumes. Surface exclusion plus conditional initial solid occupancy, only under valid closed-solid assumptions. KINESIS midpoint inflation for specified independent assembly interpolation, not true continuous articulation. Initial endpoint conditional containment by full-source three-ray parity and component representatives; no self-intersection certification. Test-only correction and existing solver replay; no live authority.'};
 fs.mkdirSync('configuration-results',{recursive:true});const save=()=>fs.writeFileSync('configuration-results/report.json',JSON.stringify(output));
 function localDomain(ep,poses){
  const origin=ep.seed.p,extent=.36,lo=origin.map(x=>x-extent),hi=origin.map(x=>x+extent),inside=pose=>board.every(p=>{const q=BAPI.transform(p.id,pose);return q.t.every((v,k)=>v-radius>lo[k]+1e-6&&v+radius<hi[k]-1e-6);});
  const cropped=parts.flatMap(p=>{if(!overlap({lo,hi},{lo:p.min,hi:p.max}))return [];const ids=[],v=p.positions;for(let i=0;i<p.indices.length;i+=3){const a=p.indices[i]*3,b=p.indices[i+1]*3,c=p.indices[i+2]*3;let ok=true;for(let k=0;k<3;k++)if(Math.min(v[a+k],v[b+k],v[c+k])>hi[k]+EPS||Math.max(v[a+k],v[b+k],v[c+k])<lo[k]-EPS){ok=false;break;}if(ok)ids.push(p.indices[i],p.indices[i+1],p.indices[i+2]);}return ids.length?[{...p,indices:Uint32Array.from(ids)}]:[];});
  const merged={positions:Float32Array.from(cropped.flatMap(p=>Array.from(p.positions))),indices:Uint32Array.from(cropped.flatMap((p,i)=>{const offset=cropped.slice(0,i).reduce((n,q)=>n+q.positions.length/3,0);return Array.from(p.indices,x=>x+offset);} ))};
- const oracle=api.createConfigurationOracle(merged,board,BAPI),auditors=cropped.map(p=>({id:p.id,audit:createIntersectionAudit(p,board,BAPI)}));
- function check(pose,depth=5){return inside(pose)?oracle.pose(pose,depth,.00005):{clear:false,reason:'outside-certified-crop',cpuMs:0};}
- function sweep(a,b){return inside(a)&&inside(b)?oracle.sweep(a,b,{depth:5,maxSub:4}):{clear:false,reason:'outside-certified-crop'};}
+ const oracle=api.createConfigurationOracle(merged,board,BAPI,{precise:true}),auditors=cropped.map(p=>({id:p.id,audit:createIntersectionAudit(p,board,BAPI)}));
+ function check(pose,depth=16){return inside(pose)?oracle.pose(pose,depth,.00005):{clear:false,reason:'outside-certified-crop',cpuMs:0};}
+ function sweep(a,b){return inside(a)&&inside(b)?oracle.sweep(a,b,{depth:16,maxSub:4}):{clear:false,reason:'outside-certified-crop'};}
  function detailed(pose){if(!inside(pose))return null;const sources=auditors.map(q=>({id:q.id,...q.audit.measure(pose)}));return {pairs:sources.reduce((n,r)=>n+r.pairs,0),length:sources.reduce((n,r)=>n+r.segmentLength,0),ambiguous:sources.reduce((n,r)=>n+r.nearCoplanar+r.boundaryCandidates,0),sources:sources.map(({id,pairs,segmentLength,assemblies})=>({id,pairs,segmentLength,assemblies}))};}
  return {inside,check,sweep,detailed,cropped:cropped.map(p=>({id:p.id,triangles:p.indices.length/3})),bounds:{lo,hi}};
 }
 function support(pose,ep){const raw=unit(ep.seed.contactNormal),h=world.ray(add(pose.t,mul(raw,.008)),mul(raw,-1),.04);if(!h)return {ok:false};const state={p:pose.t,n:pose.r.slice(3,6),f:pose.r.slice(6,9),contactNormal:h.normal,id:h.id,v:[0,0,0]},m=measure(world,state,pose,foot,BAPI);return {ok:m.center.valid&&m.center.gap>=0&&m.center.gap<=.017&&m.supportRatio>=.55&&m.pods.frontPod.support>0&&m.pods.rearPod.support>0&&m.negativeSamples===0,centerGap:m.center.gap,ratio:m.supportRatio,negative:m.negativeSamples,front:m.pods.frontPod.support,rear:m.pods.rearPod.support};}
 function correction(pose,normal,dir,shift,lateral,pitch,roll){return translatePose(commonCorrection(pose,pitch,roll,0),add(mul(normal,shift),mul(dir,lateral)),1);}
 function nonIncreasing(a,b){if(!a||!b||b.length>a.length+1e-10||b.pairs>a.pairs||b.ambiguous>a.ambiguous)return false;for(const s of b.sources){const old=a.sources.find(q=>q.id===s.id);for(const [id,x] of Object.entries(s.assemblies)){const y=old?.assemblies[id];if(x.segmentLength>(y?.segmentLength||0)+1e-10||x.pairs>(y?.pairs||0))return false;}}return true;}
+
+const dirs=[[.376,.831,.409],[-.643,.281,.713],[.763,-.517,.386]].map(unit);
+const apply=(q,v)=>add(q.t,[0,1,2].map(k=>q.r[k]*v[0]+q.r[k+3]*v[1]+q.r[k+6]*v[2]));
+const inverse=(q,v)=>[0,3,6].map(k=>dot(sub(v,q.t),q.r.slice(k,k+3)));
+function pointOutside(part,p){
+ const lo=part.min||part.localMin,hi=part.max||part.localMax;if(lo&&hi&&p.some((x,k)=>x<lo[k]-1e-8||x>hi[k]+1e-8))return true;
+ for(const d of dirs){let count=0;for(let i=0;i<part.indices.length/3;i++){const h=api.rayTri(p,d,api.tri(part,i));if(h?.ambiguous)return false;if(h)count++;}if(count%2)return false;}return true;
+}
+const vehicleTopologies=board.map(p=>{const t=api.solidTopology(p),lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];for(let i=0;i<p.positions.length;i++) {const k=i%3;lo[k]=Math.min(lo[k],p.positions[i]);hi[k]=Math.max(hi[k],p.positions[i]);}p.localMin=lo;p.localMax=hi;return t;});
+const anatomyTopologies=parts.map(p=>api.solidTopology(p));
+const containmentCache=new Map();
+function containment(pose){const key=JSON.stringify(board.map(p=>BAPI.transform(p.id,pose)));if(containmentCache.has(key))return containmentCache.get(key);
+ const evidence={closed:anatomyTopologies.every(x=>x.closed)&&vehicleTopologies.every(x=>x.closed),outside:true,tests:0};if(!evidence.closed)evidence.outside=false;
+ for(const [i,b] of board.entries()){const T=BAPI.transform(b.id,pose);for(const v of vehicleTopologies[i].components)for(const a of parts){evidence.tests++;if(!pointOutside(a,apply(T,v)))evidence.outside=false;}for(const top of anatomyTopologies)for(const v of top.components){evidence.tests++;if(!pointOutside(b,inverse(T,v)))evidence.outside=false;}}
+ containmentCache.set(key,evidence);return evidence;}
+
 for(const ep of episodes){
  const archived=source.results.filter(r=>r.start===ep.start),domain=localDomain(ep),seed=archived.find(r=>r.mode==='A'&&r.kind==='recorded').poses[0].pose;
  const stats={start:ep.start,crop:domain.cropped,bounds:domain.bounds,poseChecks:[],prefixes:[],correction:null};output.episodes.push(stats);
  // Independent detailed mesh counts from immutable prior artifact, same poses.
- for(const r of archived)for(let j=0;j<r.poses.length;j++){const p=r.poses[j],ref=r.mesh[j],depths=[0,2,5].map(depth=>({depth,...domain.check(p.pose,depth)}));stats.poseChecks.push({mode:r.mode,kind:r.kind,step:p.step,referencePairs:ref.pairs,referenceAmbiguous:ref.nearCoplanar+ref.boundaryCandidates,depths});}save();
+ for(const r of archived)for(let j=0;j<r.poses.length;j++){const p=r.poses[j],ref=r.mesh[j],depths=[0,2,5,16].map(depth=>({depth,...domain.check(p.pose,depth)}));stats.poseChecks.push({mode:r.mode,kind:r.kind,step:p.step,referencePairs:ref.pairs,referenceAmbiguous:ref.nearCoplanar+ref.boundaryCandidates,depths});}save();
  // Depenetration is separate: fixed start, incremental common-body correction;
- // diagnostic monotonic crossing proxy, not a signed penetration bound.
+ // diagnostic monotonic crossing proxy; support is measured throughout but full support is required only at the end. Not a signed penetration bound.
  const base=domain.detailed(seed),raw=unit(ep.seed.contactNormal),aim=unit(sub(ep.seed.aim,mul(raw,dot(ep.seed.aim,raw))));
  const correctionTrial={start:base,supportStart:support(seed,ep),rows:[],stop:null,final:null};
  if(base&&base.pairs>0){
  let pose=seed,prior=base,totalNormal=0,totalLateral=0,totalPitch=0,totalRoll=0;
  for(let k=0;k<16;k++){let best=null,checked=0;for(const [dn,ds,dp,dr] of [[.0005,0,0,0],[.0005,.0005,0,0],[.0005,-.0005,0,0],[0,.0005,0,0],[0,-.0005,0,0],[0,0,.025,0],[0,0,-.025,0],[0,0,0,.025],[0,0,0,-.025],[.0005,0,.025,0],[.0005,0,-.025,0],[.0005,0,0,.025],[.0005,0,0,-.025]]){
  if(totalNormal+dn>.006||Math.abs(totalLateral+ds)>.008||Math.abs(totalPitch+dp)>.12||Math.abs(totalRoll+dr)>.12)continue;
- const q=correction(pose,raw,aim,dn,ds,dp,dr),sp=support(q,ep);if(!sp.ok)continue;const d=domain.detailed(q);checked++;if(!nonIncreasing(prior,d)||!(d.length<prior.length-1e-8||d.pairs<prior.pairs))continue;
+ const q=correction(pose,raw,aim,dn,ds,dp,dr),sp=support(q,ep);const d=domain.detailed(q);checked++;if(!nonIncreasing(prior,d)||!(d.length<prior.length-1e-8||d.pairs<prior.pairs))continue;
  if(!best||d.length<best.d.length)best={pose:q,d,sp,dn,ds,dp,dr};}
- if(!best){correctionTrial.stop='no-monotonic-supported-correction';correctionTrial.checkedLast=checked;break;}pose=best.pose;prior=best.d;totalNormal+=best.dn;totalLateral+=best.ds;totalPitch+=best.dp;totalRoll+=best.dr;correctionTrial.rows.push({step:k+1,checked,normal:totalNormal,lateral:totalLateral,pitch:totalPitch,roll:totalRoll,pairs:prior.pairs,length:prior.length,support:best.sp,pose});if(prior.pairs===0&&prior.ambiguous===0&&domain.check(pose).clear){correctionTrial.stop='sampled-surface-clear';break;}}
+ if(!best){correctionTrial.stop='no-monotonic-crossing-reduction';correctionTrial.checkedLast=checked;break;}pose=best.pose;prior=best.d;totalNormal+=best.dn;totalLateral+=best.ds;totalPitch+=best.dp;totalRoll+=best.dr;correctionTrial.rows.push({step:k+1,checked,normal:totalNormal,lateral:totalLateral,pitch:totalPitch,roll:totalRoll,pairs:prior.pairs,length:prior.length,support:best.sp,pose});if(prior.pairs===0&&prior.ambiguous===0&&best.sp.ok&&domain.check(pose).clear){correctionTrial.stop='sampled-surface-clear';break;}}
  correctionTrial.final={pairs:prior.pairs,length:prior.length,pose,support:support(pose,ep),surfaceEnvelope:domain.check(pose),net:len(sub(pose.t,seed.t))};
  }else correctionTrial.stop='no-sampled-start-crossing';
  stats.correction=correctionTrial;save();
@@ -106,7 +122,7 @@ for(const ep of episodes){
  // Stop admission at first unsafe/unresolved interval, never skip ahead.
  for(const [mode,kind,angle] of [['A','recorded',0],['B','recorded',0],['A','redirect',90],['A','redirect',180],['A','recoil',180],['A','lift',-90]]){
  const r=trial(ep,mode,kind,angle),p={mode,kind,angle,total:r.poses.length,accepted:0,stop:null,net:0,flight:r.flights,landing:r.landings,escape:r.escape,poseMs:[],sweepTests:0,intervals:0,rows:[]};
- let prior=null;for(const q of r.poses){const z=domain.check(q.pose);p.poseMs.push(z.cpuMs);if(!z.clear){p.stop={step:q.step,reason:z.reason};break;}const sw=prior?domain.sweep(prior.pose,q.pose):null;if(sw){p.sweepTests++;if(!sw.clear){p.stop={step:q.step,reason:'unresolved-sweep',sweep:sw};break;}p.intervals++;}p.accepted++;p.net=len(sub(q.pose.t,r.poses[0].pose.t));p.rows.push({step:q.step,ground:q.ground,pose:q.pose,sweep:sw});prior=q;}
+ let prior=null;for(const q of r.poses){const z=domain.check(q.pose);p.poseMs.push(z.cpuMs);if(!z.clear){p.stop={step:q.step,reason:z.reason};break;}if(!prior){p.initialContainment=containment(q.pose);if(!p.initialContainment.outside){p.stop={step:q.step,reason:'initial-containment-unqualified'};break;}}const sw=prior?domain.sweep(prior.pose,q.pose):null;if(sw){p.sweepTests++;if(!sw.clear){p.stop={step:q.step,reason:'unresolved-sweep',sweep:sw};break;}p.intervals++;}p.accepted++;p.net=len(sub(q.pose.t,r.poses[0].pose.t));p.rows.push({step:q.step,ground:q.ground,pose:q.pose,sweep:sw});prior=q;}
  p.maxMs=Math.max(...p.poseMs);p.p95Ms=p.poseMs.slice().sort((a,b)=>a-b)[Math.floor((p.poseMs.length-1)*.95)];stats.prefixes.push(p);save();console.log(JSON.stringify({start:ep.start,...p,rows:undefined,poseMs:undefined}));}
 }
-for(const depth of [0,2,5]){const rows=output.episodes.flatMap(x=>x.poseChecks),obs=rows.filter(r=>r.referencePairs>0||r.referenceAmbiguous>0),clear=rows.filter(r=>r.referencePairs===0&&r.referenceAmbiguous===0),get=r=>r.depths.find(d=>d.depth===depth);output.proxyComparison.push({depth,poses:rows.length,observedClear:clear.length,observedIntersectingOrAmbiguous:obs.length,admittedClear:clear.filter(r=>get(r).clear).length,admittedIntersectingOrAmbiguous:obs.filter(r=>get(r).clear).length,p95Ms:rows.map(r=>get(r).cpuMs).sort((a,b)=>a-b)[Math.floor((rows.length-1)*.95)]});}save();console.log(JSON.stringify({sourceTopology,proxyComparison:output.proxyComparison,corrections:output.episodes.map(e=>({start:e.start,stop:e.correction.stop,initialPairs:e.correction.start?.pairs,finalPairs:e.correction.final?.pairs,steps:e.correction.rows.length,finalSupport:e.correction.final?.support}))}));
+for(const depth of [0,2,5,16]){const rows=output.episodes.flatMap(x=>x.poseChecks),obs=rows.filter(r=>r.referencePairs>0||r.referenceAmbiguous>0),clear=rows.filter(r=>r.referencePairs===0&&r.referenceAmbiguous===0),get=r=>r.depths.find(d=>d.depth===depth);output.proxyComparison.push({depth,poses:rows.length,observedClear:clear.length,observedIntersectingOrAmbiguous:obs.length,admittedClear:clear.filter(r=>get(r).clear).length,admittedIntersectingOrAmbiguous:obs.filter(r=>get(r).clear).length,p95Ms:rows.map(r=>get(r).cpuMs).sort((a,b)=>a-b)[Math.floor((rows.length-1)*.95)]});}save();console.log(JSON.stringify({sourceTopology,proxyComparison:output.proxyComparison,corrections:output.episodes.map(e=>({start:e.start,stop:e.correction.stop,initialPairs:e.correction.start?.pairs,finalPairs:e.correction.final?.pairs,steps:e.correction.rows.length,finalSupport:e.correction.final?.support}))}));
