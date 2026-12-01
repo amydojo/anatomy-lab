@@ -280,3 +280,5 @@
 
 /* If WebGL is unavailable, retain only a soft optical aura, not the rejected solid body. */
 .cockpit[data-yoke-presentation=force] .flux-plasma [data-plasma=form],.cockpit[data-yoke-presentation=force] .flux-plasma [data-plasma=arc]{display:none}
+
+.yoke-availability{position:absolute;left:50%;top:18%;transform:translateX(-50%);font-size:9px;letter-spacing:.08em;color:#b6d9ff;background:#152239dd;padding:5px 9px;white-space:nowrap;border-radius:3px;pointer-events:none;z-index:3}.yoke-availability[hidden]{display:none}
