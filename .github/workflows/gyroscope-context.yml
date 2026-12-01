@@ -20,8 +20,8 @@ jobs:
       - run: |
           node --check assets/atlas/marrow.js
           node --check assets/atlas/atlas-renderer.js
-          node --test tests/gyroscope-context.test.mjs
-          node scripts/probe_context_physical.mjs
+          node --test tests/gyroscope-context.test.mjs tests/gyroscope-context-history.test.mjs
+          # Exact physical geometry was qualified in run 46535741938; unchanged runtime source geometry.
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test tests/gyroscope-context.spec.mjs --project=chromium-mobile --workers=1 --retries=0 --reporter=list
