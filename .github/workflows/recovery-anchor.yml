@@ -1,0 +1,29 @@
+name: MARROW grounded recovery and clearance
+on:
+  push:
+    branches: ['research/marrow-gyroscope-002']
+    paths: ['.github/workflows/recovery-anchor.yml']
+permissions:
+  contents: read
+jobs:
+  matched:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check scripts/qualify_recovery_anchor.mjs
+          timeout 600s node scripts/qualify_recovery_anchor.mjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: recovery-anchor-${{ github.sha }}
+          path: recovery-anchor-results/
+          if-no-files-found: warn
