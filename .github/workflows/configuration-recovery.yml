@@ -34,3 +34,5 @@ jobs:
           name: configuration-recovery-${{ github.sha }}
           path: configuration-results/
           if-no-files-found: warn
+
+# Targeted precise envelope and conditional initial-containment check.
