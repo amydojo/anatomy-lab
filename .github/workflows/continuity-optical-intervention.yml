@@ -1,0 +1,28 @@
+name: CONTINUITY FIRST optical intervention
+on:
+  push:
+    branches: ['research/marrow-gyroscope-002']
+    paths: ['.github/workflows/continuity-optical-intervention.yml']
+permissions:
+  contents: read
+jobs:
+  matched:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check scripts/qualify_continuity_optical_intervention.mjs
+          node scripts/qualify_continuity_optical_intervention.mjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: continuity-optical-${{ github.sha }}
+          path: continuity-optical-results/
+          if-no-files-found: warn
