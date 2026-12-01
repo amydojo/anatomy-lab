@@ -5,6 +5,7 @@ on:
     paths: ['.github/workflows/recovery-anchor.yml']
 permissions:
   contents: read
+  actions: read
 jobs:
   matched:
     runs-on: ubuntu-24.04
@@ -18,9 +19,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: recovery-anchor-7a0f2b3998555cd8940ddb789c3574eddaff22c6
+          run-id: 46569285938
+          github-token: ${{ github.token }}
+          path: archived
       - run: |
           node --check scripts/qualify_recovery_anchor.mjs
-          timeout 600s node scripts/qualify_recovery_anchor.mjs
+          timeout 600s node scripts/qualify_recovery_anchor.mjs archived/report.json
       - if: always()
         uses: actions/upload-artifact@v4
         with:
