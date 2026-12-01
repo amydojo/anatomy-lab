@@ -1,0 +1,25 @@
+name: MARROW directional recapture
+on:
+  push:
+    branches: ['research/marrow-gyroscope-002']
+    paths: ['.github/workflows/directional-recapture.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/qualify_directional_recapture.mjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: directional-recapture-${{ github.sha }}
+          path: directional-recovery-results/
+          if-no-files-found: warn
