@@ -48,10 +48,12 @@ function create(world,hit,opts={}){const home={...hit,point:hit.point.slice(),no
   }else{
    air+=STEP;s.maxAir=Math.max(s.maxAir,air);s.glideSteps++;const can=!lift&&!lock&&liftGrace<=0;
    landing=can?findLanding(flightUp,desired):null;if(can){landingSearches++;if(landing)landingCandidates++;}const near=landing&&landing.gap<.34;capture=mix([capture],[near?clamp(1-landing.gap/.34,0,1):0],damp(10,STEP))[0];s.capture=capture;s.landingGap=landing?.gap??null;s.landingSource=landing?.id??null;
-   let goal=mul(desired,wantedSpeed);
-   if(i.yokeVector&&i.yokeGrip&&i.yokeLift&&lift&&i.screenBasis?.length===9){const R=plane(i.screenBasis.slice(0,3),flightUp),signed=clamp(i.yokeVector.signed||0,-.4472135954999579,.4472135954999579);if(len(R)>.25){const axis=unit(R);goal=mul(axis,signed*.045);desired=Math.abs(signed)>.001?mul(axis,Math.sign(signed)):s.f;s.yokeVector={axis,signed,goal:goal.slice(),reference:i.screenBasis.slice(),step:s.steps};}}
+   let goal=mul(desired,wantedSpeed),tetherNormal=null;
+   if(i.yokeVector&&i.yokeGrip&&i.yokeLift&&lift&&i.screenBasis?.length===9){const R=plane(i.screenBasis.slice(0,3),flightUp),signed=clamp(i.yokeVector.signed||0,-.4472135954999579,.4472135954999579);if(len(R)>.25){const axis=unit(R);goal=mul(axis,signed*.045);
+     const tether=i.yokeVector;if(tether.tether&&tether.anchor?.length===3&&tether.target?.length===2&&[...tether.anchor,...tether.target].every(Number.isFinite)){const displacement=sub(p,tether.anchor),ex=clamp(tether.target[0],-.007017,.007017)-dot(displacement,axis),ey=clamp(tether.target[1],0,.048804)-dot(displacement,flightUp);goal=mul(axis,clamp(ex*8,-.0201246118,.0201246118));tetherNormal=clamp(ey*8,-.08,.23*liftAuthority);}
+     desired=Math.abs(signed)>.001?mul(axis,Math.sign(signed)):s.f;s.yokeVector={axis,signed,goal:goal.slice(),reference:i.screenBasis.slice(),step:s.steps};}}
    else delete s.yokeVector;
-   if(lift)goal=add(goal,mul(flightUp,.23*liftAuthority));else if(near){const toward=sub(landing.q,p),normal=landing.normal;goal=add(plane(goal,normal),mul(normal,clamp(dot(toward,normal)*4,-.20,.10)*(lev&&descentAuthority>0?.35+.65*descentAuthority:1)));if(!throttle)goal=add(goal,mul(plane(toward,normal),2.4));}else if(i.descend||landPending||descentAuthority>0)goal=add(goal,mul(flightUp,-.18*(lev?Math.max(.1,descentAuthority):1)));
+   if(lift)goal=add(goal,mul(flightUp,tetherNormal??.23*liftAuthority));else if(near){const toward=sub(landing.q,p),normal=landing.normal;goal=add(plane(goal,normal),mul(normal,clamp(dot(toward,normal)*4,-.20,.10)*(lev&&descentAuthority>0?.35+.65*descentAuthority:1)));if(!throttle)goal=add(goal,mul(plane(toward,normal),2.4));}else if(i.descend||landPending||descentAuthority>0)goal=add(goal,mul(flightUp,-.18*(lev?Math.max(.1,descentAuthority):1)));
    v=mix(v,goal,damp(brake?16:8,STEP));let delta=mul(v,STEP);
    const d=len(delta);if(d>1e-8){const h=world.ray(p,delta,d+.004);if(h&&dot(v,h.normal)<0){s.collisions++;delta=plane(delta,h.normal);v=plane(v,h.normal);}}
    p=add(p,delta).map((x,k)=>clamp(x,bounds.min[k]-.45,bounds.max[k]+.45));
@@ -71,7 +73,7 @@ function create(world,hit,opts={}){const home={...hit,point:hit.point.slice(),no
  // Bound the actual fixed-step command, including multi-step animation batches.
  const tagged=!!i.yokeGrip&&!!i.yokeLift;
  if(!tagged){yokeAuthoritySteps=0;yokeAuthorityExhausted=false;}
- else if(yokeAuthoritySteps>=60)yokeAuthorityExhausted=true;
+ else if(yokeAuthoritySteps>=(i.yokeVector?.tether?120:60))yokeAuthorityExhausted=true;
  if(tagged&&!yokeAuthorityExhausted)yokeAuthoritySteps++;
  const effective=tagged&&yokeAuthorityExhausted?{...i,push:0,assist:false,yokeLift:false,propulsion:{...i.propulsion,lift:0}}:i;
  if(tagged){s.yokeAuthoritySteps=yokeAuthoritySteps;s.yokeAuthorityExhausted=yokeAuthorityExhausted;}else{delete s.yokeAuthoritySteps;delete s.yokeAuthorityExhausted;}
