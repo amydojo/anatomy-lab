@@ -1,0 +1,9 @@
+# COMPOUND 002.5 — reachability and product independence
+P0: explicit regional entry reset in existing Pause/settings, confirmation and cancellation, validate entry ray first, cancel held controls, fresh existing camera rig preserving mode/close/sensitivity. No guide or protected geometry changes. Remount displacement excluded from rideDistance. Preserve physical video evidence from 002.3 and all rejected candidates.
+Research source inspection at c1a2986:
+- KINESIS configuration oracle and feasibilityPrefix: actual pose and bounded interval checks; prefix-only, not live traversal.
+- SYNAPSE cells: mechanically coupled pose validity, conservative displacement bound within certified cell, recursive midpoint coverage. A cell miss means uncertified, not blocked.
+- HORIZON client/worker/session: exact asset checks, one outstanding bounded request, private certificate publication, connected cover, exact support gate, rollback, checked braking; observed coverage improvements in prior seeds (not this obstruction or iPhone).
+- OSTEOSURF compact exact BVH and shared ray index: prior measured equivalence on limited samples. Distributed force/support proposals separate from guide.
+- ENVELOPE: hints only; not certificates; pending qualification at c1a2986. Do not transplant incompatible research-state architecture.
+Study only: current solver's existing eligible side candidates with two successive exact contact witnesses and center-chord checks, no additional steering angles or truncation. Preserve first baseline eligible fallback whenever no connected equal-alignment alternative exists. Record omitted eligible candidates from rejected budget replay with position/source/direction/fraction. Two-hop contact reachability is not configuration-space clearance. Independent corrected vehicle reference samples and existing conditional sweep checks on substituted intervals; entire divergent trajectory remains uncertified. No live refinement or expansion.

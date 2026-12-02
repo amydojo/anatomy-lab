@@ -1,0 +1,728 @@
+name: CONVERGENCE controlled product gate
+on:
+  push:
+    branches: ['research/marrow-convergence-001']
+    paths:
+      - 'assets/atlas/marrow*.js'
+      - 'assets/atlas/atlas-controller.js'
+      - 'assets/atlas/atlas-renderer.js'
+      - 'atlas/index.html'
+      - 'play/index.html'
+      - 'nexus/contract.mjs'
+      - 'nexus/launcher.mjs'
+      - 'experiments/world-tour/**'
+      - 'experiments/hairpin/vector/velocity/ride-asset.mjs'
+      - 'tests/marrow*.mjs'
+      - 'scripts/qualify_fluidity.mjs'
+      - 'scripts/qualify_fluidity_recovery.mjs'
+      - 'scripts/qualify_cranial_recovery.mjs'
+      - 'scripts/qualify_cranial_escape_study.mjs'
+      - 'scripts/qualify_compliance_geometry.mjs'
+      - 'scripts/qualify_magnetic_freedom.mjs'
+      - 'scripts/qualify_magnetic_fallback.mjs'
+      - 'scripts/qualify_impulse.mjs'
+      - 'scripts/qualify_impulse_002.mjs'
+      - 'scripts/qualify_reachability.mjs'
+      - 'scripts/qualify_embodiment_camera.mjs'
+      - 'scripts/qualify_optical_continuity.mjs'
+      - 'scripts/qualify_experience_reference.mjs'
+      - 'scripts/qualify_expression.mjs'
+      - 'scripts/qualify_continuity_clearance.mjs'
+      - 'scripts/qualify_continuity_contact.mjs'
+      - 'atlas/cockpit.css'
+      - 'scripts/qualify_compliance_motion.mjs'
+      - '.github/workflows/convergence-clearance.yml'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: convergence-product-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --test tests/marrow-profile.test.mjs tests/marrow-recoil.test.mjs tests/marrow-tangent.test.mjs tests/marrow-calm.test.mjs tests/marrow-anchor.test.mjs tests/marrow-fluidity.test.mjs tests/marrow-intention.test.mjs
+          echo 'e64ef983520090af7b07b2e3f67e6fc365a615b17d5ba457faf2039f3920fb66  experiments/hairpin/vector/velocity/generated/VECTOR-005-VELOCITY-20000.glb' | sha256sum -c -
+  browser:
+    if: contains(github.event.head_commit.message, '[qualify convergence]') || contains(github.event.head_commit.message, '[qualify fluidity]') || contains(github.event.head_commit.message, '[qualify intention]') || contains(github.event.head_commit.message, '[qualify remount]') || contains(github.event.head_commit.message, '[qualify instrument]') || contains(github.event.head_commit.message, '[qualify lookahead]') || contains(github.event.head_commit.message, '[qualify combined instrument]') || contains(github.event.head_commit.message, '[qualify rhythm]') || contains(github.event.head_commit.message, '[qualify linkage]') || contains(github.event.head_commit.message, '[qualify embodiment]') || contains(github.event.head_commit.message, '[qualify calibration feedback]') || contains(github.event.head_commit.message, '[qualify native touch]') || contains(github.event.head_commit.message, '[qualify impulse playable]')
+    needs: unit
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.0-noble
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [desktop-chromium, webkit-mobile]
+    steps:
+      - name: Install git LFS before source checkout
+        run: apt-get update -qq && apt-get install -y -qq git-lfs
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - name: Verify exact immutable source
+        run: |
+          test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)" = "$GITHUB_SHA"
+          echo 'e64ef983520090af7b07b2e3f67e6fc365a615b17d5ba457faf2039f3920fb66  experiments/hairpin/vector/velocity/generated/VECTOR-005-VELOCITY-20000.glb' | sha256sum -c -
+      - if: contains(github.event.head_commit.message, '[qualify convergence]')
+        run: npx playwright test tests/marrow-convergence.spec.mjs --project=${{ matrix.project }} --workers=1 --retries=0
+      - if: contains(github.event.head_commit.message, '[qualify fluidity]')
+        run: npx playwright test tests/marrow-fluidity.spec.mjs --project=${{ matrix.project }} --workers=1 --retries=0
+      - if: contains(github.event.head_commit.message, '[qualify intention]')
+        run: npx playwright test tests/marrow-intention.spec.mjs --project=${{ matrix.project }} --workers=1 --retries=0
+      - if: contains(github.event.head_commit.message, '[qualify impulse playable]')
+        run: npx playwright test tests/marrow-impulse.spec.mjs --project=${{ matrix.project }} --workers=1 --retries=0
+      - if: contains(github.event.head_commit.message, '[qualify native touch]')
+        run: npx playwright test tests/marrow-native-touch.spec.mjs --project=${{ matrix.project }} --workers=1 --retries=0
+      - if: contains(github.event.head_commit.message, '[qualify calibration feedback]')
+        run: npx playwright test tests/marrow-calibration-feedback.spec.mjs --project=${{ matrix.project }} --workers=1 --retries=0
+      - if: contains(github.event.head_commit.message, '[qualify embodiment]')
+        run: npx playwright test tests/marrow-embodiment.spec.mjs --project=${{ matrix.project }} --workers=1 --retries=0
+      - if: contains(github.event.head_commit.message, '[qualify linkage]')
+        run: npx playwright test tests/marrow-linkage.spec.mjs --project=${{ matrix.project }} --workers=1 --retries=0
+      - if: contains(github.event.head_commit.message, '[qualify rhythm]')
+        run: npx playwright test tests/marrow-rhythm.spec.mjs --project=${{ matrix.project }} --workers=1 --retries=0
+      - if: contains(github.event.head_commit.message, '[qualify combined instrument]')
+        run: npx playwright test tests/marrow-combined.spec.mjs --project=${{ matrix.project }} --workers=1 --retries=0
+      - if: contains(github.event.head_commit.message, '[qualify lookahead]')
+        run: npx playwright test tests/marrow-lookahead.spec.mjs --project=${{ matrix.project }} --workers=1 --retries=0
+      - if: contains(github.event.head_commit.message, '[qualify instrument]')
+        run: npx playwright test tests/marrow-instrument.spec.mjs --project=${{ matrix.project }} --workers=1 --retries=0
+      - if: contains(github.event.head_commit.message, '[qualify remount]')
+        run: npx playwright test tests/marrow-remount.spec.mjs --project=${{ matrix.project }} --workers=1 --retries=0
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: convergence-${{ matrix.project }}-${{ github.sha }}
+          path: |
+            test-results/
+            artifacts/results.json
+          if-no-files-found: warn
+  replay:
+    if: contains(github.event.head_commit.message, '[qualify fluidity]')
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: convergence-desktop-chromium-92040946a8eb6347601e4f514d209f8674506b23
+          run-id: 46197120183
+          github-token: ${{ github.token }}
+          path: baseline
+      - name: Equivalent reconstructed input and sampled full-vehicle crossings
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node --max-old-space-size=6144 scripts/qualify_fluidity.mjs "$(find baseline -name convergence-evidence.json -print -quit)"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fluidity-comparison-${{ github.sha }}
+          path: fluidity-results/
+          if-no-files-found: warn
+  recover-fluidity:
+    if: contains(github.event.head_commit.message, '[recover fluidity]')
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        regions: ['cranial iliac', 'dorsal costal', 'vertebral lumbar']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: convergence-desktop-chromium-92040946a8eb6347601e4f514d209f8674506b23
+          run-id: 46197120183
+          github-token: ${{ github.token }}
+          path: baseline
+      - name: Check candidate and replay source identity
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git diff --exit-code dc31c0bf23deb1e151aec5e0e6653075de7eed5e HEAD -- assets/atlas/ experiments/ play/ atlas/
+          node --check scripts/qualify_fluidity_recovery.mjs
+      - name: Bounded regional motion and independent sampled geometry
+        env:
+          REGIONS: ${{ matrix.regions }}
+        run: |
+          trace="$(find baseline -name convergence-evidence.json -print -quit)"
+          test -n "$trace"
+          mkdir -p fluidity-results
+          fail=0
+          for region in $REGIONS; do
+            mkdir -p "fluidity-results/$region"
+            set +e
+            timeout --kill-after=5s 150s node --max-old-space-size=6144 scripts/qualify_fluidity_recovery.mjs "$trace" "$region" motion
+            motion=$?
+            geometry=125
+            if [ "$motion" -eq 0 ]; then
+              timeout --kill-after=5s 150s node --max-old-space-size=6144 scripts/qualify_fluidity_recovery.mjs "$trace" "$region" geometry
+              geometry=$?
+            fi
+            set -e
+            printf '{"motionExit":%s,"geometryExit":%s}\n' "$motion" "$geometry" > "fluidity-results/$region/exit.json"
+            if [ "$motion" -ne 0 ] || [ "$geometry" -ne 0 ]; then fail=1; fi
+          done
+          exit "$fail"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fluidity-recovery-${{ strategy.job-index }}-${{ github.sha }}
+          path: fluidity-results/
+          if-no-files-found: error
+  cranial-recovery:
+    if: contains(github.event.head_commit.message, '[qualify intention]')
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: convergence-desktop-chromium-92040946a8eb6347601e4f514d209f8674506b23
+          run-id: 46197120183
+          github-token: ${{ github.token }}
+          path: baseline
+      - run: |
+          node --check scripts/qualify_cranial_recovery.mjs
+          timeout --kill-after=5s 180s node --max-old-space-size=6144 scripts/qualify_cranial_recovery.mjs "$(find baseline -name convergence-evidence.json -print -quit)"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cranial-recovery-${{ github.sha }}
+          path: cranial-recovery-results/
+          if-no-files-found: error
+  cranial-escape-study:
+    if: contains(github.event.head_commit.message, '[study cranial escape]')
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: convergence-desktop-chromium-92040946a8eb6347601e4f514d209f8674506b23
+          run-id: 46197120183
+          github-token: ${{ github.token }}
+          path: baseline
+      - name: Bounded isolated escape study
+        run: |
+          node --check scripts/qualify_cranial_escape_study.mjs
+          timeout --kill-after=5s 60s node --max-old-space-size=6144 scripts/qualify_cranial_escape_study.mjs "$(find baseline -name convergence-evidence.json -print -quit)"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cranial-escape-study-${{ github.sha }}
+          path: cranial-escape-study/
+          if-no-files-found: error
+  compliance-geometry:
+    if: contains(github.event.head_commit.message, '[qualify compliance]')
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: cranial-escape-study-9586188fa2630d27668a1be5d7eef144a9c21739
+          run-id: 46210077717
+          github-token: ${{ github.token }}
+          path: cranial-study
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: fluidity-recovery-*-4f395dc8c99a643ba977e9dfe84ac94cda4198d6
+          run-id: 46208683980
+          github-token: ${{ github.token }}
+          path: regional
+          merge-multiple: true
+      - name: Independent static and regional geometry
+        run: |
+          node --check scripts/qualify_compliance_geometry.mjs
+          mkdir -p compliance-geometry-results
+          fail=0
+          for mode in static full-reference; do
+            timeout --kill-after=3s 45s node --max-old-space-size=6144 scripts/qualify_compliance_geometry.mjs "$mode" cranial-study/report.json || fail=1
+          done
+          for region in cranial iliac dorsal costal vertebral lumbar; do
+            for variant in baseline candidate; do
+              file="$(find regional -path "*/$region/$variant-motion.json" -print -quit)"
+              test -n "$file" || { fail=1; continue; }
+              timeout --kill-after=3s 20s node --max-old-space-size=6144 scripts/qualify_compliance_geometry.mjs regional "$file" "$region" "$variant" || fail=1
+            done
+          done
+          exit "$fail"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compliance-geometry-${{ github.sha }}
+          path: compliance-geometry-results/
+          if-no-files-found: error
+  compliance-motion:
+    if: contains(github.event.head_commit.message, '[study compliance motion]')
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: convergence-desktop-chromium-92040946a8eb6347601e4f514d209f8674506b23
+          run-id: 46197120183
+          github-token: ${{ github.token }}
+          path: baseline
+      - run: |
+          node --check scripts/qualify_compliance_motion.mjs
+          fail=0
+          for region in cranial costal vertebral lumbar; do
+            timeout --kill-after=3s 45s node --max-old-space-size=6144 scripts/qualify_compliance_motion.mjs "$(find baseline -name convergence-evidence.json -print -quit)" "$region" || fail=1
+          done
+          exit "$fail"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compliance-motion-${{ github.sha }}
+          path: compliance-motion-results/
+          if-no-files-found: error
+  compliance-positive-reference:
+    if: contains(github.event.head_commit.message, '[verify positive geometry]')
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: fluidity-recovery-*-4f395dc8c99a643ba977e9dfe84ac94cda4198d6
+          run-id: 46208683980
+          github-token: ${{ github.token }}
+          path: regional
+          merge-multiple: true
+      - run: |
+          node --check scripts/qualify_compliance_geometry.mjs
+          mkdir -p compliance-geometry-results
+          fail=0
+          for spec in 'cranial 960' 'lumbar 600' 'vertebral 1320'; do
+            read -r region step <<< "$spec"
+            for variant in baseline candidate; do
+              file="$(find regional -path "*/$region/$variant-motion.json" -print -quit)"
+              timeout --kill-after=3s 30s node --max-old-space-size=6144 scripts/qualify_compliance_geometry.mjs positive-reference "$file" "$region" "$variant" "$step" || fail=1
+            done
+          done
+          file="$(find regional -path '*/cranial/baseline-motion.json' -print -quit)"
+          timeout --kill-after=3s 30s node --max-old-space-size=6144 scripts/qualify_compliance_geometry.mjs static-crossing "$file" cranial baseline 960 || fail=1
+          exit "$fail"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compliance-positive-reference-${{ github.sha }}
+          path: compliance-geometry-results/
+          if-no-files-found: error
+  magnetic-freedom:
+    if: contains(github.event.head_commit.message, '[study magnetic freedom]')
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: convergence-desktop-chromium-92040946a8eb6347601e4f514d209f8674506b23
+          run-id: 46197120183
+          github-token: ${{ github.token }}
+          path: baseline
+      - uses: actions/download-artifact@v4
+        with:
+          name: fluidity-recovery-1-4f395dc8c99a643ba977e9dfe84ac94cda4198d6
+          run-id: 46208683980
+          github-token: ${{ github.token }}
+          path: regional
+      - name: Recover dorsal geometry
+        run: |
+          node --check scripts/qualify_compliance_geometry.mjs
+          for variant in baseline candidate; do
+            file="$(find regional -path "*/dorsal/$variant-motion.json" -print -quit)"
+            timeout --kill-after=3s 45s node --max-old-space-size=6144 scripts/qualify_compliance_geometry.mjs regional "$file" dorsal "$variant"
+          done
+      - name: Isolated guide and budget experiment
+        if: always()
+        run: |
+          node --check scripts/qualify_magnetic_freedom.mjs
+          timeout --kill-after=5s 180s node --max-old-space-size=6144 scripts/qualify_magnetic_freedom.mjs "$(find baseline -name convergence-evidence.json -print -quit)"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: magnetic-freedom-${{ github.sha }}
+          path: |
+            magnetic-freedom-results/
+            compliance-geometry-results/
+          if-no-files-found: error
+  magnetic-fallback:
+    if: contains(github.event.head_commit.message, '[study magnetic fallback]')
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: convergence-desktop-chromium-92040946a8eb6347601e4f514d209f8674506b23
+          run-id: 46197120183
+          github-token: ${{ github.token }}
+          path: baseline
+      - run: |
+          node --check scripts/qualify_magnetic_fallback.mjs
+          timeout --kill-after=3s 60s node --max-old-space-size=6144 scripts/qualify_magnetic_fallback.mjs "$(find baseline -name convergence-evidence.json -print -quit)"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: magnetic-fallback-${{ github.sha }}
+          path: magnetic-fallback-results/
+          if-no-files-found: error
+  reachability:
+    if: contains(github.event.head_commit.message, '[study reachability]')
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: convergence-desktop-chromium-92040946a8eb6347601e4f514d209f8674506b23
+          run-id: 46197120183
+          github-token: ${{ github.token }}
+          path: baseline
+      - run: |
+          node --check scripts/qualify_reachability.mjs
+          timeout --kill-after=3s 120s node --max-old-space-size=6144 scripts/qualify_reachability.mjs "$(find baseline -name convergence-evidence.json -print -quit)"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reachability-${{ github.sha }}
+          path: reachability-results/
+          if-no-files-found: error
+  embodiment-camera:
+    if: contains(github.event.head_commit.message, '[study embodiment camera]')
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: convergence-desktop-chromium-92040946a8eb6347601e4f514d209f8674506b23
+          run-id: 46197120183
+          github-token: ${{ github.token }}
+          path: baseline
+      - uses: actions/download-artifact@v4
+        with:
+          name: reachability-1a7bf0db9774c87151e8bc7ebd34f2b3921d5144
+          run-id: 46230105945
+          github-token: ${{ github.token }}
+          path: route
+      - run: |
+          node --check scripts/qualify_embodiment_camera.mjs
+          timeout --kill-after=3s 90s node --max-old-space-size=6144 scripts/qualify_embodiment_camera.mjs "$(find baseline -name convergence-evidence.json -print -quit)" route/motion.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: embodiment-camera-${{ github.sha }}
+          path: embodiment-camera-results/
+          if-no-files-found: error
+  optical-continuity:
+    if: contains(github.event.head_commit.message, '[study optical continuity]')
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: convergence-desktop-chromium-92040946a8eb6347601e4f514d209f8674506b23
+          run-id: 46197120183
+          github-token: ${{ github.token }}
+          path: baseline
+      - uses: actions/download-artifact@v4
+        with:
+          name: reachability-1a7bf0db9774c87151e8bc7ebd34f2b3921d5144
+          run-id: 46230105945
+          github-token: ${{ github.token }}
+          path: route
+      - run: |
+          node --check scripts/qualify_optical_continuity.mjs
+          timeout --kill-after=3s 100s node --max-old-space-size=6144 scripts/qualify_optical_continuity.mjs "$(find baseline -name convergence-evidence.json -print -quit)" route/motion.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: optical-continuity-${{ github.sha }}
+          path: optical-continuity-results/
+          if-no-files-found: error
+  experience-reference:
+    if: contains(github.event.head_commit.message, '[study experience reference]')
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: convergence-desktop-chromium-92040946a8eb6347601e4f514d209f8674506b23
+          run-id: 46197120183
+          github-token: ${{ github.token }}
+          path: baseline
+      - run: |
+          node --check scripts/qualify_experience_reference.mjs
+          timeout --kill-after=3s 120s node --max-old-space-size=6144 scripts/qualify_experience_reference.mjs "$(find baseline -name convergence-evidence.json -print -quit)"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: experience-reference-${{ github.sha }}
+          path: experience-reference-results/
+          if-no-files-found: error
+  expression:
+    if: contains(github.event.head_commit.message, '[study expression]')
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: convergence-desktop-chromium-92040946a8eb6347601e4f514d209f8674506b23
+          run-id: 46197120183
+          github-token: ${{ github.token }}
+          path: baseline
+      - run: |
+          node --check scripts/qualify_expression.mjs
+          timeout --kill-after=3s 150s node --max-old-space-size=6144 scripts/qualify_expression.mjs "$(find baseline -name convergence-evidence.json -print -quit)"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: expression-${{ github.sha }}
+          path: expression-results/
+          if-no-files-found: error
+
+  continuity-clearance:
+    if: contains(github.event.head_commit.message, '[study continuity clearance]')
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: convergence-desktop-chromium-92040946a8eb6347601e4f514d209f8674506b23
+          run-id: 46197120183
+          github-token: ${{ github.token }}
+          path: baseline
+      - uses: actions/download-artifact@v4
+        with:
+          name: expression-e1f33ca6d3a9cc35fb3e75c742f0672851d179fe
+          run-id: 46235902373
+          github-token: ${{ github.token }}
+          path: historic
+      - run: |
+          node --check scripts/qualify_continuity_clearance.mjs
+          timeout --kill-after=3s 180s node --max-old-space-size=6144 scripts/qualify_continuity_clearance.mjs "$(find baseline -name convergence-evidence.json -print -quit)" "$(find historic -name motion.json -print -quit)"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: continuity-clearance-${{ github.sha }}
+          path: continuity-clearance-results/
+          if-no-files-found: error
+
+  continuity-contact:
+    if: contains(github.event.head_commit.message, '[study continuity contact]')
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: continuity-clearance-f24b3b5677e25aaf33470b3aafc1a62b6129580a
+          run-id: 46237258204
+          github-token: ${{ github.token }}
+          path: historic
+      - run: |
+          node --check scripts/qualify_continuity_contact.mjs
+          timeout --kill-after=3s 150s node --max-old-space-size=6144 scripts/qualify_continuity_contact.mjs "$(find historic -name motion.json -print -quit)"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: continuity-contact-${{ github.sha }}
+          path: continuity-contact-results/
+          if-no-files-found: error
+
+  impulse:
+    if: contains(github.event.head_commit.message, '[study impulse]')
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: convergence-desktop-chromium-92040946a8eb6347601e4f514d209f8674506b23
+          run-id: 46197120183
+          github-token: ${{ github.token }}
+          path: baseline
+      - run: |
+          node --check scripts/qualify_impulse.mjs
+          timeout --kill-after=3s 150s node --max-old-space-size=6144 scripts/qualify_impulse.mjs "$(find baseline -name convergence-evidence.json -print -quit)"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: impulse-${{ github.sha }}
+          path: impulse-results/
+          if-no-files-found: error
+
+  impulse-002:
+    if: contains(github.event.head_commit.message, '[study impulse 002]')
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: convergence-desktop-chromium-92040946a8eb6347601e4f514d209f8674506b23
+          run-id: 46197120183
+          github-token: ${{ github.token }}
+          path: baseline
+      - run: |
+          node --check scripts/qualify_impulse_002.mjs
+          timeout --kill-after=3s 150s node --max-old-space-size=6144 scripts/qualify_impulse_002.mjs "$(find baseline -name convergence-evidence.json -print -quit)"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: impulse-002-${{ github.sha }}
+          path: impulse-002-results/
+          if-no-files-found: error
+
+# Requalification triggers 2026-12-01 (operator FOUNDATION AUTHORIZATION, step 2): batches A and B; comments are the only change; runtime tree identical to b4d0473.

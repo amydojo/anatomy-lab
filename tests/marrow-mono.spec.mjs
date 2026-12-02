@@ -20,7 +20,7 @@ test('MONO native Chromium touch input on live MARROW, diagonal drive and neutra
  test.skip(browserName!=='chromium','CDP browser-native touch injection is Chromium-only; WebKit uses synthetic fallback test and existing source gate');
  test.setTimeout(180000);const context=await browser.newContext({baseURL:info.project.use.baseURL,hasTouch:true,isMobile:true,viewport:{width:1024,height:600},deviceScaleFactor:1});const page=await context.newPage();const cdp=await context.newCDPSession(page);
  try{
-  await page.goto('/play/?mode=marrow&cockpit=1&touch=single&steering=vehicle');await page.bringToFront();await expect(page.locator('.cockpit[data-mono=true]')).toBeVisible({timeout:120000});
+  await page.goto('/play/?mode=marrow&rideProfile=historical&cockpit=1&touch=single&steering=vehicle');await page.bringToFront();await expect(page.locator('.cockpit[data-mono=true]')).toBeVisible({timeout:120000});
   const read=()=>page.evaluate(()=>window.__MARROW__.report());await expect.poll(async()=>!!(await read()).camera?.framed,{timeout:30000}).toBe(true);
   const b=await page.locator('.cockpit-steer').boundingBox(),x=Math.round(b.x+b.width*.5),y=Math.round(b.y+b.height*.5),travel=Math.min(b.width,b.height)*.46;
   const start=await read(),send=(type,points)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points.map(([x,y])=>({x:Math.round(x),y:Math.round(y),id:1}))});
@@ -38,7 +38,7 @@ test('MONO native Chromium touch input on live MARROW, diagonal drive and neutra
  }finally{await context.close();}
 });
 test('MONO reach zone and contextual controls at landscape and portrait sizes',async({page},info)=>{
- test.setTimeout(150000);await page.goto('/play/?mode=marrow&cockpit=1&touch=single');await expect(page.locator('.cockpit[data-mono=true]')).toBeVisible({timeout:120000});await expect(page.locator('.cockpit-pedal')).toBeHidden();
+ test.setTimeout(150000);await page.goto('/play/?mode=marrow&rideProfile=historical&cockpit=1&touch=single');await expect(page.locator('.cockpit[data-mono=true]')).toBeVisible({timeout:120000});await expect(page.locator('.cockpit-pedal')).toBeHidden();
  const sizes=[];for(const [width,height] of [[1920,1080],[1024,600],[844,390],[390,844]]){await page.setViewportSize({width,height});const b=await page.locator('.cockpit-steer').boundingBox(),a=await page.locator('.cockpit-actions').boundingBox();expect(b.x).toBeGreaterThanOrEqual(0);expect(b.y).toBeGreaterThanOrEqual(0);expect(b.x+b.width).toBeLessThanOrEqual(width+1);expect(b.y+b.height).toBeLessThanOrEqual(height+1);expect(b.width).toBeGreaterThan(115);expect(a.x+a.width).toBeLessThan(b.x+1);sizes.push({width,height,steer:b,actions:a});}
  await page.locator('.cockpit-settings summary').click();await page.locator('[data-setting=left]').check();await expect(page.locator('.cockpit')).toHaveAttribute('data-hand','left');await page.locator('[data-setting=reference]').selectOption('camera');await page.locator('.cockpit-settings summary').click();
  await page.screenshot({path:info.outputPath('mono-left.png')});writeFileSync(info.outputPath('mono-layout.json'),JSON.stringify(sizes,null,2));

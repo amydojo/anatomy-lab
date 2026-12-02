@@ -7,7 +7,7 @@ test('IGNITION pinned VECTOR on existing MARROW contact, control, flight and fal
  test.skip(!file,'Requires actual pinned asset');
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(()=>{window.__marrowPad={axes:[0,0,0,0],buttons:Array(17).fill(0)};Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[{connected:true,mapping:'standard',index:0,axes:window.__marrowPad.axes,buttons:window.__marrowPad.buttons.map(value=>({value,pressed:value>.5}))}]});});
- await page.goto('/play/?mode=marrow&vehicle=vector&resolution=auto');await page.bringToFront();
+ await page.goto('/play/?mode=marrow&rideProfile=historical&vehicle=vector&resolution=auto');await page.bringToFront();
  await expect(page.locator('#marrow-hud')).toBeVisible({timeout:120000});
  const read=()=>page.evaluate(()=>window.__MARROW__.report()),canvas=page.locator('#atlas-canvas'),samples={};
  async function capture(name){samples[name]=await read();fs.writeFileSync(info.outputPath('euphoria-progress.json'),JSON.stringify({samples,errors,project:info.project.name},null,2));const clip=await canvas.boundingBox();if(!clip)throw Error('Canvas unavailable');await page.screenshot({path:info.outputPath(name+'.png'),clip});}
@@ -49,7 +49,7 @@ test('IGNITION pinned VECTOR on existing MARROW contact, control, flight and fal
 test('FLOW lifecycle cold load, Escape, reload, automatic restoration and re-entry',async({page},info)=>{
  test.setTimeout(240000);
  const errors=[],samples={};page.on('pageerror',e=>errors.push(e.message));
- const entry='/play/?mode=marrow&vehicle=vector&resolution=auto',read=()=>page.evaluate(()=>window.__MARROW__.report());
+ const entry='/play/?mode=marrow&rideProfile=historical&vehicle=vector&resolution=auto',read=()=>page.evaluate(()=>window.__MARROW__.report());
  const save=async label=>{samples[label]=await read();fs.writeFileSync(info.outputPath('flow-lifecycle.json'),JSON.stringify({samples,errors,project:info.project.name},null,2));};
  async function ready(label){await page.bringToFront();await expect(page.locator('#marrow-hud')).toBeVisible({timeout:120000});await expect.poll(async()=> (await read()).renderer?.vehicleAsset,{timeout:30000}).toBe('vector');expect((await read()).vector.storage.digest).toBe('verified');await save(label);}
  async function leave(label){await page.keyboard.press('Escape');await expect(page.locator('#marrow-hud')).toHaveCount(0);expect((await read()).active).toBe(false);await save(label);}

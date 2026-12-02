@@ -5,7 +5,7 @@ test('LEVITATION uninterrupted actual cranial ride and analog recapture',async({
  const context=await browser.newContext({baseURL:info.project.use.baseURL,hasTouch:true,isMobile:true,viewport:{width:402,height:874},deviceScaleFactor:1}),page=await context.newPage(),cdp=browserName==='chromium'?await context.newCDPSession(page):null;
  const evidence={project:browserName,delivery:cdp?'native injected touch':'synthetic pointer'};
  try{
-  await page.goto('/play/?mode=marrow&cockpit=1&touch=levitation&vehicle=vector');await page.bringToFront();await expect(page.locator('.cockpit[data-levitation=true]')).toBeVisible({timeout:120000});
+  await page.goto('/play/?mode=marrow&rideProfile=historical&cockpit=1&touch=levitation&vehicle=vector');await page.bringToFront();await expect(page.locator('.cockpit[data-levitation=true]')).toBeVisible({timeout:120000});
   const read=()=>page.evaluate(()=>window.__MARROW__.report());await expect.poll(async()=>!!(await read()).camera?.framed,{timeout:30000}).toBe(true);await expect(page.locator('.cockpit-actions')).toBeHidden();
   const b=await page.locator('.cockpit-steer').boundingBox(),x=Math.round(b.x+b.width*.55),y=Math.round(b.y+b.height*.65);let id=0;
   const send=async(type,dx=0,dy=0)=>{if(type==='down')id++;const px=x+dx,py=y+dy;if(cdp){const map={down:'touchStart',move:'touchMove',up:'touchEnd',cancel:'touchCancel'};await cdp.send('Input.dispatchTouchEvent',{type:map[type],touchPoints:['up','cancel'].includes(type)?[]:[{x:px,y:py,id:1}]});}else await page.locator('.cockpit-steer').dispatchEvent('pointer'+type,{pointerId:id,pointerType:'touch',isPrimary:true,button:0,buttons:['up','cancel'].includes(type)?0:1,clientX:px,clientY:py,bubbles:true,cancelable:true});};
@@ -29,7 +29,7 @@ test('LEVITATION uninterrupted actual cranial ride and analog recapture',async({
  }finally{writeFileSync(info.outputPath('levitation-rendered.json'),JSON.stringify(evidence,null,2));await context.close();}
 });
 test('LEVITATION actual cranial blocked-contact investigation and rider-directed recovery',async({page},info)=>{
- test.setTimeout(300000);await page.goto('/play/?mode=marrow&cockpit=1&touch=levitation&vehicle=vector');await page.bringToFront();await expect(page.locator('.cockpit[data-levitation=true]')).toBeVisible({timeout:120000});
+ test.setTimeout(300000);await page.goto('/play/?mode=marrow&rideProfile=historical&cockpit=1&touch=levitation&vehicle=vector');await page.bringToFront();await expect(page.locator('.cockpit[data-levitation=true]')).toBeVisible({timeout:120000});
  const read=()=>page.evaluate(()=>window.__MARROW__.report()),b=await page.locator('.cockpit-steer').boundingBox(),x=b.x+b.width*.5,y=b.y+b.height*.65;
  const send=(type,dx=0,dy=0)=>page.locator('.cockpit-steer').dispatchEvent('pointer'+type,{pointerId:1,pointerType:'touch',isPrimary:true,button:0,buttons:type==='up'?0:1,clientX:x+dx,clientY:y+dy,bubbles:true,cancelable:true});
  const evidence={start:await read(),attempts:[]};

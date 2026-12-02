@@ -1,0 +1,6 @@
+# COMPOUND 002.3 — compliant suspension
+Physical 20.766667 s recording inspected: cranial vault, VECTOR 005 AFTERBURN, resistance instructions consistent with FLUIDITY, repeated rotation and no sustained visible traversal. SHA256 c38e5527269b7219f989119cba533b5e8247ec7571203440fd4425cde13243df. Exact runtime and contact pose unavailable. No raw video committed.
+Retain baseline 9204094, FLUIDITY dc31c0b, INTENTION 692cadc, rejected escape study 9586188.
+Semantic change only: legacy completed flag retains internal stop behavior, separate termination reason and measured withdrawal displacement; UI never describes an exhausted attempt as successful. Explicit retreat labels alignment/request, not traversal.
+Static geometry: recorded obstruction pose step 600, all five protected assemblies, 0/.002/.004/.008 atlas-unit outward shifts. Independent grid broad phase, same crossing predicate; EPS-conservative AABB inclusion, wide triangle fallback. Exact historical reference comparisons on subsets and bounded full reference. No solid containment or swept clearance claim. 
+FLOW support existing code separates chassis offset and attitude from exact central guide; cannot by itself release blocked guide motion. Preserve research-only status. No compliant runtime activation.

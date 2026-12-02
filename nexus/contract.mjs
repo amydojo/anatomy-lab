@@ -7,6 +7,7 @@ export const routes=Object.freeze([
  {id:'unity-world',name:'Whole skeleton / WORLD',href:'https://anatomy-iv6o2iw9f-amy-dos-projects.vercel.app/atlas/?source=unity&expedition=1&expeditionDiagnostics=1',status:'Experimental · 143 labels verified offline; runtime gate pending',source:'20f471860199cbde10821b4caac5ee809671dbe2',external:true},
  {id:'morphology',name:'Upper-body tissues',href:'https://anatomy-pviacubpt-amy-dos-projects.vercel.app/atlas/morphology/',status:'Separate preview · acquired tissue packs',source:'3b9c111aebdad00d115ebd689f4f124fdb27697d',external:true},
  ...['skull','thorax','shoulder','hip','knee','ankle'].map(region=>({id:'region-'+region,name:region[0].toUpperCase()+region.slice(1),href:'/atlas/?nexus=1&region='+region,status:'Atlas region'})),
+ {id:'play',verb:'Play',name:'MARROW',href:'/play/?mode=marrow',status:'Regional riding · canonical integration candidate'},
  ...['hip','knee','shoulder'].map(region=>({id:'lab-'+region,name:region[0].toUpperCase()+region.slice(1)+' lab',href:'/'+region+'/',status:'Educational joint lab'}))
 ].map(Object.freeze));
 export const actions=Object.freeze({travel:'travel',pan:'pan',orbit:'orbit',approach:'approach',select:'select',inspect:'inspect',precision:'precision',reframe:'reframe',back:'back',context:'context',experience:'experience',previous:'previous',next:'next',clean:'clean'});

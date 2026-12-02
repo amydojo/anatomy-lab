@@ -1,0 +1,24 @@
+import {test,expect} from '@playwright/test';
+test('restricted YOKE physical acceptance: trusted gesture, capture, cap and remount',async({page,context})=>{
+ test.setTimeout(160000);await page.goto('/play/?mode=marrow&instrument=embodiment&feedback=kinetic&torsion=rhythmic&rideRefinement=intention&magneticRelease=impulse&cameraRefinement=lookahead&flightStudy=yoke');await page.bringToFront();
+ const read=()=>page.evaluate(()=>window.__MARROW__?.report()||null);
+ await expect.poll(async()=>(await read())?.convergence?.vehicle?.verified===true,{timeout:60000}).toBe(true);
+ const root=page.locator('.cockpit'),a=root.locator('[data-role=carve]'),b=root.locator('[data-role=flow]');await expect(root).toHaveAttribute('data-flight-study','yoke');await expect(page.locator('#atlas-stage')).toHaveClass(/marrow-touch-isolated/);
+ const A=await a.boundingBox(),B=await b.boundingBox(),x=A.x+A.width*.5,y=A.y+A.height*.65,z=B.x+B.width*.5,mid=(x+z)/2,sgn=Math.sign(z-x),p=(x,y,id)=>({x,y,id,radiusX:4,radiusY:4,force:.5});
+ const cdp=await context.newCDPSession(page),send=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
+ const pair=(d,dy)=>[p(mid-sgn*d,y-dy,1),p(mid+sgn*d,y-dy,2)];
+ const authority=r=>r?.cockpit?.yoke?.authority;
+ const button=root.locator('.kinetic-remount');
+ async function grip(){await send('touchStart',[p(x,y,1),p(z,y,2)]);await expect.poll(async()=>(await read())?.cockpit?.active).toBe(2);const ids=(await read()).cockpit.intent.thumbs.map(q=>[q.id,q.role]);await send('touchMove',pair(20,0));await expect.poll(async()=>authority(await read())?.phase,{timeout:10000}).toBe('coupled');return ids;}
+ async function flight(hold){const before=await read(),ids=await grip();await page.evaluate(()=>{window.yokeFrames=[];window.yokeRecord=true;const tick=()=>{if(!window.yokeRecord)return;const r=window.__MARROW__.report();window.yokeFrames.push({step:r.simulation.steps,glide:r.simulation.glide,flights:r.simulation.explicitFlights,landings:r.simulation.landings,active:r.cockpit.active,ids:r.cockpit.intent.thumbs.map(q=>[q.id,q.role]),phase:r.cockpit.yoke.authority?.phase,reason:r.cockpit.yoke.authority?.reason,cap:r.simulation.yokeAuthoritySteps??0});requestAnimationFrame(tick);};requestAnimationFrame(tick);});await send('touchMove',pair(20,40));await page.evaluate(n=>new Promise((resolve,reject)=>{const start=performance.now();function poll(){const r=window.__MARROW__.report();if(r.simulation.explicitFlights>n)resolve();else if(performance.now()-start>10000)reject(Error('launch timeout'));else requestAnimationFrame(poll);}poll();}),before.simulation.explicitFlights);let r;
+ if(hold){await expect.poll(async()=>authority(await read())?.phase,{timeout:12000}).toMatch(/capture|spent/);}else await send('touchMove',pair(20,0));
+ await expect.poll(async()=>(await read()).simulation.landings,{timeout:15000}).toBe(before.simulation.landings+1);await expect.poll(async()=>authority(await read())?.phase,{timeout:10000}).toBe('spent');
+ const frames=await page.evaluate(()=>{window.yokeRecord=false;return window.yokeFrames;});console.log('trajectory',JSON.stringify(frames.filter((x,i)=>i===0||x.phase!==frames[i-1].phase||x.glide!==frames[i-1].glide||x.landings!==frames[i-1].landings)));expect(frames.some(x=>x.glide&&x.flights===before.simulation.explicitFlights+1)).toBe(true);expect(Math.max(...frames.map(x=>x.cap))).toBeLessThanOrEqual(60);expect(frames.filter(x=>x.glide).every(x=>JSON.stringify(x.ids)===JSON.stringify(ids))).toBe(true);r=await read();expect(r.cockpit.active).toBe(2);expect(r.cockpit.intent.thumbs.map(q=>[q.id,q.role])).toEqual(ids);console.log(JSON.stringify({hold,landings:r.simulation.landings,flights:r.simulation.explicitFlights,ids,authority:authority(r),reintegration:r.simulation.yokeReintegration}));
+ const start=r.simulation.p,aa=r.cockpit.intent.thumbs.find(q=>q.role==='carve'),bb=r.cockpit.intent.thumbs.find(q=>q.role==='flow');await send('touchMove',[p(aa.originX,aa.originY,1),p(bb.originX,bb.originY-41,2)]);
+ await expect.poll(async()=>{let r=await read();return Math.hypot(...r.simulation.p.map((v,i)=>v-start[i]));},{timeout:12000}).toBeGreaterThan(.001);
+ expect((await read()).cockpit.intent.thumbs.map(q=>[q.id,q.role])).toEqual(ids);
+ await send('touchCancel',[]);await expect.poll(async()=>(await read()).cockpit.active).toBe(0);}
+ await flight(false);let before=(await read()).simulation.remounts;await button.tap();await expect.poll(async()=>(await read()).simulation.remounts).toBe(before+1);await flight(true);
+ before=(await read()).simulation.remounts;for(const action of ['tap','Enter','Space']){if(action==='tap')await button.tap();else{await button.focus();await page.keyboard.press(action);}await page.waitForTimeout(250);expect((await read()).simulation.remounts).toBe(++before);}
+ console.log('trusted-touch flight, retained grip, onward and remount passed');
+});

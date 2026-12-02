@@ -143,3 +143,142 @@
 
 /* RECOIL: state-correlated resistance, never a simulated collision animation. */
 .cockpit[data-recoil=true][data-resistance=true] .tangent-status{color:#f3c48b}.cockpit[data-recoil=true][data-resistance=true] .riptide-zone[data-role=flow] .tangent-envelope{border-color:#f3c48b;box-shadow:inset 0 0 calc(12px * var(--recoil-resistance,0)) #f3c48b45}.cockpit[data-recoil=true][data-withdraw=true] .riptide-zone[data-role=flow] .tangent-envelope{border-color:#a7caff;background:#a7caff19}
+
+/* Opt-in visual instrument; acquisition and input mathematics untouched. */
+.cockpit[data-instrument=precision] .tangent-dock{width:80px;height:80px;background:#14171be8;border:1px solid #d9ed9b;color:#d9ed9b;box-shadow:0 0 0 1px #111;bottom:calc(48px + env(safe-area-inset-bottom,0px))}
+.cockpit[data-instrument=precision] .tangent-dock svg{width:54px;height:54px;pointer-events:none}
+.cockpit[data-instrument=precision] [data-role=flow] .tangent-dock{color:#b7d8ff;border-color:#b7d8ff}
+.cockpit[data-instrument=precision] .riptide-label{background:#14171bea;border-radius:12px;padding:4px 9px;color:#fff;text-shadow:none;font-size:11px}
+.cockpit[data-instrument=precision] .tangent-envelope{background:#14171bc9;border:1px solid #d9ed9b;box-shadow:0 0 0 1px #111}
+.cockpit[data-instrument=precision] .tangent-envelope b:after{content:'';position:absolute;right:-4px;top:-4px;width:8px;height:8px;border-radius:50%;border:1px solid currentColor;background:#15191b}
+.cockpit[data-instrument=precision] .instrument-neutral{position:absolute;width:6px;height:6px;left:calc(50% - 3px);top:calc(50% - 3px);border-radius:50%;background:#fff;pointer-events:none}
+.cockpit[data-instrument=precision] [data-role=flow] .tangent-envelope{background:#14171be6;border-color:#b7d8ff}
+.cockpit[data-instrument=precision] .instrument-energy{position:absolute;bottom:calc(135px + env(safe-area-inset-bottom,0px));left:calc(50% - 36px);width:72px;height:7px;background:#14171be8;border:1px solid #a4a5aa;border-radius:8px;overflow:hidden;pointer-events:none}
+.cockpit[data-instrument=precision] .instrument-energy span,.cockpit[data-instrument=precision] .instrument-energy b{position:absolute;top:0;height:100%;left:50%;width:calc(50% * var(--riptide-power,0));background:#b7d8ff}
+.cockpit[data-instrument=precision] .instrument-energy b{left:auto;right:50%;width:calc(50% * var(--riptide-brake,0));background:#edb682}
+.cockpit[data-instrument=precision] .instrument-energy:after{content:'';position:absolute;left:50%;width:1px;height:100%;background:#fff}
+.cockpit[data-instrument=precision] .tangent-status{bottom:calc(158px + env(safe-area-inset-bottom,0px));left:50%;right:auto;transform:translateX(-50%);white-space:nowrap;background:#14171bf2;border:1px solid #ffffff38;border-radius:12px;padding:6px 10px;color:#fff;text-shadow:none;font-size:10px}
+.cockpit[data-instrument=precision] .tangent-intent{stroke:#d9ed9b;stroke-width:2;stroke-dasharray:3 4;opacity:1;filter:drop-shadow(0 0 1px #111)}
+.cockpit[data-instrument=precision] .tangent-travel{stroke:#b7d8ff;opacity:.55}
+.cockpit[data-instrument=precision] .instrument-accepted{stroke:white;stroke-width:2.5;filter:drop-shadow(0 0 1px #111)}
+#marrow-hud[data-instrument=precision]>div:first-of-type small,#marrow-hud[data-instrument=precision]>div:first-of-type h1,#marrow-hud[data-instrument=precision] #marrow-status{display:none}
+@media(orientation:landscape){.cockpit[data-instrument=precision] .tangent-dock{bottom:calc(34px + env(safe-area-inset-bottom,0px))}.cockpit[data-instrument=precision] .instrument-energy{bottom:calc(119px + env(safe-area-inset-bottom,0px))}.cockpit[data-instrument=precision] .tangent-status{bottom:calc(14px + env(safe-area-inset-bottom,0px))}}
+
+/* KINETIC LINKAGE: presentation only, original full half-screen acquisition and pointer ownership. */
+.cockpit[data-linkage=true] .tangent-dock{width:92px;height:60px;border-radius:15px;background:#14191df2;border:1px solid #d9ed9b;bottom:calc(54px + env(safe-area-inset-bottom,0px));box-shadow:0 0 0 1px #111}
+.cockpit[data-linkage=true] .tangent-dock svg{width:90px;height:58px}
+.cockpit[data-linkage=true] .riptide-zone[data-role=flow] .tangent-dock{border-color:#b7d8ff}
+.cockpit[data-linkage=true] .riptide-label{left:50%;right:auto;transform:translateX(-50%);opacity:1;font-size:10px;letter-spacing:.17em;bottom:calc(22px + env(safe-area-inset-bottom,0px))}
+.cockpit[data-linkage=true] .riptide-zone[data-held=true] .riptide-label{opacity:.65}
+.cockpit[data-linkage=true] .tangent-envelope,.cockpit[data-linkage=true] .riptide-zone>i,.cockpit[data-linkage=true] .instrument-energy{visibility:hidden!important}
+.kinetic-linkage{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-events:none;z-index:1;--link-tension:0;--link-bonus:0}
+.kinetic-linkage *{pointer-events:none;vector-effect:non-scaling-stroke}
+.kinetic-linkage path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.kinetic-linkage .link-shadow{stroke:#101418;stroke-width:5;opacity:.48}
+.kinetic-linkage .link-chain{stroke:#e4e3dc;stroke-width:calc(1px + 1.6px * var(--link-tension));stroke-dasharray:3 5;opacity:calc(.38 + .45 * var(--link-tension))}
+.kinetic-linkage .link-energy{stroke:#b7d8ff;stroke-width:3;opacity:var(--link-bonus)}
+.kinetic-linkage [data-grip=carve]{color:#d9ed9b}.kinetic-linkage [data-grip=flow]{color:#b7d8ff}
+.kinetic-linkage .link-rod-shadow{stroke:#0b0e11;stroke-width:5;opacity:.8}
+.kinetic-linkage .link-rod{stroke:currentColor;stroke-width:1.8}
+.kinetic-linkage .link-origin rect{fill:#12171b;stroke:currentColor;stroke-width:1.2}
+.kinetic-linkage .link-origin path{stroke:currentColor;stroke-width:1.5}
+.kinetic-linkage .link-body{fill:#11181bf5;stroke:currentColor;stroke-width:1.6}
+.kinetic-linkage .link-inner{fill:#242d33;stroke:#c2c8cc;stroke-opacity:.25}
+.kinetic-linkage .link-ribs{stroke:currentColor;stroke-width:1;opacity:.45}
+.kinetic-linkage .link-tip{stroke:#fff;stroke-width:2}
+.kinetic-linkage .link-power{stroke:currentColor;stroke-width:3}
+.kinetic-linkage .link-pivot{fill:#fff}
+.kinetic-linkage [data-brake=true] .link-power,.kinetic-linkage[data-blocked=true] .link-rod{stroke:#edb682}
+.cockpit[data-linkage=true] .tangent-status{font-size:10px;bottom:calc(135px + env(safe-area-inset-bottom,0px))}
+.cockpit[data-linkage=true] .tangent-recovery{bottom:calc(175px + env(safe-area-inset-bottom,0px))}
+@media(orientation:landscape){.cockpit[data-linkage=true] .tangent-dock{bottom:calc(40px + env(safe-area-inset-bottom,0px))}.cockpit[data-linkage=true] .tangent-status{bottom:calc(10px + env(safe-area-inset-bottom,0px))}.cockpit[data-linkage=true] .tangent-recovery{bottom:calc(48px + env(safe-area-inset-bottom,0px))}}
+
+/* EMBODIMENT: same acquisition surfaces; only small resting role labels and active contact marks. */
+.cockpit[data-embodiment=true] .tangent-dock,.cockpit[data-embodiment=true] .tangent-envelope,.cockpit[data-embodiment=true] .instrument-energy{display:none!important}
+.cockpit[data-embodiment=true] .riptide-label{background:none;border:0;letter-spacing:.12em;font-size:10px;text-shadow:0 1px 4px #000,0 0 6px #000;color:#f4f4ee;opacity:.7;bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+.cockpit[data-embodiment=true] .riptide-zone[data-held=true] .riptide-label{opacity:0}
+.cockpit[data-embodiment=true] .riptide-zone>i{width:10px;height:10px;margin:-5px;border-radius:50%;background:#f6f6f3;border:1px solid #121619;box-shadow:0 0 0 1px #f6f6f380;opacity:.65}
+.cockpit[data-embodiment=true] .tangent-status{display:none}
+.cockpit[data-embodiment=true] .tangent-recovery{bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+.cockpit[data-embodiment=true] .tangent-ribbon>.tangent-travel,.cockpit[data-embodiment=true] .tangent-ribbon>.tangent-intent,.cockpit[data-embodiment=true] .tangent-ribbon>.instrument-accepted{display:none}
+.body-instrument path{fill:none;stroke-width:1.7;filter:drop-shadow(0 0 1px #111)}
+.body-instrument [data-body=aim]{stroke:#e5efa8;stroke-dasharray:2 3}
+.body-instrument [data-body=motion]{stroke:#f8f9f7}
+.body-instrument [data-body=tension]{stroke:#e5efa8;stroke-width:1.6}
+.body-instrument [data-body=energy]{stroke:#b7d8ff;stroke-width:3}
+.body-instrument [data-body=resistance]{stroke:#ffc18b;stroke-width:2.5}
+.body-instrument [data-body=separation]{stroke:#c2dfff;stroke-dasharray:3 4}
+.body-instrument [data-body=capture]{stroke:#b7d8ff;stroke-width:2.5}
+#marrow-hud[data-embodiment=true] #marrow-capture{display:none}
+
+/* Calibration feedback, not a new control: split contact ticks mark existing saturation. */
+.cockpit[data-feedback=calibrated] .riptide-zone[data-limit=true]>i{background:transparent;border:2px solid #e5efa8;box-shadow:none;opacity:.9}
+.cockpit[data-feedback=calibrated] .riptide-zone[data-resisted=true]>i{border-color:#ffc18b}
+.body-instrument [data-body=carve-limit],.body-instrument [data-body=flow-limit]{stroke:#e5efa8;stroke-width:2}
+
+/* Native touch isolation is ride-local: no viewport maximum-scale/user-scalable changes. */
+#atlas-stage.marrow-touch-isolated{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;overscroll-behavior:contain}
+#atlas-stage.marrow-touch-isolated :where(canvas,.stage-wash,.stage-meta,.hotspots,.cockpit .riptide-zone,.cockpit-legacy-look,.tangent-ribbon,.kinetic-linkage){touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#atlas-stage.marrow-touch-isolated :where(.flow-menu,.cockpit-settings,.cockpit-research){touch-action:pan-y;-webkit-touch-callout:default}
+#atlas-stage.marrow-touch-isolated :where(input,textarea,[contenteditable=true]){-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+
+/* IMPULSE: contextual cue only; no permanent flight or retreat controls. */
+.cockpit[data-impulse=true] .impulse-hint{padding:5px 8px;border-radius:8px;background:#12181cbb;color:#e6f1ff;font:600 10px system-ui;letter-spacing:.05em;pointer-events:none}
+.body-instrument [data-body=impulse]{stroke:#b7d8ff;stroke-width:2.5}
+#atlas-stage.marrow-touch-isolated :where(.stage-wash,.stage-meta,.hotspots,.cockpit,.riptide-zones,.tangent-ribbon,.body-instrument):not(.flow-menu){-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+
+/* Single contextual release target near ANCHOR; stays in place until release. */
+.cockpit[data-impulse=true] .tangent-recovery{left:75%;bottom:calc(78px + env(safe-area-inset-bottom,0px));z-index:8;gap:0;flex-direction:column;align-items:center}
+.cockpit[data-impulse=true][data-hand=left] .tangent-recovery{left:25%}
+.cockpit[data-impulse=true] .impulse-release{touch-action:none!important;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;min-width:84px;min-height:48px;color:#e6f1ff!important;border-color:#b7d8ff!important;background:#17232ce8!important}
+.cockpit[data-impulse=true] .impulse-release[data-held=true]{background:#263d50!important}
+.cockpit[data-impulse=true] .impulse-release[hidden],.cockpit[data-impulse=true] .impulse-hint[hidden]{display:none!important}
+
+/* KINETIC FIELD — noninteractive peripheral strokes, independent of camera visibility. */
+.cockpit[data-feedback=kinetic] .kinetic-field{position:absolute;left:0;top:0;width:152px;height:152px;margin:-76px;pointer-events:none;overflow:visible;color:#e5efa8;filter:drop-shadow(0 0 1px #121619)}
+.cockpit[data-feedback=kinetic] .riptide-zone[data-role=flow] .kinetic-field{color:#b7d8ff}
+.kinetic-field path{fill:none;stroke:currentColor;stroke-linecap:round;stroke-width:1.5;vector-effect:non-scaling-stroke}
+.kinetic-field [data-kf=range]{opacity:.45;stroke-dasharray:2 4}.kinetic-field [data-kf=request]{stroke-width:2.5;opacity:var(--kf-intensity,.35)}.kinetic-field [data-kf=neutral]{opacity:.65}.kinetic-field [data-kf=limit]{stroke-width:3;opacity:.95}
+.kinetic-field[data-resisted=true] [data-kf=request],.kinetic-field[data-braking=true] [data-kf=request]{stroke:#ffc18b;stroke-dasharray:3 3}
+.cockpit[data-feedback=kinetic][data-kinetic-state=flight] .kinetic-field [data-kf=range]{stroke-dasharray:5 4}
+.cockpit[data-feedback=kinetic][data-kinetic-state=capture] .kinetic-field [data-kf=range]{stroke:#f8f9f7;stroke-dasharray:none}
+.cockpit[data-impulse=true][data-feedback=kinetic] .impulse-release{position:relative;box-sizing:border-box;width:112px;height:48px;min-width:112px;min-height:48px;flex:0 0 48px;padding:0!important;border:0!important;border-radius:0;background:transparent!important;box-shadow:none;color:#e6f1ff!important;letter-spacing:.10em;font:600 9px system-ui;text-shadow:0 1px 3px #0a1015,0 0 5px #0a1015;isolation:isolate}
+.cockpit[data-impulse=true][data-feedback=kinetic] .impulse-release::before,.cockpit[data-impulse=true][data-feedback=kinetic] .impulse-release::after{content:'';position:absolute;pointer-events:none;left:50%;transform:translateX(-50%);border:1.5px solid #b7d8ff;border-left-color:transparent;border-right-color:transparent;border-bottom-color:transparent;border-radius:50%;width:86px;height:34px;top:1px;box-sizing:border-box;opacity:.8}
+.cockpit[data-impulse=true][data-feedback=kinetic] .impulse-release::after{width:65px;height:23px;top:24px;transform:translateX(-50%) rotate(180deg);opacity:.35;border-top-style:dashed}
+.cockpit[data-impulse=true][data-feedback=kinetic] .impulse-release[data-held=true]{background:transparent!important}
+.cockpit[data-impulse=true][data-feedback=kinetic] .impulse-release[data-held=true]::before{border-top-width:3px;opacity:1}
+.cockpit[data-impulse=true][data-feedback=kinetic] .impulse-release[data-magnetic-stage=spent]::before{border-top-color:#ffc18b;border-top-style:dashed}
+.cockpit[data-impulse=true][data-feedback=kinetic] .impulse-release:focus-visible{outline:2px solid #b7d8ff;outline-offset:2px}
+.cockpit[data-impulse=true][data-feedback=kinetic] .impulse-hint{background:none;border-radius:0;text-shadow:0 1px 4px #101419}
+
+
+/* Direct remount: separate 48px peripheral acquisition, no rectangular chrome. */
+.cockpit[data-feedback=kinetic] .kinetic-remount{position:absolute;z-index:9;right:calc(8px + env(safe-area-inset-right,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));width:48px;height:48px;box-sizing:border-box;display:grid;place-items:center;padding:0!important;border:0!important;background:transparent!important;border-radius:50%;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;color:#e0edf5;opacity:.55;filter:drop-shadow(0 1px 2px #101419)}
+.cockpit[data-feedback=kinetic][data-swap=true] .kinetic-remount{right:auto;left:calc(8px + env(safe-area-inset-left,0px))}
+.cockpit[data-feedback=kinetic] .kinetic-remount svg{width:26px;height:26px;pointer-events:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.cockpit[data-feedback=kinetic][data-blocked=true] .kinetic-remount{opacity:1;color:#b7d8ff}
+.cockpit[data-feedback=kinetic] .kinetic-remount[data-busy=true]{opacity:.35}
+.cockpit[data-feedback=kinetic][data-blocked=true] .kinetic-remount[data-busy=true]{opacity:.72}
+.cockpit[data-feedback=kinetic] .kinetic-remount[data-pressed=true],.cockpit[data-feedback=kinetic] .kinetic-remount:focus-visible{opacity:1;outline:1px solid #b7d8ff;outline-offset:-3px}
+
+/* YOKE observation: shared contour expresses measured convergence, never flight eligibility. */
+.cockpit[data-flight-study=yoke] .yoke-field{position:absolute;left:0;top:0;width:200px;height:152px;margin:-76px 0 0 -100px;pointer-events:none;z-index:1;overflow:visible;opacity:0}
+.cockpit[data-flight-study=yoke] .yoke-field path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.cockpit[data-flight-study=yoke] .yoke-field [data-flux=soft]{stroke-width:8;opacity:.15}
+.cockpit[data-flight-study=yoke] .yoke-field [data-flux=plume]{stroke-width:2}
+.cockpit[data-flight-study=yoke] .yoke-field text{fill:#d9ebff;font:500 8px system-ui;letter-spacing:.12em;paint-order:stroke;stroke:#131a23;stroke-width:2px;stroke-linejoin:round;opacity:.7}
+.cockpit[data-flight-study=yoke] .yoke-field[data-phase=capture] [data-flux=core]{opacity:.65}
+
+/* FLUX 002: bounded screen-space optical field. No filters, particles, or additional render pass. */
+.cockpit[data-yoke-presentation=plasma] .flux-plasma{width:240px;height:240px;margin:-120px 0 0 -120px;pointer-events:none;overflow:visible;isolation:isolate;z-index:1;contain:layout style}
+.cockpit[data-yoke-presentation=plasma] .flux-plasma path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.cockpit[data-yoke-presentation=plasma] .flux-plasma text{font:600 8px system-ui;letter-spacing:.10em;stroke:#18213c;stroke-width:2.5px;opacity:.9}
+
+/* FLUX 003: localized transparent emissive field. Old SVG is failure fallback only. */
+.cockpit[data-yoke-presentation=force] .yoke-force{position:absolute;left:0;top:0;width:240px;height:240px;margin:-120px 0 0 -120px;pointer-events:none;z-index:1;contain:strict;isolation:isolate}
+.cockpit[data-yoke-presentation=force] .flux-plasma{width:240px;height:240px;margin:-120px 0 0 -120px;pointer-events:none}
+
+/* If WebGL is unavailable, retain only a soft optical aura, not the rejected solid body. */
+.cockpit[data-yoke-presentation=force] .flux-plasma [data-plasma=form],.cockpit[data-yoke-presentation=force] .flux-plasma [data-plasma=arc]{display:none}
+
+.yoke-availability{position:absolute;left:50%;top:18%;transform:translateX(-50%);font-size:9px;letter-spacing:.08em;color:#b6d9ff;background:#152239dd;padding:5px 9px;white-space:nowrap;border-radius:3px;pointer-events:none;z-index:3}.yoke-availability[hidden]{display:none}

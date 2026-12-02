@@ -3,7 +3,7 @@ import fs from 'node:fs';
 test.use({video:'on'});
 test('OSTEODYNAMICS actual source laboratories, equivalent trajectories and rendered review',async({page},info)=>{
  test.setTimeout(420000);const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('/play/?mode=marrow&vehicle=vector&resolution=auto');await page.bringToFront();
+ await page.goto('/play/?mode=marrow&rideProfile=historical&vehicle=vector&resolution=auto');await page.bringToFront();
  await expect(page.locator('#marrow-hud')).toBeVisible({timeout:120000});
  const read=()=>page.evaluate(()=>window.__MARROW__.report()),canvas=page.locator('#atlas-canvas');
  await expect.poll(async()=> (await read()).renderer?.vehicleAsset,{timeout:30000}).toBe('vector');

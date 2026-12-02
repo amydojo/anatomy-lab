@@ -4,7 +4,7 @@ test.use({video:'on'});
 test('FLOW STATE actual C1 synchronized research review in chase and side orientations',async({page},info)=>{
  test.setTimeout(240000);
  const errors=[],samples={};page.on('pageerror',e=>errors.push(e.message));
- await page.goto('/play/?mode=marrow&vehicle=vector&resolution=auto&flow=review');await page.bringToFront();
+ await page.goto('/play/?mode=marrow&rideProfile=historical&vehicle=vector&resolution=auto&flow=review');await page.bringToFront();
  await expect(page.locator('#marrow-hud')).toBeVisible({timeout:120000});
  const read=()=>page.evaluate(()=>window.__MARROW__.report());
  await expect.poll(async()=> (await read()).renderer?.vehicleAsset,{timeout:30000}).toBe('vector');
