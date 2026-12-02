@@ -1,5 +1,10 @@
 /* CONVERGENCE 001 — sole canonical experimental URL profile; historical routes remain explicit. */
 (function(root){'use strict';
+// HOVERBONE CANDIDATE 001: the bare ordinary entry (/play/?mode=marrow and nothing else) resolves exactly as the
+// accepted TELEKINESIS route used by tests/yoke-tether-native.spec.mjs (accepted checkpoint 74fd1b6). Any request with
+// another parameter resolves exactly as before; mode=marrow&rideProfile=convergence reproduces the previous bare default.
+const HOVERBONE_CANDIDATE=Object.freeze([['mode','marrow'],['instrument','embodiment'],['feedback','kinetic'],['torsion','rhythmic'],['rideRefinement','intention'],['magneticRelease','impulse'],['cameraRefinement','lookahead'],['flightStudy','yoke'],['yokeAuthority','tether'],['fluxPresentation','force']]);
+function preset(request){const keys=[...request.keys()];return keys.length===1&&keys[0]==='mode'&&request.get('mode')==='marrow'?new request.constructor(HOVERBONE_CANDIDATE):request;}
 function canonical(p){
  if(p.get("mode")!=="marrow"||p.get("rideProfile")==="historical")return false;
  const regions={cranial:3,iliac:0,costal:1,dorsal:1,vertebral:1,lumbar:0},r=Object.hasOwn(regions,p.get("tourRegion"))?p.get("tourRegion"):"cranial";
@@ -17,6 +22,7 @@ function canonical(p){
  return true;
 }
 function entry(url,request){
+ request=preset(request);
  if(request.get('mode')!=='marrow')return false;
  if(request.get('rideProfile')!=='historical'){
   url.searchParams.set('mode','marrow');

@@ -17,7 +17,7 @@ test('CONVERGENCE actual component identities, regional lifecycle and reload',as
   expect(r.cockpit.active).toBe(0);return r;
  };
  try{
-  await page.goto('/play/?mode=marrow');await page.bringToFront();
+  await page.goto('/play/?mode=marrow&rideProfile=convergence');await page.bringToFront();
   let prior=null;
   for(const [id,axis,match] of destinations){
    if(prior)await page.getByRole('combobox',{name:'WORLD TOUR region'}).selectOption(id);
