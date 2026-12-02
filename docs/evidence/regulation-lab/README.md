@@ -10,6 +10,7 @@ CONVERGENCE gate, touches PR #68 or production, or adds locomotion authority.
 |---|---|---|
 | reconstructed | De-identified sampled seeds from physical traces 0dea18c7 and 2a583a63, re-entered into the exact solver | `seeds.json`, `proprioception.json.gz`, `counterfactual.json.gz`, `regulators.json.gz`, `operator-metrics.json` |
 | synthetic | Constant drive from random spawns within .12 of each seed, 2 s, 112 valid runs | `population.json.gz`, `population-stats.json` |
+| reconstructed (reclassification) | Preserved directional-recapture A/B arms replayed bitwise and classified with the precise oracle + crossing audit | `directional-recapture-reclassified.json` |
 | native-runtime | Shipped pages in Chromium (mobile project) on CI | `native-closure.md` |
 | physical | Operator rides; not produced here | ledger only (`docs/preferred-experience.json`) |
 
@@ -44,6 +45,8 @@ node scripts/lab/regulation_lab.mjs counterfactual regulation-lab-counterfactual
 LAB_SEED=<seed prefix> node --max-old-space-size=5500 scripts/lab/regulation_lab.mjs regulators reg-<seed>.json   # per seed
 LAB_SEED=<seed prefix> node --max-old-space-size=3000 scripts/lab/regulation_lab.mjs population pop-<seed>.json   # per seed
 node scripts/lab/operator_metrics.mjs operator-metrics.json reg-*.json
+node scripts/lab/population_stats.mjs pop-*.json
+node scripts/lab/classify_dirb.mjs directional-recapture-reclassified.json
 ```
 
 Run from the repository root with Node 22. One seed per process: five cached oracle domains exceed 4 GB.
