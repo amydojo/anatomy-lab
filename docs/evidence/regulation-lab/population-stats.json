@@ -1,0 +1,202 @@
+{
+ "all": {
+  "runs": 112,
+  "noSurface": 0,
+  "drivenBlockedFraction": {
+   "n": 112,
+   "p10": 0,
+   "p50": 0.6125,
+   "p90": 0.9375,
+   "max": 1,
+   "mean": 0.493
+  },
+  "realization": {
+   "n": 112,
+   "p10": 0.0223,
+   "p50": 0.3196,
+   "p90": 0.9192,
+   "max": 0.9868,
+   "mean": 0.4002
+  },
+  "net2s": {
+   "n": 112,
+   "p10": 0.0088,
+   "p50": 0.0761,
+   "p90": 0.2139,
+   "max": 0.2241,
+   "mean": 0.097
+  },
+  "blockRunSeconds": {
+   "n": 159,
+   "p10": 0.0083,
+   "p50": 0.125,
+   "p90": 1.7583,
+   "max": 2,
+   "mean": 0.6946
+  },
+  "solverMsPerStep": {
+   "n": 112,
+   "p10": 0.0865,
+   "p50": 1.6256,
+   "p90": 2.7789,
+   "max": 4.0857,
+   "mean": 1.4738
+  },
+  "branchShare": {
+   "direct": 0.4723,
+   "redirect": 0.0312,
+   "blocked": 0.493,
+   "short": 0.0034
+  },
+  "blockedRejectionShare": {
+   "offset-distance": 0.3907,
+   "no-hit": 0.2474,
+   "forward": 0.172,
+   "intent": 0.0935,
+   "local-gap": 0.0905,
+   "normal": 0.0059
+  },
+  "censusByAdmission": {
+   "blocked": {
+    "certified-clear": 1425,
+    "confirmed-intersection": 820
+   },
+   "admitted": {
+    "confirmed-intersection": 622,
+    "certified-clear": 1607,
+    "conservative-refusal": 6
+   }
+  },
+  "onsets": {
+   "n": 157,
+   "geometry": {
+    "certified-clear": 109,
+    "confirmed-intersection": 48
+   }
+  },
+  "onsetFans": {
+   "n": 124,
+   "certifiedHeadingsOf8": {
+    "n": 124,
+    "p10": 0,
+    "p50": 1,
+    "p90": 8,
+    "max": 8,
+    "mean": 2.9677
+   },
+   "anyCertified": 68,
+   "intentCertified": 49,
+   "certifiedAndControllerAdmitsFirstStepUnderIntent": 9,
+   "byGeometry": {
+    "certified-clear": {
+     "n": 85,
+     "anyCertified": 67
+    },
+    "confirmed-intersection": {
+     "n": 39,
+     "anyCertified": 1
+    }
+   }
+  }
+ },
+ "lodgedNeighbourhoods": {
+  "runs": 60,
+  "noSurface": 0,
+  "drivenBlockedFraction": {
+   "n": 60,
+   "p10": 0,
+   "p50": 0.7167,
+   "p90": 0.9417,
+   "max": 1,
+   "mean": 0.6026
+  },
+  "realization": {
+   "n": 60,
+   "p10": 0.005,
+   "p50": 0.1811,
+   "p90": 0.8853,
+   "max": 0.9812,
+   "mean": 0.2962
+  },
+  "net2s": {
+   "n": 60,
+   "p10": 0.0064,
+   "p50": 0.0521,
+   "p90": 0.2082,
+   "max": 0.2241,
+   "mean": 0.0726
+  },
+  "blockRunSeconds": {
+   "n": 92,
+   "p10": 0.0083,
+   "p50": 0.7917,
+   "p90": 1.825,
+   "max": 2,
+   "mean": 0.7861
+  },
+  "solverMsPerStep": {
+   "n": 60,
+   "p10": 0.1313,
+   "p50": 1.888,
+   "p90": 2.8698,
+   "max": 4.0857,
+   "mean": 1.7723
+  },
+  "branchShare": {
+   "direct": 0.3636,
+   "redirect": 0.0302,
+   "blocked": 0.6026,
+   "short": 0.0035
+  },
+  "blockedRejectionShare": {
+   "offset-distance": 0.4038,
+   "no-hit": 0.216,
+   "forward": 0.1721,
+   "local-gap": 0.1086,
+   "intent": 0.0917,
+   "normal": 0.0078
+  },
+  "censusByAdmission": {
+   "blocked": {
+    "confirmed-intersection": 660,
+    "certified-clear": 807
+   },
+   "admitted": {
+    "certified-clear": 582,
+    "confirmed-intersection": 346,
+    "conservative-refusal": 5
+   }
+  },
+  "onsets": {
+   "n": 90,
+   "geometry": {
+    "confirmed-intersection": 33,
+    "certified-clear": 57
+   }
+  },
+  "onsetFans": {
+   "n": 72,
+   "certifiedHeadingsOf8": {
+    "n": 72,
+    "p10": 0,
+    "p50": 0,
+    "p90": 7,
+    "max": 8,
+    "mean": 2.0139
+   },
+   "anyCertified": 31,
+   "intentCertified": 22,
+   "certifiedAndControllerAdmitsFirstStepUnderIntent": 1,
+   "byGeometry": {
+    "confirmed-intersection": {
+     "n": 28,
+     "anyCertified": 1
+    },
+    "certified-clear": {
+     "n": 44,
+     "anyCertified": 30
+    }
+   }
+  }
+ }
+}

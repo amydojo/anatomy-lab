@@ -660,7 +660,8 @@ function regulators(counterfactuals) {
   const out = [];
   const preserved = JSON.parse(gunzipSync(fs.readFileSync("docs/evidence/directional-recapture/local-reproduction-report.json.gz")));
   const continuity = [];
-  for (const seed of seeds.filter((x) => x.kind === "impulse-cycle"))
+  const only = process.env.LAB_SEED;
+  for (const seed of seeds.filter((x) => x.kind === "impulse-cycle" && (!only || x.id.startsWith(only))))
     for (const mode of ["A", "B"]) {
       const run = observedRun(seed, (k) => L.operatorInput(seed, k), { directional: mode === "B" });
       const ref = preserved.results.find((r) => r.start === seed.start && r.mode === mode);
@@ -668,7 +669,7 @@ function regulators(counterfactuals) {
     }
   console.log("continuity", JSON.stringify(continuity));
   out.continuity = continuity;
-  for (const seed of seeds) {
+  for (const seed of seeds.filter((x) => !only || x.id.startsWith(only))) {
     const D = domainFor(seed),
       cf = counterfactuals?.find((c) => c.seed === seed.id);
     for (const policy of ["A", "B", "C"]) {
@@ -698,6 +699,7 @@ function regulators(counterfactuals) {
       const run = observedRun(seed, (k, s) => inputAt(k, s), { directional: policy !== "A" && seed.kind === "impulse-cycle", steps: seed.steps, record: true, onSim: (sim) => (simRef = sim) });
       out.push({ seed: seed.id, policy, evidenceClass: "reconstructed", metrics: metrics(run, seed), geometry: geometryOf(D, run), exit: certifyWithExit(D, run.poses).exit, decisions: ctx.decisionMs.length, decisionMs: dist(ctx.decisionMs), freshDecisionMs: dist(ctx.freshDecisionMs), track: run.rows.map((r) => [r.step, ...r.p.map((x) => round(x, 7)), r.ground ? 1 : 0, r.blocked ? 1 : 0, round(r.push, 3), r.adm]), overrides: ctx.overrides, flight: ctx.flight ?? null });
       const o = out.at(-1);
+      fs.writeFileSync(outPath + ".partial", JSON.stringify({ continuity, arms: [...out] }));
       console.log(JSON.stringify({ seed: seed.id, policy, rho: o.metrics.intentionRealization, blocked: o.metrics.drivenBlockedFraction, escape: o.metrics.escapeStep, net: round(o.metrics.finalNet), recap: o.metrics.recaptureRecurrence, episodes: o.metrics.blockedEpisodes, flight: o.metrics.flightRecapture, choice: o.flight, prefix: o.geometry.certifiedPrefixSteps, stop: o.geometry.stop?.class, census: o.geometry.census?.allPoses, decP90: o.decisionMs.p90, freshP90: o.freshDecisionMs.p90, overrides: o.overrides.length }));
     }
   }
