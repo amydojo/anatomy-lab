@@ -724,3 +724,5 @@ jobs:
           name: impulse-002-${{ github.sha }}
           path: impulse-002-results/
           if-no-files-found: error
+
+# Requalification trigger 2026-12-01 (operator FOUNDATION AUTHORIZATION, step 2): this comment is the only change; runtime tree identical to b4d0473.
