@@ -776,13 +776,13 @@
     "symbiosis": {
       "checkpoint": "f4e29177bc73667b069d3d6bff5e01ea29ba1982",
       "offline": "6592/6592 (docs/evidence/yoke-symbiosis)",
-      "ci": "none",
+      "ci": "native fail x2 (run 46813397434, rolling-launch precondition)",
       "physical": "rejected"
     },
     "symbiosisII": {
       "checkpoint": "b4d047307d9a5088da2b9eb5f64a26cd14ed0e3e",
       "offline": "7668/7668 (docs/evidence/yoke-symbiosis-ii)",
-      "ci": "none",
+      "ci": "native fail x2 (run 46813397434, rolling-launch precondition)",
       "physical": "pending"
     },
     "fluxResonance": {
@@ -870,6 +870,71 @@
       "yokeLiftAuthoritySamples": 0,
       "rawTraceCommitted": false,
       "source": "PR #65 comment 7303565963"
+    },
+    "nativeClosure": {
+      "class": "automatedQualification",
+      "scope": "YOKE/FLUX/TELEKINESIS/SYMBIOSIS native specs and unit files that no workflow ran; executed unchanged on the b4d0473 runtime and test tree in an isolated research-lane workflow; CONVERGENCE gate not modified",
+      "workflow": "research/hoverbone-regulation-001:.github/workflows/regulation-lab.yml (job native-closure, tag [closure native])",
+      "run": 46813397434,
+      "commit": "272d640d55bf40fddc4a7c0dc236d06aa4828bbf",
+      "treeVerified": "git diff b4d0473..HEAD empty for assets atlas play nexus experiments tests playwright.config.mjs package.json package-lock.json",
+      "attempts": [
+        {
+          "attempt": 1,
+          "job": 143228959895
+        },
+        {
+          "attempt": 2,
+          "job": 143240426104,
+          "note": "re-run of the failed job on the same commit"
+        }
+      ],
+      "unit": "tests/marrow-yoke, marrow-flux-plasma, marrow-flux-resonance, marrow-symbiosis-ii: 20/20 pass in both attempts",
+      "nativePassBothAttempts": [
+        "yoke-physical-acceptance",
+        "yoke-reintegration-native",
+        "yoke-vector-native",
+        "yoke-tether-native",
+        "flux-force-native",
+        "flux-plasma-native",
+        "flux-resonance-native",
+        "flux-resonance-optical"
+      ],
+      "nativeFailBothAttempts": [
+        "yoke-symbiosis-native",
+        "yoke-symbiosis-ii-native"
+      ],
+      "failure": "rolling-launch precondition expect(authority(rolling).ready).toBe(true) with the vehicle near rest (speed 1.7e-9/5.7e-9, then 3.5e-4/1.4e-4; spec requires > .006); deterministic across attempts; cause not investigated",
+      "effect": "none on the accepted TELEKINESIS route or PR #68 preset (neither enables SYMBIOSIS); symbiosis.ci and symbiosisII.ci now have a native-runtime failure record",
+      "project": "chromium-mobile, workers 1, retries 0, mcr.microsoft.com/playwright:v1.56.0-noble",
+      "evidence": "research/hoverbone-regulation-001:docs/evidence/regulation-lab/native-closure.md"
+    },
+    "directionalRecaptureReclassified": {
+      "class": "mechanicalQualification (reconstructed, offline)",
+      "method": "preserved directional-recapture A/B arms replayed bitwise (equal to CI run 46599775070 rows) and certified with the CONVERGENCE KINESIS oracle in precise mode plus the full-mesh crossing audit",
+      "cycles": [
+        {
+          "cycle": "119.160s",
+          "B": "confirmed intersection at step 163 (20 crossing pairs); 323/493 poses intersect"
+        },
+        {
+          "cycle": "124.478s",
+          "B": "fully certified 355/355; landing .064 from launch; then 132/132 driven steps blocked at the landing site"
+        },
+        {
+          "cycle": "128.579s",
+          "B": "confirmed intersection at step 160 (16 crossing pairs); 48 poses intersect"
+        }
+      ],
+      "A": "all three cycles certified throughout; flights recapture .000107-.000190 from launch",
+      "supersedes": "\"B escapes but stops on an unconfirmed envelope contact\" (gyroscope-002 oracle lacked the precise triangle-gap test)",
+      "evidence": "research/hoverbone-regulation-001:docs/evidence/regulation-lab/directional-recapture-reclassified.json"
+    },
+    "cyberneticRegulationLab": {
+      "lane": "research/hoverbone-regulation-001",
+      "head": "3d7ea234040f85b44517754a008d0369787c9556",
+      "scope": "offline proprioception, counterfactual movement lab, regulators A/B/C, synthetic population; no runtime, gate, PR #68 or production change",
+      "evidence": "research/hoverbone-regulation-001:docs/evidence/regulation-lab/README.md"
     }
   },
   "governance": {
