@@ -1,9 +1,27 @@
 {
-  "schema": 1,
+  "schema": 2,
   "authority": "CONVERGENCE #65",
-  "recorded": "2026-11-28",
+  "recorded": "2026-12-01",
   "reference": "96b482a14727585d6073b490ebfc7a56b581acdd",
   "supersedes": "ff3f17ba10ca6802f8ca3fb0d04c868368aaa0f9",
+  "reconciliation": {
+    "authorizedBy": "Operator CONVERGENCE III / FOUNDATION AUTHORIZATION, 2026-12-01 (integration steps 1-3)",
+    "previousLedgerCommit": "1f25f34ca5559716380cca57cd37b618aadac9e1",
+    "runtimeHead": "b4d047307d9a5088da2b9eb5f64a26cd14ed0e3e",
+    "commitsSincePreviousLedger": 17,
+    "operatorFeedbackCheckedThrough": "PR #65 comment 7303565963 (2026-12-01T07:02:00Z); no later operator comment as of 2026-12-02T01:40Z",
+    "rule": "Physical preference or acceptance is recorded separately from automated and mechanical qualification; no class implies another.",
+    "previousNext": "Physical contextual release comparison; prior gesture retained in historical git; qualify new path and events."
+  },
+  "acceptanceClasses": {
+    "physicalPreference": "operator prefers one feel or presentation over another on a device",
+    "physicalAcceptance": "operator accepts a checkpoint after riding it on a device",
+    "physicalFailure": "operator trace or report shows the behaviour failing its purpose",
+    "automatedQualification": "a named CI run, or a recorded and reproducible local harness, passed at an exact SHA",
+    "mechanicalQualification": "exact-geometry evidence that the full articulated vehicle remains admissible over a stated envelope",
+    "canonicalAdoption": "ordinary MARROW entry resolves to it without opt-in parameters",
+    "productionAdoption": "served from main"
+  },
   "preference": {
     "source": "Explicit operator acceptance correction",
     "combinedVisualCamera": "feels better",
@@ -19,13 +37,177 @@
     "instrument": "embodiment",
     "cameraRefinement": "lookahead",
     "torsion": "rhythmic",
+    "feedback": "kinetic",
+    "magneticRelease": "impulse",
+    "flightStudy": "yoke",
+    "yokeAuthority": "tether",
+    "fluxPresentation": "force",
+    "recoil": true,
+    "remount": "explicit-entry-reset",
+    "vehicle": "VECTOR 005 / AFTERBURN",
+    "continuousFlight": false,
+    "runtimeCheckpoint": "74fd1b688771c8c479e70e61710a24b3903a3b11",
+    "route": "/play/?mode=marrow&instrument=embodiment&feedback=kinetic&torsion=rhythmic&rideRefinement=intention&magneticRelease=impulse&cameraRefinement=lookahead&flightStudy=yoke&yokeAuthority=tether&fluxPresentation=force",
+    "routeSource": "tests/yoke-tether-native.spec.mjs (TELEKINESIS native qualification route); resolves to the same parameter set as the CONVERGENCE III audit spelling with tourRegion=cranial",
+    "runtimeEquivalence": {
+      "sha": "b4d047307d9a5088da2b9eb5f64a26cd14ed0e3e",
+      "evidence": "scripts/qualify_yoke_tether.mjs, four variants, report SHA-256 identical at 74fd1b6 and b4d0473 and identical to docs/evidence/yoke-telekinesis/summary.json.gz",
+      "environment": "local Node v22, 2026-12-01; not a CI run",
+      "scope": "offline tether harness; browser and physical equivalence not separately run"
+    },
+    "componentStatus": {
+      "torsion=rhythmic": "physicalPreference (accepted at 96b482a; PR #65 comment 7252236726)",
+      "instrument=embodiment": "physicalPreference (designated preferred experiential reference; comment 7252868914)",
+      "cameraRefinement=lookahead": "physicalPreference (precision+lookahead better at 96b482a; comment 7252236726)",
+      "rideRefinement=intention": "member of the recorded preferred set; no separate physical comparison recorded",
+      "feedback=kinetic": "physicalPreference (user report, docs/KINETIC_FIELD_003_YOKE.md; no original physical JSON was accessible)",
+      "flightStudy=yoke": "physicalPreference for bimanual coupling (docs/KINETIC_FIELD_003_YOKE.md); persistent dashed eye rejected",
+      "yokeAuthority=tether": "physicalAcceptance of TELEKINESIS at 74fd1b6 (comment 7299668798; docs/evidence/yoke-symbiosis-ii/README.md)",
+      "fluxPresentation=force": "physicalPreference (preferred FORCE reference 34393b1; docs/evidence/flux-004/README.md)",
+      "magneticRelease=impulse": "profile prerequisite of flightStudy=yoke; physicalFailure as recovery (traces 1817e82b, 0dea18c7)"
+    },
+    "status": "operator experiential reference; physically preferred or accepted per component; not mechanically qualified; not canonical; not production",
+    "notMechanicallyQualified": [
+      "full articulated VECTOR clearance during recovery at obstruction",
+      "launch-to-recapture net escape: 3 of 3 observed IMPULSE flights recaptured .000117-.000221 atlas units from launch (trace 0dea18c7)",
+      "TELEKINESIS outside its four offline entry-site tether trajectories",
+      "AFTERBURN runtime visual parity (not certified)"
+    ],
+    "unrecorded": "The exact URL used during the TELEKINESIS physical acceptance ride is not recorded. The route above is the published qualification route for that checkpoint."
+  },
+  "supersededPreferred": {
+    "mode": "marrow",
+    "tourRegion": "cranial",
+    "rideRefinement": "intention",
+    "instrument": "embodiment",
+    "cameraRefinement": "lookahead",
+    "torsion": "rhythmic",
     "recoil": true,
     "remount": "explicit-entry-reset",
     "vehicle": "VECTOR 005 / AFTERBURN",
     "continuousFlight": false,
     "runtimeCheckpoint": "24e67d81eeb5497b1f28528521dcc2bcbcd10afd",
-    "feedback": "baseline"
+    "feedback": "baseline",
+    "supersededAt": "2026-12-01",
+    "reason": "did not record KINETIC FIELD, YOKE, TELEKINESIS or FORCE preferences recorded after 1f25f34"
   },
+  "flightEnvelope": {
+    "checkpoint": "74fd1b688771c8c479e70e61710a24b3903a3b11",
+    "verifiedUnchangedAt": "b4d047307d9a5088da2b9eb5f64a26cd14ed0e3e",
+    "source": "assets/atlas/marrow-cockpit.js createYokeFlight: maxAuthoritySteps: tether?120:60",
+    "fixedStepHz": 120,
+    "tether": {
+      "authoritySteps": 120,
+      "authoritySeconds": 1.0,
+      "note": "authority duration, not flight duration; observed flights 1.23-1.58 s including release to landing"
+    },
+    "ordinaryYokeVectorImpulse": {
+      "authoritySteps": 60,
+      "authoritySeconds": 0.5
+    },
+    "launchEligibility": "grounded on the maxilla, <= .006 atlas units from the entry anchor, speed <= .012 atlas units/s; obstruction site rejected (vectorEntryAllowed)",
+    "mechanicalQualification": "offline exact geometry, 6936/6936 swept checks over four entry-site tether trajectories (left, right-to-left reversal, lowering, synthetic moving camera); entry-only; not comprehensive input-space clearance; not qualified at obstruction",
+    "conflictingEvidence": "A 120-step ordinary YOKE trajectory (yoke-reintegration-ii, variant long) is geometrically rejected: 1182/1183 checks, rejection at step 853, nine transverse crossings, 114 blocked onward steps. FLUX 004 (1584ca8) recorded that longer authority remained disabled. TELEKINESIS (74fd1b6) re-enabled 120 steps for yokeAuthority=tether only and documents it in docs/evidence/yoke-telekinesis/README.md. The 1.0 s authority is physically accepted and offline-qualified only for the tether trajectories; the ordinary 120-step trajectory remains rejected.",
+    "staleLabels": [
+      "qualify_yoke_tether.mjs reports capMs: 500 on tether trials whose authoritySteps is 120",
+      "marrow-cockpit.js comment \"Restricted physical acceptance only: two local maxillary launch neighborhoods, 60 fixed steps\" predates the tether ceiling"
+    ],
+    "change": "none; the canonical preset must reproduce this envelope exactly"
+  },
+  "physicalFeedbackLog": [
+    {
+      "at": "2026-11-29T06:57:08Z",
+      "source": "PR #65 comment 7252168152",
+      "checkpoint": "96b482a",
+      "class": "physicalPreference",
+      "finding": "RHYTHM preferred, particularly perceived directional control"
+    },
+    {
+      "at": "2026-11-29T07:03:49Z",
+      "source": "PR #65 comment 7252236726",
+      "checkpoint": "96b482a",
+      "class": "physicalPreference",
+      "finding": "precision+lookahead better; RHYTHM most enjoyable and greatest perceived directional control"
+    },
+    {
+      "at": "2026-11-29T07:41:17Z",
+      "source": "PR #65 comment 7252627823",
+      "checkpoint": "9b13689",
+      "class": "physicalPreference",
+      "finding": "LINKAGE more expressive but visually detached from the vehicle"
+    },
+    {
+      "at": "2026-11-29T08:04:28Z",
+      "source": "PR #65 comment 7252868914",
+      "checkpoint": "24e67d8",
+      "class": "physicalPreference",
+      "finding": "EMBODIMENT preferred; trace 7428db72 recorded"
+    },
+    {
+      "at": "2026-11-29T09:28:45Z",
+      "source": "PR #65 comment 7253789083",
+      "checkpoint": "IMPULSE",
+      "class": "physicalFailure",
+      "finding": "trace 1f2d072d: 297/716 driven blocked; 7.952 s stationary stall; no new flights"
+    },
+    {
+      "source": "qualification.impulse.contextualCorrection",
+      "checkpoint": "0aadc29",
+      "class": "physicalFailure",
+      "finding": "trace 1817e82b: 0 lift commands, 0 launches; cancel-or-carve-release before tap recognition"
+    },
+    {
+      "source": "docs/KINETIC_FIELD_003_YOKE.md",
+      "checkpoint": "3cb0f30 reference",
+      "class": "physicalPreference",
+      "finding": "KINETIC FIELD preferred; bimanual coupling preferred; persistent dashed eye rejected"
+    },
+    {
+      "source": "docs/evidence/flux-004/README.md",
+      "checkpoint": "34393b1",
+      "class": "physicalPreference",
+      "finding": "FORCE is the preferred FLUX reference"
+    },
+    {
+      "source": "docs/evidence/yoke-telekinesis/README.md",
+      "checkpoint": "82b741e",
+      "class": "physicalFailure",
+      "finding": "visible chakra did not feel like an immediate spatial flight controller"
+    },
+    {
+      "at": "2026-12-01T03:24:13Z",
+      "source": "PR #65 comment 7299668798; docs/evidence/yoke-symbiosis-ii/README.md",
+      "checkpoint": "74fd1b6",
+      "class": "physicalAcceptance",
+      "finding": "TELEKINESIS accepted"
+    },
+    {
+      "at": "2026-12-01T03:24:13Z",
+      "source": "PR #65 comment 7299668798",
+      "class": "designPrinciple",
+      "finding": "recoverable momentum: obstruction is a physical event, not an interaction failure (operator-approved principle, not an acceptance)"
+    },
+    {
+      "source": "docs/evidence/yoke-symbiosis-ii/README.md",
+      "checkpoint": "f4e2917",
+      "class": "physicalFailure",
+      "finding": "SYMBIOSIS physically rejected"
+    },
+    {
+      "at": "2026-12-01T00:07:16Z",
+      "source": "PR #65 comment 7295953720",
+      "checkpoint": "82b741e",
+      "class": "physicalFailure",
+      "finding": "trace 2a583a63: 136/690 driven blocked; zero-travel windows 63.071-64.805 s and 76.040-77.257 s with 42.10 and 53.25 degrees of camera rotation"
+    },
+    {
+      "at": "2026-12-01T07:02:00Z",
+      "source": "PR #65 comment 7303565963",
+      "checkpoint": "operator build (RHYTHM/EMBODIMENT/KINETIC/IMPULSE, flightStudy=yoke)",
+      "class": "physicalFailure",
+      "finding": "trace 0dea18c7: 228/530 driven blocked (43.0%); 13 sustained episodes; recurring lodging near [.010127772, 3.042046932, -.536399347]; 3 IMPULSE flights recaptured .000181/.000117/.000221 from launch; zero positive YOKE lift authority; no claim TELEKINESIS flight tested"
+    }
+  ],
   "qualification": {
     "historicalRhythm": {
       "unit": 46234076543,
@@ -581,15 +763,129 @@
         },
         "change": "remove countdown from valid stationary target; invalidate on support identity, step rollback, displacement, brake, cancellation; fresh target press and existing 500ms bounded lift remain"
       }
+    },
+    "telekinesis": {
+      "checkpoint": "74fd1b688771c8c479e70e61710a24b3903a3b11",
+      "offline": "6936/6936 swept checks, four entry-site variants (docs/evidence/yoke-telekinesis)",
+      "reproduction": "2026-12-01, local Node v22: report SHA-256 identical at 74fd1b6 and b4d0473 and to committed summary",
+      "ci": "none; YOKE specs are not part of any workflow",
+      "nativeBrowser": "reported passed in README; run environment not verifiable",
+      "physicalAcceptance": "accepted",
+      "mechanicalQualification": "entry-site tether envelope only; not at obstruction"
+    },
+    "symbiosis": {
+      "checkpoint": "f4e29177bc73667b069d3d6bff5e01ea29ba1982",
+      "offline": "6592/6592 (docs/evidence/yoke-symbiosis)",
+      "ci": "none",
+      "physical": "rejected"
+    },
+    "symbiosisII": {
+      "checkpoint": "b4d047307d9a5088da2b9eb5f64a26cd14ed0e3e",
+      "offline": "7668/7668 (docs/evidence/yoke-symbiosis-ii)",
+      "ci": "none",
+      "physical": "pending"
+    },
+    "fluxResonance": {
+      "checkpoint": "1584ca8",
+      "physical": "pending"
+    },
+    "headRequalification": {
+      "runtimeTree": "b4d047307d9a5088da2b9eb5f64a26cd14ed0e3e",
+      "why": "The gate runs only on push (no workflow_dispatch; dispatch would also require the workflow on main), so b4d0473 cannot be re-run in place. Two commits change only a comment in .github/workflows/convergence-clearance.yml; every other path is byte-identical to b4d0473.",
+      "runs": [
+        {
+          "workflow": 46788910696,
+          "sha": "85b30540a090dde248bb7fc05d7f15fcf4927ef6",
+          "tags": [
+            "[qualify convergence]",
+            "[qualify rhythm]",
+            "[qualify embodiment]",
+            "[qualify lookahead]"
+          ],
+          "conclusion": "success",
+          "unit": "success",
+          "desktopChromium": "5/5 passed",
+          "webkitMobile": "5/5 passed",
+          "artifacts": {
+            "desktop": {
+              "id": 15560982336,
+              "digest": "sha256:e29b75cb69594982d1fe0558f9dc6c06fe695588988df7e55aef74e0e78aea65"
+            },
+            "webkit": {
+              "id": 15559684648,
+              "digest": "sha256:ec033774a2a31dc63b3fb54ae9db72d282ef8976113f3fe5dc3b46ac148a191e"
+            }
+          }
+        },
+        {
+          "workflow": 46788986161,
+          "sha": "b3a7639625310cf0ced990ec8d3c7e3b6932edf8",
+          "tags": [
+            "[qualify impulse playable]",
+            "[qualify native touch]",
+            "[qualify remount]",
+            "[qualify intention]"
+          ],
+          "conclusion": "success",
+          "unit": "success",
+          "desktopChromium": "4/4 passed",
+          "webkitMobile": "4/4 passed",
+          "cranialRecovery": "success",
+          "artifacts": {
+            "desktop": {
+              "id": 15559794249,
+              "digest": "sha256:87819abc96ac1e2c5f9f980fc7f4a30b77a4b3f3cc6c6f1f2c691272f3e198b7"
+            },
+            "webkit": {
+              "id": 15559539892,
+              "digest": "sha256:bc1a7908537b32ecbd618934f5e4ae7052e69f7553820f4fa604f6df1d1d4a4c"
+            },
+            "cranialRecovery": {
+              "id": 15561525704,
+              "digest": "sha256:bc38fd1af1d8b5667e9da5198695550a8b8fdf5ca0dbc98c370aa0220c4a767e"
+            }
+          }
+        }
+      ],
+      "summary": "18/18 browser tests passed (9 desktop Chromium, 9 mobile WebKit, none skipped); unit job passed in both runs; cranial recovery passed.",
+      "notRun": "[qualify calibration feedback], [qualify combined instrument], [qualify instrument], [qualify linkage], [qualify fluidity]: comparison routes outside the accepted configuration.",
+      "coverageGap": "The gate contains no YOKE, FLUX, TELEKINESIS or SYMBIOSIS check. Their 4 unit files (20 tests) and 10 native specs are not wired into any workflow, so the 17 commits after 1f25f34 are not exercised by this gate. Locally on 2026-12-01 (Node v22, not CI): 55/55 gate unit tests and 20/20 YOKE/FLUX/SYMBIOSIS unit tests passed at b4d0473; native specs could not run (browser download blocked).",
+      "classification": "automatedQualification of the canonical product route and the accepted-configuration specs the gate defines; not mechanical qualification and not physical acceptance"
+    },
+    "recoveryEvidence": {
+      "configurationRecovery": "docs/evidence/configuration-recovery (run 46594761240)",
+      "directionalRecapture": "docs/evidence/directional-recapture (run 46599775070)",
+      "distinction": "An envelope-contact stop is a conservative refusal; only full-mesh crossing pairs confirm intersection. A falling crossing-pair count is diagnostic, not geometric admission."
+    },
+    "physicalTelemetryLatest": {
+      "sha256": "0dea18c76d84458577236363d3af266a7d73f047def5d07912bfc4e2d815e739",
+      "samples": 900,
+      "drivenBlocked": "228/530",
+      "sustainedEpisodes": 13,
+      "impulseFlightNetFromLaunch": [
+        0.000181,
+        0.000117,
+        0.000221
+      ],
+      "yokeLiftAuthoritySamples": 0,
+      "rawTraceCommitted": false,
+      "source": "PR #65 comment 7303565963"
     }
   },
   "governance": {
     "defaultPromotion": false,
     "productionPromotion": false,
     "disableActiveComparison": "coordinate with operator and other workstream; record reason and rollback",
-    "scope": "cranial experimental only"
+    "scope": "cranial experimental only",
+    "integrationOwner": "CONVERGENCE #65 (sole)",
+    "featureFreeze": {
+      "since": "2026-12-01",
+      "authorizedBy": "Operator FOUNDATION AUTHORIZATION, step 1",
+      "scope": "no new riding features or locomotion authority on CONVERGENCE; GYROSCOPE-002 and SIGHTLINE frozen; VELOCITY 007.x, COUTURE and #57 untouched; no rejected optical experiment reactivated; no whole-branch merges; no production changes",
+      "permitted": "requalification, ledger and evidence records, canonical preset review"
+    }
   },
-  "next": "Physical contextual release comparison; prior gesture retained in historical git; qualify new path and events.",
+  "next": "Operator review of the HOVERBONE canonical preset (step 4) before adoption. ESCAPE requires distinguishing conservative envelope rejection from confirmed articulated intersection before any mechanical change; monotonically decreasing crossing counts are not admission.",
   "comparisons": {
     "precision": {
       "mode": "marrow",
@@ -612,6 +908,16 @@
       "instrument": "embodiment",
       "feedback": "calibrated",
       "runtimeCheckpoint": "9219d644bbcf7ba54c3cd656a2a0d78dcd231a62",
+      "physicalPreference": "pending"
+    },
+    "symbiosisII": {
+      "yokeAuthority": "symbiosis2",
+      "runtimeCheckpoint": "b4d047307d9a5088da2b9eb5f64a26cd14ed0e3e",
+      "physicalPreference": "pending"
+    },
+    "fluxResonance": {
+      "fluxPresentation": "resonance",
+      "runtimeCheckpoint": "1584ca8",
       "physicalPreference": "pending"
     }
   }
