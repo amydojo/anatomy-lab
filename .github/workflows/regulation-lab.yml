@@ -1,0 +1,72 @@
+name: HOVER BONE regulation lab (offline, research lane)
+
+# Isolated research-lane workflow. Not the CONVERGENCE controlled product gate and
+# not a promotion path. It runs only on this branch and only when tagged.
+on:
+  push:
+    branches: ['research/hoverbone-regulation-001']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: regulation-lab-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  native-closure:
+    # Qualification closure: existing YOKE / FLUX / TELEKINESIS / SYMBIOSIS checks that no
+    # workflow runs, executed unchanged on the exact b4d0473 runtime and test tree.
+    if: contains(github.event.head_commit.message, '[closure native]')
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.0-noble
+    timeout-minutes: 45
+    steps:
+      - name: Install git LFS before source checkout
+        run: apt-get update -qq && apt-get install -y -qq git-lfs
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          lfs: true
+      - name: Verify runtime and test tree equals b4d0473
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git diff --exit-code --stat b4d047307d9a5088da2b9eb5f64a26cd14ed0e3e HEAD -- assets atlas play nexus experiments tests playwright.config.mjs package.json package-lock.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Unit (YOKE, FLUX, SYMBIOSIS II)
+        run: node --test tests/marrow-yoke.test.mjs tests/marrow-flux-plasma.test.mjs tests/marrow-flux-resonance.test.mjs tests/marrow-symbiosis-ii.test.mjs
+      - if: ${{ !cancelled() }}
+        run: npx playwright test tests/yoke-physical-acceptance.spec.mjs --project=chromium-mobile --workers=1 --retries=0
+      - if: ${{ !cancelled() }}
+        run: npx playwright test tests/yoke-reintegration-native.spec.mjs --project=chromium-mobile --workers=1 --retries=0
+      - if: ${{ !cancelled() }}
+        run: npx playwright test tests/yoke-vector-native.spec.mjs --project=chromium-mobile --workers=1 --retries=0
+      - if: ${{ !cancelled() }}
+        run: npx playwright test tests/yoke-tether-native.spec.mjs --project=chromium-mobile --workers=1 --retries=0
+      - if: ${{ !cancelled() }}
+        run: npx playwright test tests/yoke-symbiosis-native.spec.mjs --project=chromium-mobile --workers=1 --retries=0
+      - if: ${{ !cancelled() }}
+        run: npx playwright test tests/yoke-symbiosis-ii-native.spec.mjs --project=chromium-mobile --workers=1 --retries=0
+      - if: ${{ !cancelled() }}
+        run: npx playwright test tests/flux-force-native.spec.mjs --project=chromium-mobile --workers=1 --retries=0
+      - if: ${{ !cancelled() }}
+        run: npx playwright test tests/flux-plasma-native.spec.mjs --project=chromium-mobile --workers=1 --retries=0
+      - if: ${{ !cancelled() }}
+        run: npx playwright test tests/flux-resonance-native.spec.mjs --project=chromium-mobile --workers=1 --retries=0
+      - if: ${{ !cancelled() }}
+        run: npx playwright test tests/flux-resonance-optical.spec.mjs --project=chromium-mobile --workers=1 --retries=0
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-closure-${{ github.sha }}
+          path: |
+            test-results
+            playwright-report
+          if-no-files-found: ignore
+          retention-days: 90
