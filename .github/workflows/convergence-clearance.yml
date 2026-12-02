@@ -1,7 +1,7 @@
 name: CONVERGENCE controlled product gate
 on:
   push:
-    branches: ['research/marrow-convergence-001']
+    branches: ['research/marrow-convergence-001', 'review/hoverbone-preset-001']
     paths:
       - 'assets/atlas/marrow*.js'
       - 'assets/atlas/atlas-controller.js'
@@ -50,10 +50,10 @@ jobs:
         with:
           node-version: '22'
       - run: |
-          node --test tests/marrow-profile.test.mjs tests/marrow-recoil.test.mjs tests/marrow-tangent.test.mjs tests/marrow-calm.test.mjs tests/marrow-anchor.test.mjs tests/marrow-fluidity.test.mjs tests/marrow-intention.test.mjs
+          node --test tests/marrow-profile.test.mjs tests/marrow-recoil.test.mjs tests/marrow-tangent.test.mjs tests/marrow-calm.test.mjs tests/marrow-anchor.test.mjs tests/marrow-fluidity.test.mjs tests/marrow-intention.test.mjs tests/marrow-preset.test.mjs
           echo 'e64ef983520090af7b07b2e3f67e6fc365a615b17d5ba457faf2039f3920fb66  experiments/hairpin/vector/velocity/generated/VECTOR-005-VELOCITY-20000.glb' | sha256sum -c -
   browser:
-    if: contains(github.event.head_commit.message, '[qualify convergence]') || contains(github.event.head_commit.message, '[qualify fluidity]') || contains(github.event.head_commit.message, '[qualify intention]') || contains(github.event.head_commit.message, '[qualify remount]') || contains(github.event.head_commit.message, '[qualify instrument]') || contains(github.event.head_commit.message, '[qualify lookahead]') || contains(github.event.head_commit.message, '[qualify combined instrument]') || contains(github.event.head_commit.message, '[qualify rhythm]') || contains(github.event.head_commit.message, '[qualify linkage]') || contains(github.event.head_commit.message, '[qualify embodiment]') || contains(github.event.head_commit.message, '[qualify calibration feedback]') || contains(github.event.head_commit.message, '[qualify native touch]') || contains(github.event.head_commit.message, '[qualify impulse playable]')
+    if: contains(github.event.head_commit.message, '[qualify convergence]') || contains(github.event.head_commit.message, '[qualify fluidity]') || contains(github.event.head_commit.message, '[qualify intention]') || contains(github.event.head_commit.message, '[qualify remount]') || contains(github.event.head_commit.message, '[qualify instrument]') || contains(github.event.head_commit.message, '[qualify lookahead]') || contains(github.event.head_commit.message, '[qualify combined instrument]') || contains(github.event.head_commit.message, '[qualify rhythm]') || contains(github.event.head_commit.message, '[qualify linkage]') || contains(github.event.head_commit.message, '[qualify embodiment]') || contains(github.event.head_commit.message, '[qualify calibration feedback]') || contains(github.event.head_commit.message, '[qualify native touch]') || contains(github.event.head_commit.message, '[qualify impulse playable]') || contains(github.event.head_commit.message, '[qualify preset]')
     needs: unit
     runs-on: ubuntu-latest
     container:
@@ -104,6 +104,8 @@ jobs:
         run: npx playwright test tests/marrow-instrument.spec.mjs --project=${{ matrix.project }} --workers=1 --retries=0
       - if: contains(github.event.head_commit.message, '[qualify remount]')
         run: npx playwright test tests/marrow-remount.spec.mjs --project=${{ matrix.project }} --workers=1 --retries=0
+      - if: contains(github.event.head_commit.message, '[qualify preset]')
+        run: npx playwright test tests/marrow-preset.spec.mjs --project=${{ matrix.project }} --workers=1 --retries=0
       - if: always()
         uses: actions/upload-artifact@v4
         with:
