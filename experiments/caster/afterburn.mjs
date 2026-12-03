@@ -83,6 +83,9 @@ function caster(trail,rake,i){
  const m=mesh(i?'TAIL_CASTER':'NOSE_CASTER');
  tube(m,5,0,.091,0,.036,.031,.030,24);
  tube(m,2,0,.076,0,.052,.052,.012,28,.030);
+ // Visible upper bearing: seated above the shell, coaxial with the actual caster pivot.
+ tube(m,5,0,.151,0,.039,.039,.008,28);
+ tube(m,2,0,.157,0,.016,.016,.009,24);
  // y=0.105 is the fixed bearing interface; steering remains from contacts().
  const lo=-trail-.018,hi=.020;
  for(const s of [-1,1])box(m,2,lo,hi,.049,.063,s*.024-.005,s*.024+.005,.002);
@@ -90,9 +93,9 @@ function caster(trail,rake,i){
  return m
 }
 function segments(i){const m=mesh(i?'TAIL_SEGMENT_RING':'NOSE_SEGMENT_RING');
- for(let j=0;j<8;j++)tube(m,j%2?2:(i?4:3),0,.084,0,.052,.051,.005,4,.043,j*TAU/8+.08,(j+1)*TAU/8-.08);return m}
+ for(let j=0;j<8;j++)tube(m,j%2?2:(i?4:3),0,.157,0,.045,.044,.005,4,.036,j*TAU/8+.08,(j+1)*TAU/8-.08);return m}
 function wheel(i){const m=mesh(i?'TAIL_WHEEL':'NOSE_WHEEL');
- tube(m,6,0,0,0,.033,.033,.026,24,0,0,TAU,'z');
+ tube(m,6,0,0,0,.035,.035,.026,24,0,0,TAU,'z');
  for(const s of [-1,1]){
   tube(m,5,0,0,s*.015,.026,.027,.004,24,0,0,TAU,'z');
   tube(m,2,0,0,s*.018,.012,.012,.004,20,0,0,TAU,'z');
