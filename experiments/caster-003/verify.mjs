@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import * as P from './physics.mjs';
+import * as O from '../caster-002/physics.mjs';
+import * as L from './lever.mjs';
+import * as R from './recording.mjs';
+const test=(P,O,L,R)=>{const assert=(x,msg)=>{if(!x)throw Error(msg)},q=P.PRESETS.GLIDE;const a=P.createPlant(q),b=O.createPlant(O.PRESETS.GLIDE);for(let i=0;i<2400;i++){const u=Math.sin(i/60);P.step(a,[u,-u],1/240,[i<1800,i<1800]);O.step(b,[u,-u],1/240,[i<1800,i<1800]);}assert(JSON.stringify(a)===JSON.stringify(b),"baseline mismatch");
+const g=L.gripAt(.2,-.1,.27);assert(Math.abs(L.leverTorque(g,.2,-.1,.27,q))<1e-12,"grab impulse");
+const center=L.gripAt(0,0,0),outer=L.gripAt(0,-.5,0);let tc=L.leverTorque(center,.15,0,0,q),to=L.leverTorque(outer,.15,-.5,0,q);assert(to>tc&&tc>0,"leverage");
+const m=P.createPlant(q),r=R.makeRecording(m,"GLIDE",240),grips=[center,center];for(let i=0;i<3360;i++){const active=[i<2880,i<2880],x=.64*Math.sin(2*Math.PI*.7*i/240),thumbs=[[x,0],[-x,0]],t=active.map((v,j)=>v?L.leverTorque(grips[j],...thumbs[j],m.s.theta[j],m.p):0);P.step(m,[0,0],1/240,active,t);R.appendFrame(r,1/240,[0,0],active,m,thumbs,t);}assert(R.validateRecording(r),"recording invalid");const replay=R.restore(r);for(let i=0;i<r.frames.length;i++)R.applyFrame(replay,r,i);assert(JSON.stringify(replay)===JSON.stringify(m),"replay mismatch");assert(Math.abs(m.s.x)>.1,"no travel");
+const passive=P.createPlant(q);passive.s.vx=1;const initial=P.energy(passive);for(let i=0;i<480;i++)P.step(passive,[0,0],1/240,[false,false],[0,0]);assert(passive.positiveWork===0&&P.energy(passive)<=initial,"passive work");
+return {baselineExact:true,grabTorqueZero:true,centerTorque:tc,outerTorque:to,forwardTravel:m.s.x,sideTravel:m.s.y,releaseWork:passive.positiveWork,replayExact:true,frames:r.frames.length};};
+console.log(JSON.stringify(test(P,O,L,R),null,2));
