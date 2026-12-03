@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0e1012">
+<title>HOVER BONE / REINCARNATION — MAPO DOFU™</title>
+<link rel="icon" href="/favicon.svg">
+<style>
+:root{color-scheme:dark;--orange:#F9731C;--orchid:#F11F89;--ivory:#EFE7D7;--ink:#eee6d9;--dim:#8f8879;--line:rgba(239,231,215,.13);--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"SF Pro Display","Helvetica Neue",sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0e1012;color:var(--ink);overscroll-behavior:none}
+body{position:fixed;inset:0;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-family:var(--sans)}
+canvas#arena,canvas#overlay{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+canvas#overlay{pointer-events:none;z-index:4}
+.hud{position:absolute;pointer-events:none;z-index:3;text-shadow:0 1px 6px rgba(8,9,10,.85),0 0 2px rgba(8,9,10,.7)}
+.scrim{position:absolute;left:0;right:0;pointer-events:none;z-index:2}
+.scrim.top{top:0;height:calc(env(safe-area-inset-top) + 150px);background:linear-gradient(rgba(10,11,12,.62),rgba(10,11,12,0))}
+.scrim.bottom{bottom:0;height:calc(env(safe-area-inset-bottom) + 130px);background:linear-gradient(rgba(10,11,12,0),rgba(10,11,12,.5))}
+.brand{top:calc(env(safe-area-inset-top) + 14px);left:calc(env(safe-area-inset-left) + 16px);display:flex;flex-direction:column;gap:3px}
+.brand small{font:500 8.5px/1.2 var(--mono);letter-spacing:.2em;color:var(--dim)}
+.brand strong{font:800 22px/1 var(--sans);letter-spacing:-.05em;color:var(--ivory)}
+.brand strong i{font-style:normal;font-weight:300;color:var(--orange)}
+.telemetry{top:calc(env(safe-area-inset-top) + 72px);left:calc(env(safe-area-inset-left) + 16px);display:flex;gap:18px}
+.metric{display:flex;flex-direction:column;gap:3px;min-width:52px}
+.metric label{font:500 8.5px/1 var(--mono);letter-spacing:.16em;color:var(--dim)}
+.metric b{font:500 19px/1 var(--sans);font-variant-numeric:tabular-nums;color:var(--ivory)}
+.metric b em{font:400 9px var(--mono);font-style:normal;color:var(--dim);margin-left:2px}
+.metric .bar{height:2px;width:52px;background:rgba(239,231,215,.12);border-radius:1px;overflow:hidden}
+.metric .bar span{display:block;height:100%;width:0;background:#FF8E2C}
+.where{top:calc(env(safe-area-inset-top) + 120px);left:calc(env(safe-area-inset-left) + 16px);font:500 8.5px var(--mono);letter-spacing:.16em;color:rgba(239,231,215,.5);display:flex;gap:10px;align-items:center}
+#contact{color:var(--orchid);opacity:0;transition:opacity .25s}#contact.on{opacity:.9}
+.top-right{top:calc(env(safe-area-inset-top) + 12px);right:calc(env(safe-area-inset-right) + 12px);display:flex;gap:6px;pointer-events:auto}
+button{font:500 10px/1 var(--mono);letter-spacing:.12em;color:var(--ink);background:rgba(24,22,19,.82);border:1px solid var(--line);border-radius:999px;padding:10px 13px;cursor:pointer;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+button:active{background:#2a2620}
+.hint{left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 112px);text-align:center;font:500 9.5px/1.7 var(--mono);letter-spacing:.16em;color:rgba(239,231,215,.62);transition:opacity .6s ease}
+.hint.gone{opacity:0}.hint b{color:var(--orange);font-weight:500}.hint u{color:var(--orchid);text-decoration:none}
+#scope{left:50%;bottom:calc(env(safe-area-inset-bottom) + 20px);width:80px;height:80px;transform:translateX(-50%)}
+.foot{left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 6px);font:500 7.5px var(--mono);letter-spacing:.22em;color:rgba(239,231,215,.28);white-space:nowrap}
+#loader{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#0e1012;transition:opacity .7s ease}
+#loader.done{opacity:0;pointer-events:none}
+#loader strong{font:800 26px/1 var(--sans);letter-spacing:-.05em;color:var(--ivory)}#loader strong i{font-style:normal;font-weight:300;color:var(--orange)}
+#loader small{font:500 9px var(--mono);letter-spacing:.2em;color:var(--dim)}
+#loadState{font:500 10px var(--mono);letter-spacing:.12em;color:var(--orange);max-width:80vw;text-align:center}
+@media (max-width:360px){#perf{display:none}}
+@media (orientation:portrait){.top-right{top:calc(env(safe-area-inset-top) + 112px)}}
+</style>
+</head>
+<body>
+<canvas id="arena" aria-label="HOVER BONE riding arena on the femur. Left thumb drives the tail deck, right thumb the nose deck."></canvas>
+<canvas id="overlay" aria-hidden="true"></canvas>
+<div class="scrim top"></div><div class="scrim bottom"></div>
+
+<div class="hud brand">
+  <small>MAPO DOFU™ INDUSTRIES</small>
+  <strong>HOVER BONE <i>/ REINCARNATION</i></strong>
+  <small>CASTER INSTRUMENT · ANATOMICAL TERRAIN · VECTOR BODY</small>
+</div>
+<div class="hud telemetry">
+  <div class="metric"><label>SPEED</label><b id="tSpeed">0.00<em>m/s</em></b></div>
+  <div class="metric"><label>RIDDEN</label><b id="tDist">0.0<em>m</em></b></div>
+  <div class="metric"><label>LINK</label><b id="tLink">0.0<em>J</em></b><div class="bar"><span id="tLinkBar"></span></div></div>
+</div>
+<div class="hud where"><span id="terrain">—</span><span id="contact">● CONTACT</span></div>
+<div class="hud top-right"><button id="camBtn" aria-label="Cycle camera">CINEMA</button><button id="resetBtn" aria-label="Respawn on the femur">RESPAWN</button></div>
+<div class="hud hint" id="hint"><u>LEFT THUMB · TAIL</u>&nbsp;&nbsp;&nbsp;<b>RIGHT THUMB · NOSE</b><br>DRAG UP AND DOWN · LET GO TO COAST</div>
+<canvas class="hud" id="scope" width="160" height="160" aria-hidden="true"></canvas>
+<div class="hud foot" id="perf">RIDER 002 · 240 HZ</div>
+
+<div id="loader"><small>MAPO DOFU™ INDUSTRIES</small><strong>HOVER BONE <i>/ REINCARNATION</i></strong><div id="loadState">Loading legacy contact</div></div>
+
+<!-- Existing qualified HOVER BONE modules, loaded read-only -->
+<script src="/assets/atlas/vhf-source.js"></script>
+<script src="/assets/atlas/marrow-ride.js"></script>
+<script src="/assets/atlas/marrow-surface.js"></script>
+<script src="/assets/atlas/marrow.js"></script>
+<script type="module" src="./app.mjs"></script>
+</body>
+</html>
