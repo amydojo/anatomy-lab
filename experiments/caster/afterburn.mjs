@@ -66,7 +66,8 @@ function central(p){
  const m=mesh('GIMBAL_SPINE');
  box(m,2,-p.hinge+.037,p.hinge-.037,.107,.132,-.020,.020,.004);
  for(const side of [-1,1]){
-  box(m,5,side*p.hinge-.037,side*p.hinge+.037,.112,.130,-.018,.018,.004);
+  const outer=side*p.hinge,inner=side*(p.hinge-.037);
+  box(m,5,Math.min(inner,outer),Math.max(inner,outer),.112,.130,-.018,.018,.004);
   tube(m,2,side*p.hinge,.127,0,.027,.025,.027,20);
   tube(m,5,side*p.hinge,.142,0,.012,.012,.006,16);
  }
@@ -156,7 +157,7 @@ export function createRenderer(){
  const half=Math.ceil((p.hinge+p.reach+p.trail+.25)*S),size=2*half,px=Math.ceil(size*dpr);
  if(canvas.width!==px||canvas.height!==px){canvas.width=canvas.height=px}
  gl.viewport(0,0,px,px);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.useProgram(program);
- const ca=Math.cos(cam.h),sa=Math.sin(cam.h);gl.uniform4f(u[1],q[0],q[1],ca,sa);gl.uniform3f(u[2],S/half,S/half,0);
+ const ca=Math.cos(cam.h),sa=Math.sin(cam.h);gl.uniform3f(u[2],S/half,S/half,0);
  // Center world transforms to avoid loss of precision on long rides.
  const mats=worldMatrices(poses(p,[0,0,q[2],q[3],q[4]],cs,spin,tension));gl.uniform4f(u[1],0,0,ca,sa);
  for(let i=0;i<gpu.length;i++){gl.uniformMatrix4fv(u[0],false,mats[i]);gl.bindVertexArray(gpu[i].vao);gl.drawArrays(gl.TRIANGLES,0,gpu[i].count)}
