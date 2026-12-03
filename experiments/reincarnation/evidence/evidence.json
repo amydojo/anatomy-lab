@@ -1,0 +1,213 @@
+{
+ "generated": "2026-12-03T05:37:25.084Z",
+ "integrationHz": 240,
+ "scale": {
+  "auPerMetre": 0.08503238664673643,
+  "vectorSkin": 0.554559043348281
+ },
+ "checks": {
+  "isolation": {
+   "plantMatchesPR69": true,
+   "legacyUnchanged": {
+    "assets/atlas/vhf-source.js": true,
+    "assets/atlas/marrow-ride.js": true,
+    "assets/atlas/marrow-surface.js": true,
+    "assets/atlas/marrow.js": true
+   },
+   "rider002": {
+    "ratio": 120,
+    "longitudinal": 4.5,
+    "linkStiffness": 40,
+    "linkDamping": 4.7,
+    "rake": 20,
+    "trail": 0.14,
+    "reach": 0.12,
+    "maxDeck": 35,
+    "sensitivity": 1.05,
+    "torqueLimit": 101,
+    "stanceStiffness": 5,
+    "mass": 33
+   }
+  },
+  "identity": {
+   "seconds": 20,
+   "maxStateDifference": 0,
+   "ledgerEqual": true
+  },
+  "flat": {
+   "seconds": 10,
+   "planarDisplacement": 36.99767930576496,
+   "slabDisplacement": 36.99767930576496,
+   "displacementRelError": 0,
+   "maxSpeedError": 1.7319479184152442e-14,
+   "rejected": 0
+  },
+  "femur": {
+   "spawn": {
+    "id": "vhf-left-bone-femur",
+    "source": "anterior-crest",
+    "normal": [
+     0.019518294094005233,
+     0.9997947733424407,
+     0.005426545199092237
+    ]
+   },
+   "triangles": 91886,
+   "bundle": "vhf-left-bone.glb"
+  },
+  "straight": {
+   "seconds": 20,
+   "ridden": 79.32331015719447,
+   "planarDistance": 78.67499746395885,
+   "speedTrace": [
+    [
+     0.5,
+     1.549,
+     1.549
+    ],
+    [
+     1,
+     2.473,
+     2.47
+    ],
+    [
+     1.5,
+     3.015,
+     3.018
+    ],
+    [
+     2,
+     3.344,
+     3.355
+    ],
+    [
+     2.5,
+     3.571,
+     3.574
+    ],
+    [
+     3,
+     3.724,
+     3.722
+    ],
+    [
+     3.5,
+     3.822,
+     3.823
+    ],
+    [
+     4,
+     3.888,
+     3.893
+    ],
+    [
+     4.5,
+     3.97,
+     3.942
+    ],
+    [
+     5,
+     4.016,
+     3.976
+    ],
+    [
+     5.5,
+     4.049,
+     4
+    ],
+    [
+     6,
+     4.069,
+     4.018
+    ],
+    [
+     6.5,
+     4.066,
+     4.03
+    ],
+    [
+     7,
+     4.064,
+     4.038
+    ],
+    [
+     7.5,
+     4.099,
+     4.045
+    ],
+    [
+     8,
+     4.126,
+     4.049
+    ]
+   ],
+   "maxSpeedRelErrFirst8s": 0.01901704124475178,
+   "rejected": 0,
+   "held": 0,
+   "hoverErrorMean": 1.0901652844341747e-17,
+   "riderWork": 7619.626615315932,
+   "impact": 0,
+   "closure": -0.08175442788888176,
+   "closureFraction": 0.000010729453294279562,
+   "cpuMsPerSimSecond": 36.2998509
+  },
+  "steering": [
+   {
+    "seed": 7,
+    "ridden": 286.60056654321824,
+    "meanSpeed": 3.1844507393690913,
+    "heldFraction": 0,
+    "rejected": 4,
+    "pinned": 0,
+    "impact": 115.99313293627726,
+    "riderWork": 22640.24686028335,
+    "closure": 0.24273745305966088,
+    "intrusionAtEnd": -1,
+    "cpuMsPerSimSecond": 31.58375417777778
+   },
+   {
+    "seed": 11,
+    "ridden": 305.27454102233935,
+    "meanSpeed": 3.3919393446926596,
+    "heldFraction": 0,
+    "rejected": 368,
+    "pinned": 46,
+    "impact": 80.81622372912304,
+    "riderWork": 24914.775563884632,
+    "closure": -0.1436025098714424,
+    "intrusionAtEnd": -1,
+    "cpuMsPerSimSecond": 32.295764677777775
+   },
+   {
+    "seed": 23,
+    "ridden": 325.1592902701912,
+    "meanSpeed": 3.6128810030021246,
+    "heldFraction": 0,
+    "rejected": 1,
+    "pinned": 0,
+    "impact": 62.78932425970902,
+    "riderWork": 27216.304761530766,
+    "closure": -0.03182477480709167,
+    "intrusionAtEnd": -1,
+    "cpuMsPerSimSecond": 30.26231266666667
+   }
+  ],
+  "wall": {
+   "wallZ": 0.12,
+   "firstBlock": {
+    "t": 0.9291666666666646,
+    "speedBefore": 1.9187587113787963
+   },
+   "worstIntrusionBeyondSkim": -1,
+   "frontHingeZ": -0.5046502419958694,
+   "rejected": 33,
+   "resolved": 33,
+   "pinned": 0,
+   "held": 0,
+   "impact": 104.88931632344014,
+   "riderWork": 3136.878898882653,
+   "closure": -0.690311376142688,
+   "closureFraction": 0.00022006312592704003
+  }
+ }
+}
