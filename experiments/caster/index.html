@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f1214">
+<title>CASTER 001 — MAPO DOFU™ Experimental Mechanics</title>
+<link rel="icon" href="/favicon.svg">
+<style>
+:root{
+  color-scheme:dark;
+  --petrol:#1C486A;--obsidian:#292D34;--titanium:#424750;--orange:#F9731C;--orchid:#F11F89;
+  --silver:#C7CBD3;--ivory:#EFE7D7;--amber:#FF8E2C;--shell:#181613;--ink:#eee6d9;--dim:#8f8879;
+  --line:rgba(239,231,215,.13);
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:system-ui,-apple-system,"SF Pro Display","Helvetica Neue",sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0f1214;color:var(--ink);overscroll-behavior:none}
+body{position:fixed;inset:0;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-family:var(--sans)}
+canvas#arena{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hud{position:absolute;pointer-events:none;z-index:3}
+.brand{top:calc(env(safe-area-inset-top) + 14px);left:calc(env(safe-area-inset-left) + 16px);display:flex;flex-direction:column;gap:3px}
+.brand small{font:500 8.5px/1.2 var(--mono);letter-spacing:.2em;color:var(--dim)}
+.brand strong{font:800 24px/1 var(--sans);letter-spacing:-.05em;color:var(--ivory)}
+.brand strong i{font-style:normal;font-weight:300;color:var(--orange)}
+.telemetry{top:calc(env(safe-area-inset-top) + 74px);left:calc(env(safe-area-inset-left) + 16px);display:flex;gap:18px}
+.metric{display:flex;flex-direction:column;gap:3px;min-width:52px}
+.metric label{font:500 8.5px/1 var(--mono);letter-spacing:.16em;color:var(--dim)}
+.metric b{font:500 19px/1 var(--sans);font-variant-numeric:tabular-nums;color:var(--ivory)}
+.metric b em{font:400 9px var(--mono);font-style:normal;color:var(--dim);margin-left:2px}
+.metric .bar{height:2px;width:52px;background:rgba(239,231,215,.12);border-radius:1px;overflow:hidden}
+.metric .bar span{display:block;height:100%;width:0;background:var(--amber)}
+.top-right{top:calc(env(safe-area-inset-top) + 12px);right:calc(env(safe-area-inset-right) + 12px);display:flex;gap:6px;pointer-events:auto}
+button{font:500 10px/1 var(--mono);letter-spacing:.12em;color:var(--ink);background:rgba(24,22,19,.82);border:1px solid var(--line);border-radius:999px;padding:10px 13px;cursor:pointer;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+button:active{background:#2a2620}
+button.on{background:var(--ivory);color:#141210;border-color:var(--ivory)}
+#presetChip{max-width:44vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hint{left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 112px);text-align:center;font:500 9.5px/1.7 var(--mono);letter-spacing:.16em;color:rgba(239,231,215,.62);transition:opacity .6s ease}
+.hint.gone{opacity:0}
+.hint b{color:var(--orange);font-weight:500}.hint u{color:var(--orchid);text-decoration:none}
+#scope{left:50%;bottom:calc(env(safe-area-inset-bottom) + 20px);width:80px;height:80px;transform:translateX(-50%)}
+@media (max-width:360px){#presetChip{display:none}}
+.foot{left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 6px);font:500 7.5px var(--mono);letter-spacing:.22em;color:rgba(239,231,215,.28);white-space:nowrap}
+/* tuning sheet */
+.sheet{position:absolute;z-index:10;left:0;right:0;bottom:0;max-height:78%;background:rgba(24,22,19,.96);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-top:1px solid var(--line);border-radius:18px 18px 0 0;transform:translateY(105%);transition:transform .28s cubic-bezier(.2,.8,.2,1);overflow-y:auto;touch-action:pan-y;padding:14px 18px calc(env(safe-area-inset-bottom) + 18px);user-select:none}
+.sheet.open{transform:none}
+@media (min-width:760px){.sheet{left:auto;right:12px;bottom:12px;top:12px;width:380px;max-height:none;border-radius:16px;border:1px solid var(--line);transform:translateX(110%)}.sheet.open{transform:none}}
+.sheet header{display:flex;justify-content:space-between;align-items:center;position:sticky;top:-14px;background:rgba(24,22,19,.98);padding:6px 0 10px;margin-top:-6px;z-index:1}
+.sheet h2{font:600 13px var(--sans);letter-spacing:.02em;margin:0;color:var(--ivory)}
+.sheet h3{font:500 9px var(--mono);letter-spacing:.2em;color:var(--dim);margin:20px 0 8px;font-weight:500}
+.presets{display:flex;flex-wrap:wrap;gap:6px}
+.presets button{padding:9px 11px}
+.presetNote{font:400 10.5px/1.5 var(--mono);color:var(--dim);margin:8px 0 0}
+.row{margin:12px 0}
+.row .lab{display:flex;justify-content:space-between;font:500 10.5px var(--mono);letter-spacing:.04em;color:#cfc6b6}
+.row output{color:var(--orange);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;margin:8px 0 0;accent-color:var(--orange);touch-action:pan-x;height:24px}
+.ledger{display:grid;grid-template-columns:1fr auto;gap:5px 10px;font:500 10.5px var(--mono);color:#b9b0a1}
+.ledger span:nth-child(2n){color:var(--ivory);text-align:right;font-variant-numeric:tabular-nums}
+.ledger .sub{padding-left:10px;color:#8f8879}
+.ledger .sum{border-top:1px solid var(--line);padding-top:6px}
+.toggles{display:flex;gap:6px;flex-wrap:wrap}
+.note{font:400 10px/1.6 var(--mono);color:var(--dim);margin:14px 0 0}
+</style>
+</head>
+<body>
+<canvas id="arena" aria-label="CASTER riding arena. Left thumb moves the tail deck, right thumb moves the nose deck."></canvas>
+
+<div class="hud brand">
+  <small>MAPO DOFU™ INDUSTRIES</small>
+  <strong>CASTER <i>001</i></strong>
+  <small>HOVER BONE · EXPERIMENTAL MECHANICS</small>
+</div>
+
+<div class="hud telemetry" aria-live="off">
+  <div class="metric"><label>SPEED</label><b id="tSpeed">0.00<em>m/s</em></b></div>
+  <div class="metric"><label>RIDDEN</label><b id="tDist">0.0<em>m</em></b></div>
+  <div class="metric"><label>LINK</label><b id="tLink">0.0<em>J</em></b><div class="bar"><span id="tLinkBar"></span></div></div>
+</div>
+
+<div class="hud top-right">
+  <button id="presetChip" aria-label="Open tuning">CASTER 5:1</button>
+  <button id="tuneBtn" aria-label="Open mechanical tuning">TUNE</button>
+</div>
+
+<div class="hud hint" id="hint">
+  <u>LEFT THUMB · TAIL</u>&nbsp;&nbsp;&nbsp;<b>RIGHT THUMB · NOSE</b><br>
+  DRAG UP AND DOWN · LET GO TO COAST
+</div>
+<canvas class="hud" id="scope" width="160" height="160" aria-hidden="true"></canvas>
+<div class="hud foot">CASTER · ISOLATED LAB · NO ANATOMY · NO THRUST</div>
+
+<section class="sheet" id="sheet" aria-label="Mechanical tuning">
+  <header><h2>Mechanical plant</h2><button id="closeBtn">CLOSE</button></header>
+  <h3>PRESET</h3>
+  <div class="presets" id="presets"></div>
+  <p class="presetNote" id="presetNote"></p>
+  <h3>CONSTRAINTS</h3>
+  <div id="sliders"></div>
+  <h3>INTEGRATION</h3>
+  <div class="toggles"><button id="hz120">120 HZ</button><button id="hz240">240 HZ</button><button id="forcesBtn">CONTACT FORCES</button></div>
+  <p class="note" id="perf">—</p>
+  <h3>ENERGY LEDGER · THIS RIDE</h3>
+  <div class="ledger" id="ledger"></div>
+  <div class="toggles" style="margin-top:14px"><button id="resetRide">RESET RIDE</button><button id="resetParams">RESET PRESET</button></div>
+  <p class="note">Planar plant: rider gimbal + two articulated decks, raked trailing casters, linear directional resistance, elastic torsion linkage. Thumbs drive bounded torque toward a deck angle; they never set a speed. Nothing in the plant pushes the board forward. Propulsion is whatever the geometry and resistance make of your movement. Desktop: W/S tail, ↑/↓ nose.</p>
+</section>
+
+<script type="module" src="./arena.mjs"></script>
+</body>
+</html>

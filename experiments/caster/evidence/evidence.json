@@ -1,0 +1,583 @@
+{
+ "generated": "2026-12-03T02:46:51.221Z",
+ "integrationHz": 240,
+ "preset": {
+  "mass": 45,
+  "riderInertia": 0.25,
+  "deckInertia": 0.3,
+  "hinge": 0.2,
+  "reach": 0.42,
+  "trail": 0.12,
+  "rake": 25,
+  "longitudinal": 5,
+  "ratio": 5,
+  "linkStiffness": 45,
+  "linkDamping": 1.2,
+  "stanceStiffness": 5,
+  "stanceDamping": 0.6,
+  "drive": 240,
+  "driveDamping": 4,
+  "torqueLimit": 45,
+  "sensitivity": 1,
+  "maxDeck": 21,
+  "stopMargin": 6,
+  "stopStiffness": 900,
+  "stopDamping": 6
+ },
+ "checks": {
+  "passive": {
+   "fromRest": {
+    "displacement": 0,
+    "energy": 0,
+    "work": 0
+   },
+   "woundUp": {
+    "initialElastic": 12.761946801964157,
+    "peakEnergy": 12.761946801964157,
+    "finalEnergy": 0.00046856798611249887,
+    "energyRiseSteps": 0,
+    "displacement": 0.18586599729931064,
+    "closure": 2.5082158572331537e-12
+   },
+   "coasting": {
+    "initialKinetic": 90,
+    "peakEnergy": 90,
+    "energyRiseSteps": 0,
+    "speedAfter10s": 0.21695900296851592,
+    "distance": 8.023684486642123
+   }
+  },
+  "actuation": {
+   "gait": "2 Hz, front leads rear by 120°, full stroke",
+   "seconds": 20,
+   "displacement": 15.244214532323596,
+   "finalForwardSpeed": 0.8442130338145933,
+   "headingChangeDeg": -11.767639629769114,
+   "riderWork": 1510.2194433295035,
+   "kinetic": 19.08397865807214,
+   "elastic": 3.7564534684338193,
+   "dissipated": 1487.2602500812372,
+   "losses": {
+    "rolling": 307.42513091066667,
+    "lateralScrub": 587.821019468171,
+    "linkage": 413.32060393110544,
+    "stance": 178.6934957712943,
+    "stops": 0
+   },
+   "closure": 0.11876112176037168,
+   "closureFraction": 0.00007863832126180624,
+   "speedTrace": [
+    [
+     0.004,
+     0
+    ],
+    [
+     0.504,
+     0.0962
+    ],
+    [
+     1.004,
+     0.2256
+    ],
+    [
+     1.504,
+     0.3319
+    ],
+    [
+     2.004,
+     0.4196
+    ],
+    [
+     2.504,
+     0.4919
+    ],
+    [
+     3.004,
+     0.5517
+    ],
+    [
+     3.504,
+     0.6012
+    ],
+    [
+     4.004,
+     0.6422
+    ],
+    [
+     4.504,
+     0.6762
+    ],
+    [
+     5.004,
+     0.7044
+    ],
+    [
+     5.504,
+     0.7278
+    ],
+    [
+     6.004,
+     0.7472
+    ],
+    [
+     6.504,
+     0.7634
+    ],
+    [
+     7.004,
+     0.7768
+    ],
+    [
+     7.504,
+     0.7879
+    ],
+    [
+     8.004,
+     0.7972
+    ],
+    [
+     8.504,
+     0.8049
+    ],
+    [
+     9.004,
+     0.8113
+    ],
+    [
+     9.504,
+     0.8167
+    ],
+    [
+     10.004,
+     0.8211
+    ],
+    [
+     10.504,
+     0.8248
+    ],
+    [
+     11.004,
+     0.8279
+    ],
+    [
+     11.504,
+     0.8304
+    ],
+    [
+     12.004,
+     0.8326
+    ],
+    [
+     12.504,
+     0.8343
+    ],
+    [
+     13.004,
+     0.8358
+    ],
+    [
+     13.504,
+     0.837
+    ],
+    [
+     14.004,
+     0.838
+    ],
+    [
+     14.504,
+     0.8389
+    ],
+    [
+     15.004,
+     0.8396
+    ],
+    [
+     15.504,
+     0.8402
+    ],
+    [
+     16.004,
+     0.8407
+    ],
+    [
+     16.504,
+     0.8411
+    ],
+    [
+     17.004,
+     0.8414
+    ],
+    [
+     17.504,
+     0.8417
+    ],
+    [
+     18.004,
+     0.8419
+    ],
+    [
+     18.504,
+     0.8421
+    ],
+    [
+     19.004,
+     0.8423
+    ],
+    [
+     19.504,
+     0.8424
+    ]
+   ]
+  },
+  "phase": {
+   "frequencyHz": 2,
+   "meanForwardSpeedByPhase": [
+    [
+     0,
+     -0.0343
+    ],
+    [
+     15,
+     0.085
+    ],
+    [
+     30,
+     0.2188
+    ],
+    [
+     45,
+     0.3601
+    ],
+    [
+     60,
+     0.5001
+    ],
+    [
+     75,
+     0.6285
+    ],
+    [
+     90,
+     0.7342
+    ],
+    [
+     105,
+     0.8063
+    ],
+    [
+     120,
+     0.8363
+    ],
+    [
+     135,
+     0.8193
+    ],
+    [
+     150,
+     0.7558
+    ],
+    [
+     165,
+     0.6513
+    ],
+    [
+     180,
+     0.5155
+    ],
+    [
+     195,
+     0.3609
+    ],
+    [
+     210,
+     0.202
+    ],
+    [
+     225,
+     0.0529
+    ],
+    [
+     240,
+     -0.075
+    ],
+    [
+     255,
+     -0.1744
+    ],
+    [
+     270,
+     -0.2424
+    ],
+    [
+     285,
+     -0.2787
+    ],
+    [
+     300,
+     -0.2845
+    ],
+    [
+     315,
+     -0.2611
+    ],
+    [
+     330,
+     -0.2103
+    ],
+    [
+     345,
+     -0.1339
+    ]
+   ],
+   "best": [
+    120,
+    0.8363
+   ],
+   "worst": [
+    300,
+    -0.2845
+   ]
+  },
+  "resistance": {
+   "rows": [
+    {
+     "ratio": 1,
+     "bestPhase": 150,
+     "meanForwardSpeed": 0.008277666126684404
+    },
+    {
+     "ratio": 1.5,
+     "bestPhase": 120,
+     "meanForwardSpeed": 0.13915296204443248
+    },
+    {
+     "ratio": 2,
+     "bestPhase": 120,
+     "meanForwardSpeed": 0.2661549546358806
+    },
+    {
+     "ratio": 3,
+     "bestPhase": 120,
+     "meanForwardSpeed": 0.4929202239476742
+    },
+    {
+     "ratio": 5,
+     "bestPhase": 120,
+     "meanForwardSpeed": 0.8362968218051667
+    },
+    {
+     "ratio": 10,
+     "bestPhase": 120,
+     "meanForwardSpeed": 1.327555663562409
+    },
+    {
+     "ratio": 20,
+     "bestPhase": 120,
+     "meanForwardSpeed": 1.7645763081455514
+    },
+    {
+     "ratio": 40,
+     "bestPhase": 120,
+     "meanForwardSpeed": 2.040723055056498
+    }
+   ],
+   "isotropicVsFiveToOne": 0.00989800022056387
+  },
+  "release": {
+   "speedAtRelease": 0.8341912866550858,
+   "coastDistance": 3.706227639052828,
+   "speedAfter12s": 0.061597693037718684,
+   "deckAngleAfter12sDeg": [
+    0.00006809164434410186,
+    0.00007443965615964114
+   ],
+   "largestSpeedStepPerTick": 0.001677153714908397,
+   "energyRiseSteps": 0,
+   "speedTrace": [
+    [
+     0,
+     0.8325
+    ],
+    [
+     0.5,
+     0.7826
+    ],
+    [
+     1,
+     0.7021
+    ],
+    [
+     1.5,
+     0.6296
+    ],
+    [
+     2,
+     0.5645
+    ],
+    [
+     2.5,
+     0.5059
+    ],
+    [
+     3,
+     0.4533
+    ],
+    [
+     3.5,
+     0.4059
+    ],
+    [
+     4,
+     0.3635
+    ],
+    [
+     4.5,
+     0.3254
+    ],
+    [
+     5,
+     0.2913
+    ],
+    [
+     5.5,
+     0.2607
+    ],
+    [
+     6,
+     0.2333
+    ],
+    [
+     6.5,
+     0.2088
+    ],
+    [
+     7,
+     0.1868
+    ],
+    [
+     7.5,
+     0.1672
+    ],
+    [
+     8,
+     0.1496
+    ],
+    [
+     8.5,
+     0.1339
+    ],
+    [
+     9,
+     0.1198
+    ],
+    [
+     9.5,
+     0.1072
+    ],
+    [
+     10,
+     0.096
+    ],
+    [
+     10.5,
+     0.0859
+    ],
+    [
+     11,
+     0.0768
+    ],
+    [
+     11.5,
+     0.0688
+    ]
+   ]
+  },
+  "integration": {
+   "rows": [
+    {
+     "hz": 120,
+     "displacement": 15.262046970216133,
+     "finalForwardSpeed": 0.8450202606315099,
+     "riderWork": 1501.1407927726084,
+     "closure": 0.22669687862412502,
+     "closureFraction": 0.00015101640013753519,
+     "microsecondsPerStep": 4.699799583333307,
+     "msPerSimulatedSecond": 0.5639759499999968,
+     "displacementErrorVs960Hz": 0.0020246623167920154
+    },
+    {
+     "hz": 240,
+     "displacement": 15.244214532323596,
+     "finalForwardSpeed": 0.8442130338145933,
+     "riderWork": 1510.2194433295035,
+     "closure": 0.11876112176037168,
+     "closureFraction": 0.00007863832126180624,
+     "microsecondsPerStep": 4.354366666666678,
+     "msPerSimulatedSecond": 1.0450480000000026,
+     "displacementErrorVs960Hz": 0.000853879485863455
+    },
+    {
+     "hz": 960,
+     "displacement": 15.231208915485762,
+     "finalForwardSpeed": 0.8436176785563563,
+     "riderWork": 1515.6091950588625,
+     "closure": 0.030701134870014357,
+     "closureFraction": 0.000020256630119495943,
+     "microsecondsPerStep": 2.830472343749998,
+     "msPerSimulatedSecond": 2.7172534499999985,
+     "displacementErrorVs960Hz": 0
+    }
+   ],
+   "stress": [
+    {
+     "hz": 120,
+     "finite": true,
+     "closureFraction": 0.00003366208116793004
+    },
+    {
+     "hz": 240,
+     "finite": true,
+     "closureFraction": 0.000037520477339227566
+    }
+   ]
+  }
+ },
+ "presets": [
+  {
+   "key": "caster",
+   "label": "CASTER 5:1",
+   "ratio": 5,
+   "maxDeck": 21,
+   "bestPhase": 120,
+   "meanForwardSpeed": 0.8362968218051667,
+   "coastTimeConstant": 4.5
+  },
+  {
+   "key": "grip",
+   "label": "GRIP 20:1",
+   "ratio": 20,
+   "maxDeck": 21,
+   "bestPhase": 120,
+   "meanForwardSpeed": 1.9259994282042872,
+   "coastTimeConstant": 7.5
+  },
+  {
+   "key": "isotropic",
+   "label": "ISO 1:1",
+   "ratio": 1,
+   "maxDeck": 21,
+   "bestPhase": 150,
+   "meanForwardSpeed": 0.008277666126684404,
+   "coastTimeConstant": 4.5
+  },
+  {
+   "key": "firstPass",
+   "label": "FIRST PASS",
+   "ratio": 5,
+   "maxDeck": 21,
+   "bestPhase": 120,
+   "meanForwardSpeed": 0.0732913012248053,
+   "coastTimeConstant": 5.166666666666667
+  }
+ ]
+}

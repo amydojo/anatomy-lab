@@ -1,0 +1,79 @@
+# HOVER BONE / CASTER 001
+
+**MAPO DOFU™ INDUSTRIES — Experimental Mechanics.** Movement is not commanded. It is produced.
+
+An isolated, playable mechanical instrument: two thumb-driven decks, an elastic central linkage, raked trailing casters and directional resistance. Nothing in the plant pushes the board forward. If it moves, the rider's actuation, the geometry and the resistance did it.
+
+**Play:** `/experiments/caster/` on any preview of this branch. Locally: `python3 -m http.server 4173` from the repo root, then open `http://127.0.0.1:4173/experiments/caster/`.
+
+- **Left thumb** drives the tail deck. **Right thumb** drives the nose deck. Touch anywhere in that half and drag up or down; up swings that deck's tip up on screen.
+- Lift a thumb and its actuator goes limp. The deck relaxes through its springs, and the board coasts on its own momentum.
+- The small dial plots nose articulation against tail articulation. It displays the plant's state and does nothing else: no gesture recognition, no assist.
+- **TUNE** has the presets, every exposed constraint, 120/240 Hz, contact-force vectors and a live energy ledger.
+- On desktop, `W`/`S` drive the tail and `↑`/`↓` drive the nose.
+
+## Mechanical plant — `plant.mjs`
+
+Planar multibody model with generalized coordinates `[x, y, θ, ψf, ψr]`:
+
+| Part | Model |
+|---|---|
+| Rider + gimbal | Lumped mass and yaw inertia at the centre of the linkage |
+| Decks | Two articulated bodies hinged at ±`hinge`, each with rotational inertia |
+| Linkage | Torsion spring + damper on deck-to-deck bend (`ψf − ψr`) — the elastic memory |
+| Stance | Weak spring + damper centring each deck on the rider |
+| Casters | Pivot at `reach` along each deck. Wheel heading = deck heading + `atan(sin ψ · cot rake)`. Contact sits `trail` behind the pivot. |
+| Contact | Linear viscous, directional: `cₗ` along the wheel, `ratio · cₗ` across it. Forces enter through the exact contact Jacobian. |
+| Thumbs | Bounded actuator: `τ = clamp(k(ψ_thumb − ψ) − cψ̇, ±τmax)`, applied between rider and deck. Released means `τ = 0`. |
+| End stops | Soft spring-damper stops 6° past the maximum deck angle |
+
+**Integration:** linearly implicit in every velocity-linear (dissipative) term, explicit in springs and actuation. Stiff lateral grip cannot blow up. The ledger uses step-average velocity, so kinetic-energy bookkeeping is exact and the closure error isolates elastic-integration error.
+
+**Presets** (parameters only, no propulsion terms):
+
+| Preset | Notes |
+|---|---|
+| **CASTER 5:1** | The requested starting point: 5:1 resistance, 21° decks. Default. |
+| **GRIP 20:1** | Grippier contact, freer rolling |
+| **ISO 1:1** | Control with equal resistance in every direction |
+| **FIRST PASS** | The pre-tuning 5:1 geometry, kept so you can feel it wiggle in place |
+
+## What tuning found
+
+The first 5:1 geometry made 0.07 m/s, which is wiggling in place. A geometry search held the ratio at 5:1, the decks at 21° and the linkage stiffness at 40 N·m/rad or more, and found that 5:1 can ride. The levers were:
+
+- a steep caster axis (rake 25°: more steer per articulation)
+- a long trail (0.12 m)
+- a long reach (0.42 m)
+- a floating gimbal (low rider yaw inertia)
+- heavier decks
+
+Every search converged on the same corner. Treat these values as exploratory, not optimal.
+
+At 5:1, linear viscous contact trades grip against coasting: rolling resistance is one fifth of lateral resistance by definition. This preset settles at about 0.85 m/s with a 4.5 s coast time constant. More anisotropy buys speed: GRIP 20:1 gives about 1.9 m/s.
+
+## Evidence — `evidence.mjs`, `caster.test.mjs`
+
+```sh
+node experiments/caster/evidence.mjs                  # regenerate evidence/
+node --test experiments/caster/caster.test.mjs        # 9 assertions
+```
+
+The rider input in the harness is a scripted fixture of two 2 Hz sine thumbs. The arena never uses it. Results are in [`evidence/EVIDENCE.md`](evidence/EVIDENCE.md):
+
+- **Passive:** a linkage wound to ±21° and released never gains energy, on 0 of 2,400 steps. From rest, nothing moves.
+- **Actuation:** 15.2 m in 20 s at 5:1.
+- **Phase:** 120° gives +0.84 m/s. 300° reverses at −0.28 m/s.
+- **Isotropic 1:1:** keeps 1% of the propulsion.
+- **Release:** coasts 3.7 m with no velocity discontinuity.
+- **120 vs 240 Hz:** both are within 0.2% of a 960 Hz reference. Per-step cost is about 3 µs, so 240 Hz costs about 0.7 ms per simulated second. Both rates survive every slider at its harshest. 240 Hz is the default; 120 Hz is a safe fallback for weak devices.
+
+## Model limits (stated, not hidden)
+
+- **Planar abstraction.** Deck articulation stands in for RipStik deck roll plus caster steer, and there is no 3D roll or rider balance.
+- **Contacts are viscous skids.** They are not ideal rolling constraints, and there is no Coulomb saturation.
+- **Mass placement.** Rider mass is lumped at the gimbal, and deck mass is represented by rotational inertia only.
+
+## Isolation
+
+Everything lives in `experiments/caster/`. No anatomy, SDF or gyroscope code, and no imports from the rest of the repo. CONVERGENCE, CONTACT CONTINUITY, RHYTHM, TELEKINESIS and the accepted riding experience are untouched. Draft PR only; no merge.
