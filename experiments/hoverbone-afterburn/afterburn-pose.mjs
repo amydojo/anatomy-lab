@@ -12,10 +12,11 @@
 //   · caster: at the pivot's support point; its trail points at the plant's actual contact
 //     point laid on bone, so the tread sits on the magnetic contact region
 //   · segment ring / wheel: AFTERBURN's own spin relations, driven by the plant's rolling speed
-// On curved bone the hinge-to-pivot and pivot-to-contact chords differ slightly from the
-// planar reach and trail. The rigid parts keep their accepted dimensions; the difference
-// is absorbed as a small slide of the deck along its hinge axis and is measured
-// (qualify.mjs). Contact positions are never moved. Nothing here writes to the rider or the plant.
+// On curved bone the hinge-to-pivot and pivot-to-contact chords differ from the planar
+// reach and trail. The rigid parts keep their accepted dimensions; the deck never slides
+// on its hinge (AFTERBURN's spine clearance is kept), and the difference appears as the
+// caster's carriage travel along the deck's pod slot, measured in qualify.mjs.
+// Contact positions are never moved. Nothing here writes to the rider or the plant.
 import { buildRig } from '../caster/afterburn.mjs';
 import { contacts } from '../caster/plant.mjs';
 import { SCALE, HOVER, VECTOR_DECK } from '../reincarnation/rider.mjs';
