@@ -85,7 +85,7 @@ function caster(trail,rake,i){
  tube(m,5,0,.091,0,.036,.031,.030,24);
  tube(m,2,0,.076,0,.052,.052,.012,28,.030);
  // Visible upper bearing: seated above the shell, coaxial with the actual caster pivot.
- tube(m,5,0,.151,0,.039,.039,.008,28);
+ tube(m,5,0,.151,0,.035,.035,.008,28);
  tube(m,2,0,.157,0,.016,.016,.009,24);
  // y=0.105 is the fixed bearing interface; steering remains from contacts().
  const lo=-trail-.018,hi=.020;
@@ -102,7 +102,7 @@ function wheel(i){const m=mesh(i?'TAIL_WHEEL':'NOSE_WHEEL');
   tube(m,2,0,0,s*.018,.012,.012,.004,20,0,0,TAU,'z');
  }
  // subtle machined direction marker rotates with existing contact travel
- box(m,2,-.003,.003,.014,.022,-.021,-.019,.0006);
+ box(m,2,-.003,.003,.014,.022,-.018,-.017,.0004);
  return m
 }
 export function buildRig(p){
