@@ -8,13 +8,13 @@ export function step(m,targets=[0,0],dt=1/120){const {s,p}=m;let fx=0,fy=0,tau=0
  for(let i=0;i<2;i++){
   const side=i===0?1:-1, lever=side*p.geometry/2;
   const a=s.heading+s.theta[i],tx=Math.cos(a),ty=Math.sin(a),nx=-ty,ny=tx;
-  const ax=ca*lever,ay=sa*lever;
-  const rx=ax+p.arm*Math.cos(a),ry=ay+p.arm*Math.sin(a);
-  const pvx=s.vx-s.w*ry-p.arm*Math.sin(a)*s.omega[i],pvy=s.vy+s.w*rx+p.arm*Math.cos(a)*s.omega[i];
+  const ax=ca*lever,ay=sa*lever,trail=-p.arm;
+  const rx=ax+trail*Math.cos(a),ry=ay+trail*Math.sin(a);
+  const pvx=s.vx-s.w*ry-trail*Math.sin(a)*s.omega[i],pvy=s.vy+s.w*rx+trail*Math.cos(a)*s.omega[i];
   const parallel=pvx*tx+pvy*ty, lateral=pvx*nx+pvy*ny;
   const fl=-p.longitudinal*parallel, fs=-p.longitudinal*p.ratio*lateral;
   const fxi=fl*tx+fs*nx,fyi=fl*ty+fs*ny;
-  fx+=fxi;fy+=fyi;tau+=rx*fyi-ry*fxi;forces[i]=p.arm*(Math.cos(a)*fyi-Math.sin(a)*fxi);
+  fx+=fxi;fy+=fyi;tau+=rx*fyi-ry*fxi;forces[i]=trail*(Math.cos(a)*fyi-Math.sin(a)*fxi);
   dLoss+=dt*(p.longitudinal*parallel**2+p.longitudinal*p.ratio*lateral**2);
  }
  const spring=p.stiffness*(s.theta[0]-s.theta[1]);const diff=s.omega[0]-s.omega[1];
