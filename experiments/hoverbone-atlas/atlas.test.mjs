@@ -6,6 +6,8 @@ import { memory, envNode, band } from './evidence.mjs';
 import { TERRITORIES, loadTerritory, at } from './territory.mjs';
 import { rideFromJson } from './spatial.mjs';
 import { loadRideWindow, replayCamera } from './continuity-check.mjs';
+import { createWedgeWatch } from './wedge.mjs';
+import { createRider, STEP } from '../reincarnation/rider.mjs';
 
 const ev = await memory({ seconds: 20, longSeconds: 90 });
 const qual = JSON.parse(readFileSync(new URL('./qualification.json', import.meta.url)));
@@ -97,7 +99,7 @@ test('older AFTERBURN recordings load as such, with no invented spatial data', (
 });
 
 test('no propulsion, steering, flight, escape or recovery is introduced, and nothing writes mechanics', () => {
-  for (const f of ['territory.mjs', 'terrain-intel.mjs', 'spatial.mjs', 'drawing.mjs', 'lines.mjs', 'sculpture.mjs', 'imprint.mjs', 'app.mjs', 'store.mjs', 'continuity.mjs']) {
+  for (const f of ['territory.mjs', 'terrain-intel.mjs', 'spatial.mjs', 'drawing.mjs', 'lines.mjs', 'sculpture.mjs', 'imprint.mjs', 'app.mjs', 'store.mjs', 'continuity.mjs', 'wedge.mjs']) {
     const src = readFileSync(new URL('./' + f, import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');
     for (const banned of ['thrust', 'targetSpeed', 'targetVelocity', 'boost', 'autopilot', 'assist', 'RHYTHM', 'steerToward', 'createImpulse', 'recover\\(', 'escape\\(', 'gravity', 'm\\.v\\[\\d\\]\\s*=[^=]', 'm\\.q\\[\\d\\]\\s*=[^=]', 'stats\\.\\w+\\s*=[^=]', 'm\\.p\\.\\w+\\s*=[^=]']) {
       assert.ok(!new RegExp(banned).test(src), `${f} matches ${banned}`);
@@ -131,4 +133,34 @@ test('CONTINUITY: the iPhone cranium 3× camera cuts (1:44.30, 1:44.70) present 
   // IMMERSIVE does not cut on this path and is passed through untouched.
   const im = replayCamera(T, ride, { mode: 'IMMERSIVE', anchor: '' });
   assert.equal(im.shown.altered, 0);
+});
+
+test('WEDGE WATCH: the iPhone occipital pocket (cranium 2.5×) is noticed after 2 s; ordinary riding never is; the rider is only read', async () => {
+  const D = Math.PI / 180;
+  const pump = (t) => { const s = Math.sin(2 * Math.PI * 2 * t); return [{ engaged: true, u: s }, { engaged: true, u: -s }]; };
+  const ride = (T, spawn, seconds, deck, watch) => {
+    const r = createRider({ world: T.world, surface: T.surface, spawn });
+    if (deck) { r.m.q[3] = deck[0]; r.m.q[4] = deck[1]; }
+    let fired = null, k = 0;
+    for (let f = 0; f < seconds * 60; f++) {        // 60 Hz frames of 4 rider steps, as on the phone
+      for (let j = 0; j < 4; j++, k++) r.step(pump(k * STEP), STEP);
+      if (watch) { const w = watch.update(r.stats, r.visual().p, true, 1 / 60); if (w && w.wedged && fired === null) fired = (f + 1) / 60; }
+    }
+    return { r, fired };
+  };
+  // The pocket, at the pose the phone recorded at 42 s (still pinned when the ride ended).
+  const cr = at(await loadTerritory('cranium', envNode()), 2.5);
+  const pocket = { id: cr.def.part, q: [0.404802, -0.612745, -0.088874], normal: [0.78587, -0.222861, -0.576837], forward: [0.55935, 0.653944, 0.509396] };
+  const deck = [-8.985134 * D, 1.578267 * D];
+  const watched = ride(cr, pocket, 3, deck, createWedgeWatch()), bare = ride(cr, pocket, 3, deck, null);
+  assert.ok(watched.fired >= 2.0 && watched.fired <= 2.1, `fired at ${watched.fired}`);
+  assert.deepEqual(watched.r.m.q, bare.r.m.q);                       // watching changes nothing
+  assert.deepEqual(watched.r.visual(), bare.r.visual());
+  // Ordinary riding from the validated spawns never trips it.
+  for (const [id, scale] of [['femur', 1], ['cranium', 3], ['ilium', 4]]) {
+    const T = at(await loadTerritory(id, envNode()), scale);
+    const { namedSpawns } = await import('./terrain-intel.mjs');
+    const sp = namedSpawns(T)[0].spawn;
+    assert.equal(ride(T, sp, 20, null, createWedgeWatch()).fired, null, `${id} ${scale}×`);
+  }
 });

@@ -140,18 +140,40 @@ With CONTINUITY, in portrait and landscape:
 
 IMMERSIVE never cuts on this path and passes through untouched. See `evidence/continuity-iphone.json`.
 
+## WEDGE WATCH — knowing you're stuck
+
+**The problem.** On the 3 December iPhone ride (cranium TECHNICAL 2.5×, OCCIPITAL spawn), the board wedged twice in one crease of the occipital bone:
+- for 9 s from 22.4 s;
+- from 38.25 s until the rider opened IMPRINT.
+
+Through both, the thumbs were working and the decks were swinging, but the speed stayed exactly 0.
+
+**The cause** is RIDER 002's own contact rule, unchanged here. A move is refused if it drives any body point into bone. In this crease the nose-deck tip rests against a steep wall, so every re-lay of the board swings it in, and every step is refused (72 per 50 ms sample). Rebuilt at the recorded pose in Node, the same wedge holds. A thumb pattern frees it only in rare cases.
+
+**What ATLAS does.** The carve stays exactly as it is. `wedge.mjs` only reads the rider's step counters and the gimbal position:
+- **The notice.** When the gimbal stays within 0.002 au for 2 s, with at least 80% of steps refused and a thumb used, the page shows **WEDGED IN A CREASE · TAP RESPAWN TO RIDE ON** and RESPAWN glows.
+- **The record.** The CSV logs a `wedged` event.
+- **Clearing.** The notice clears when the board moves or respawns.
+
+Nothing is freed, moved or steered automatically.
+
+**Checks.** Replayed on the phone's data, the watch fires at 24.3 s and 40.2 s, and once in a 2.5 s pin just before (37.55 s). It gives no false alarm on the 136 s cranium 3× ride. The test runs the real rider in the pocket (it fires at 2.0–2.1 s) and on 20 s carves on femur 1×, cranium 3× and ilium 4× (it never fires). It also checks that the rider's state is identical with and without the watch.
+
+**Where wedges are.** `node experiments/hoverbone-atlas/wedge-scan.mjs [points]` seeds RIDER 002 at surveyed surface points × 4 headings at every preset. A pose counts as a wedge when the board is pinned at rest and no thumb pattern moves it within 2 s. Results are in `evidence/wedge-pockets.json`.
+
 ## Evidence
 
 - `node experiments/hoverbone-atlas/evidence.mjs qualify <territory>` measures the riding grid.
 - `node experiments/hoverbone-atlas/evidence.mjs assemble` computes the bands and presets and writes `qualification.json`, which the page reads.
 - `node experiments/hoverbone-atlas/evidence.mjs memory` measures preservation, spatial memory, sculpture and a 10-minute session.
 - `node experiments/hoverbone-atlas/evidence.mjs report` writes `evidence/EVIDENCE.md`.
-- `node --test experiments/hoverbone-atlas/atlas.test.mjs` runs the 11 assertions, including the iPhone camera check.
+- `node --test experiments/hoverbone-atlas/atlas.test.mjs` runs the 12 assertions, including the iPhone camera and wedge checks.
 
 ## Honest limits
 
-- **One physical iPhone ride so far** (cranium 3×, 3 December). Its camera cuts are fixed above.
-- **Open: a 4.5-second hitch at 2:13 on that ride.** No camera turn was sampled during it. It is being debugged separately, and CONTINUITY does not address it.
+- **Two physical iPhone rides so far** (3 December: cranium 3× and cranium 2.5×). The camera cuts are fixed (CONTINUITY, confirmed on the second ride: a 129° rig cut showed as at most 3.4° per sample). The wedge is now noticed (WEDGE WATCH).
+- **Open: a 4.5-second hitch at 2:13 on the first ride.** It is not a wedge: the board was never pinned there, but frames stalled for up to 1.1 s. It is being debugged separately.
+- **Wedges remain possible** in cranium creases (see WEDGE WATCH). ATLAS tells the rider; only a change to RIDER 002's contact rule would remove them.
 - **Remaining device checks.** Rendering cost (829,568 triangles) and load time on the cranium were measured only in emulation (5–7 s there).
 - **Qualification is scripted.** Bands come from scripted riders. A human rider can reach places the fixtures did not, and on the cranium in particular those places include rough anatomy outside the qualified behaviour.
 - **AFTERBURN's visual clipping persists.** It comes from the VECTOR-shaped validation envelope. On the cranium at 2.5× and 4×, the rendered body touched bone in 1.8% of sampled poses, up to 54 mm (visual only).

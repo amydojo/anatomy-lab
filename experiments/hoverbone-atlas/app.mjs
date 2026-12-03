@@ -15,6 +15,7 @@ import { createTrailLayer, fillLayer, ghostPoseAt } from './drawing.mjs';
 import { fidelity } from './lines.mjs';
 import { createImprint } from './imprint.mjs';
 import { createContinuity } from './continuity.mjs';
+import { createWedgeWatch } from './wedge.mjs';
 
 const BUILD = 'HOVER BONE / ATLAS 001';
 const $ = (id) => document.getElementById(id);
@@ -67,7 +68,7 @@ function readInput() {
 // ---------------- world state ----------------
 const env = () => ({ VHF: globalThis.BodyVHF, Marrow: globalThis.BodyMarrow, MarrowRide: globalThis.BodyMarrowRide, MarrowSurface: globalThis.BodyMarrowSurface,
   fetchBytes: async (path) => { const r = await fetch(path, { credentials: 'same-origin' }); if (!r.ok) throw Error(`${path} · HTTP ${r.status}`); return r.arrayBuffer(); } });
-let qualification = null, renderer, rider, rig, continuity, T = null, loadedBones = null, spawns = [], spawn = null, presetName = '';
+let qualification = null, renderer, rider, rig, continuity, T = null, wedge = createWedgeWatch(), loadedBones = null, spawns = [], spawn = null, presetName = '';
 const body = 'AFTERBURN';   // ATLAS rides AFTERBURN; the VECTOR comparison stays in the AFTERBURN preview
 const cam = { width: W, height: H, frameSpan: 3.25 };
 const camInput = { anchor: 'contact', contactTracking: 'optical', lookahead: true, footprintRest: false, field: false, sync: false, calm: false, fieldManual: false, steering: false, x: 0, y: 0 };
@@ -141,6 +142,7 @@ function reset() {
   rider = createRider({ world: T.world, surface: T.surface, spawn });
   rig = globalThis.BodyMarrowSurface.rig(rider.visual(), T.world);
   continuity = createContinuity(T.world);
+  wedge.reset(); document.body.classList.remove('wedged');
   applyCamera();
   lastRejected = 0; flashUntil = 0; spin = [0, 0]; shade = null;
   resetDrawing();
@@ -224,6 +226,11 @@ function frame(now) {
   const cut = rig.step(shot, camInput, real, null, cam);   // presentation only
   const swing = continuity.apply(cam, cut, shot, real);   // presentation only: a rig safety cut is shown as a clear swing
   if (swing && swing.started) recorder.event('camera-swing', { deg: +(swing.started * 180 / Math.PI).toFixed(1), mode: CAMERAS[cameraIndex].label });
+  if (screen === 'ride') {   // read-only: notices a wedged board from the rider's own counters
+    const w = wedge.update(rider.stats, shot.p, inp[0].engaged || inp[1].engaged, real);
+    if (w && w.wedged) { document.body.classList.add('wedged'); recorder.event('wedged', { after: +w.after.toFixed(2), territory: T.id, scale: T.scale }); }
+    if (w && w.cleared) document.body.classList.remove('wedged');
+  }
   if (H > W) cam.anchorY -= ghost ? 0.035 : PORTRAIT_LIFT;   // the ghost bar takes the upper band in portrait
   recorder.frame(realMs, cost, n, capped);
   draw(now);
@@ -415,5 +422,5 @@ const app = {
     return enterTerritory(line.territory, line.scale, null, sp);
   },
 };
-window.__atlas = { get loop() { return { acc, last, physMs, screen }; }, get rider() { return rider; }, get T() { return T; }, get screen() { return screen; }, get ghost() { return ghost; }, get drawing() { return drawing; }, recorder, storeReady, thumbs, readInput, app, get imprint() { return imprint; }, get continuity() { return continuity; }, get cam() { return cam; } };
+window.__atlas = { get loop() { return { acc, last, physMs, screen }; }, get rider() { return rider; }, get T() { return T; }, get screen() { return screen; }, get ghost() { return ghost; }, get drawing() { return drawing; }, recorder, storeReady, thumbs, readInput, app, get imprint() { return imprint; }, get continuity() { return continuity; }, get cam() { return cam; }, get wedge() { return wedge; } };
 boot();
