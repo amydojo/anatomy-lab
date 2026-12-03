@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-03T02:46:51.221Z",
+ "generated": "2026-12-03T04:24:59.269Z",
  "integrationHz": 240,
  "preset": {
   "mass": 45,
@@ -501,8 +501,8 @@
      "riderWork": 1501.1407927726084,
      "closure": 0.22669687862412502,
      "closureFraction": 0.00015101640013753519,
-     "microsecondsPerStep": 4.699799583333307,
-     "msPerSimulatedSecond": 0.5639759499999968,
+     "microsecondsPerStep": 3.1532816666666954,
+     "msPerSimulatedSecond": 0.37839380000000344,
      "displacementErrorVs960Hz": 0.0020246623167920154
     },
     {
@@ -512,8 +512,8 @@
      "riderWork": 1510.2194433295035,
      "closure": 0.11876112176037168,
      "closureFraction": 0.00007863832126180624,
-     "microsecondsPerStep": 4.354366666666678,
-     "msPerSimulatedSecond": 1.0450480000000026,
+     "microsecondsPerStep": 2.9587614583333517,
+     "msPerSimulatedSecond": 0.7101027500000043,
      "displacementErrorVs960Hz": 0.000853879485863455
     },
     {
@@ -523,8 +523,8 @@
      "riderWork": 1515.6091950588625,
      "closure": 0.030701134870014357,
      "closureFraction": 0.000020256630119495943,
-     "microsecondsPerStep": 2.830472343749998,
-     "msPerSimulatedSecond": 2.7172534499999985,
+     "microsecondsPerStep": 2.913805989583332,
+     "msPerSimulatedSecond": 2.7972537499999985,
      "displacementErrorVs960Hz": 0
     }
    ],
@@ -551,6 +551,15 @@
    "bestPhase": 120,
    "meanForwardSpeed": 0.8362968218051667,
    "coastTimeConstant": 4.5
+  },
+  {
+   "key": "rider002",
+   "label": "RIDER 002",
+   "ratio": 120,
+   "maxDeck": 35,
+   "bestPhase": 60,
+   "meanForwardSpeed": 3.809487365869408,
+   "coastTimeConstant": 3.6666666666666665
   },
   {
    "key": "grip",

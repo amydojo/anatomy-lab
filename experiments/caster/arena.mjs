@@ -4,6 +4,9 @@ import {
   createPlant, step, contacts, audit, resetLedger, kinetic, elastic, linkEnergy,
   forwardSpeed, speed, PRESETS, PARAM_SPECS, presetParams, DEG,
 } from './plant.mjs';
+import {
+  STORE_KEY, resolve, isModified, presetRate, toStored, fromStored, toExport, parseImport, toQuery, fromQuery,
+} from './config.mjs';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -20,10 +23,23 @@ const scope = $('scope');
 const sg = scope.getContext('2d');
 let W = 0, H = 0, dpr = 1, S = 160;
 
-let presetKey = 'caster', modified = false;
-let plant = createPlant(presetParams(presetKey));
+// Configuration source, in order: a shared link, this device's saved tuning, the default preset.
+function loadInitial() {
+  const fromLink = fromQuery(location.search);
+  if (fromLink) return { ...fromLink, source: 'link' };
+  try {
+    const saved = localStorage.getItem(STORE_KEY);
+    const cfg = saved && fromStored(saved);
+    if (cfg) return { ...cfg, source: 'saved' };
+  } catch {}
+  return { ...resolve({}), source: 'default' };
+}
+const initial = loadInitial();
+let presetKey = initial.preset, modified = initial.modified;
+let plant = createPlant(initial.params);
 resetLedger(plant);
-let hz = 240, showForces = false;
+let hz = initial.hz, showForces = false;
+let saveTimer = 0;
 let ridden = 0, peak = 0;
 let tracks = [[], []], spin = [0, 0];
 const cam = { x: 0, y: 0, h: 0 };
@@ -75,7 +91,7 @@ const lift = (e) => {
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, lift);
 document.addEventListener('touchmove', (e) => { if (!e.target.closest('.sheet')) e.preventDefault(); }, { passive: false });
 document.addEventListener('gesturestart', (e) => e.preventDefault());
-addEventListener('keydown', (e) => { keys[e.code] = true; if (['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(e.code)) { e.preventDefault(); firstTouch(); } });
+addEventListener('keydown', (e) => { if (e.target.closest && e.target.closest('input,textarea')) return; keys[e.code] = true; if (['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(e.code)) { e.preventDefault(); firstTouch(); } });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; for (const t of thumbs) { t.id = null; t.active = false; } });
 
@@ -415,7 +431,7 @@ for (const spec of PARAM_SPECS) {
   input.addEventListener('input', () => {
     applyParams({ [key]: +input.value });
     out.textContent = fmt(spec, input.value);
-    modified = true; syncPresetLabel();
+    modified = isModified(presetKey, plant.p); syncPresetLabel(); persist();
   });
   sliderEls[key] = { input, out, spec };
   $('sliders').append(row);
@@ -435,7 +451,7 @@ function syncPresetLabel() {
 for (const [key, pr] of Object.entries(PRESETS)) {
   const b = document.createElement('button');
   b.textContent = pr.label; b.dataset.key = key;
-  b.onclick = () => { presetKey = key; modified = false; applyParams(presetParams(key)); syncSliders(); syncPresetLabel(); };
+  b.onclick = () => applyConfig(resolve({ preset: key, hz: presetRate(key) || hz }));
   $('presets').append(b);
 }
 function setHz(h) {
@@ -443,8 +459,8 @@ function setHz(h) {
   $('hz120').classList.toggle('on', h === 120);
   $('hz240').classList.toggle('on', h === 240);
 }
-$('hz120').onclick = () => setHz(120);
-$('hz240').onclick = () => setHz(240);
+$('hz120').onclick = () => { setHz(120); persist(); };
+$('hz240').onclick = () => { setHz(240); persist(); };
 $('forcesBtn').onclick = () => { showForces = !showForces; $('forcesBtn').classList.toggle('on', showForces); };
 function resetRide() {
   plant = createPlant({ ...plant.p });
@@ -453,9 +469,78 @@ function resetRide() {
   cam.x = 0; cam.y = 0; cam.h = 0; phaseTrail.length = 0;
 }
 $('resetRide').onclick = resetRide;
-$('resetParams').onclick = () => { modified = false; applyParams(presetParams(presetKey)); syncSliders(); syncPresetLabel(); };
+$('resetParams').onclick = () => applyConfig(resolve({ preset: presetKey, hz: presetRate(presetKey) || hz }));
 document.addEventListener('visibilitychange', () => { last = performance.now(); acc = 0; });
 
-setHz(240); syncSliders(); syncPresetLabel();
-window.__caster = { get plant() { return plant; }, thumbs, readInput };
+// ---------------- persistence, export / import, share link ----------------
+const currentConfig = () => ({ preset: presetKey, params: { ...plant.p }, hz, modified });
+const shareUrl = () => location.origin + location.pathname + toQuery(currentConfig());
+
+function applyConfig(cfg) {
+  presetKey = cfg.preset;
+  applyParams(cfg.params);
+  modified = cfg.modified;
+  setHz(cfg.hz);
+  syncSliders(); syncPresetLabel(); persist();
+}
+
+// Every change is written to this device and mirrored into the address bar,
+// so a refresh restores it and the current address is always a shareable link.
+function persist() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    const cfg = currentConfig();
+    let saved = true;
+    try { localStorage.setItem(STORE_KEY, toStored(cfg)); } catch { saved = false; }
+    try { history.replaceState(null, '', location.pathname + toQuery(cfg) + location.hash); } catch {}
+    $('linkField').value = shareUrl();
+    $('saveState').textContent = saved ? 'Tuning and preset save on this device automatically.' : 'This browser blocked local saving. Use EXPORT or SHARE LINK to keep this setup.';
+  }, 250);
+}
+
+let statusTimer = 0;
+function status(text, bad = false) {
+  const el = $('ioStatus');
+  el.textContent = text; el.classList.toggle('bad', bad);
+  clearTimeout(statusTimer);
+  statusTimer = setTimeout(() => { el.textContent = ''; }, 4200);
+}
+
+function applyImport(text, from) {
+  try {
+    const cfg = parseImport(text);
+    applyConfig(cfg);
+    status(`Loaded ${PRESETS[cfg.preset].label}${cfg.modified ? ' · edited' : ''} from ${from}`);
+  } catch (e) { status(e.message, true); }
+}
+
+$('shareBtn').onclick = async () => {
+  const url = shareUrl();
+  if (navigator.share) {
+    try { await navigator.share({ title: `CASTER 001 · ${PRESETS[presetKey].label}${modified ? ' · MOD' : ''}`, url }); return; }
+    catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(url); status('Link copied'); }
+  catch { $('linkField').focus(); $('linkField').select(); status('Copy the link above'); }
+};
+$('exportBtn').onclick = () => {
+  const json = JSON.stringify({ ...toExport(currentConfig()), exportedAt: new Date().toISOString() }, null, 2);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+  a.download = `caster-001-${presetKey}${modified ? '-mod' : ''}.json`;
+  document.body.append(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  status('Exported ' + a.download);
+};
+$('importBtn').onclick = () => $('importFile').click();
+$('importFile').onchange = async (e) => {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (file) applyImport(await file.text(), file.name);
+};
+$('pasteApply').onclick = () => applyImport($('pasteField').value, 'paste');
+
+setHz(hz); syncSliders(); syncPresetLabel(); persist();
+if (initial.source === 'link') status(`Loaded ${PRESETS[presetKey].label}${modified ? ' · edited' : ''} from link`);
+window.__caster = { get plant() { return plant; }, thumbs, readInput, get config() { return currentConfig(); } };
 requestAnimationFrame(frame);

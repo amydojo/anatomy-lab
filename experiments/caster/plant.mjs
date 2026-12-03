@@ -49,6 +49,17 @@ export const DEFAULTS = Object.freeze({
 // Presets are parameter sets only — none of them carries a propulsion term.
 export const PRESETS = Object.freeze({
   caster: { label: 'CASTER 5:1', note: 'Initial preset · 5:1 resistance · 21° decks · tuned caster geometry', params: {} },
+  // RIDER 002 — recorded from a physical ride (928 m displayed cumulative distance).
+  // Preserved exactly as tested. Do not optimize or round. Unlisted values inherit DEFAULTS.
+  rider002: {
+    label: 'RIDER 002',
+    note: 'Physically tested configuration · 928 m ridden · preserved exactly',
+    integration: 240,
+    params: {
+      ratio: 120, longitudinal: 4.5, linkStiffness: 40, linkDamping: 4.7, rake: 20, trail: 0.14,
+      reach: 0.12, maxDeck: 35, sensitivity: 1.05, torqueLimit: 101, stanceStiffness: 5, mass: 33,
+    },
+  },
   grip: { label: 'GRIP 20:1', note: 'Grippier contact, freer rolling', params: { ratio: 20, longitudinal: 3 } },
   isotropic: { label: 'ISO 1:1', note: 'Control · equal resistance in every direction', params: { ratio: 1 } },
   firstPass: {

@@ -65,6 +65,10 @@ input[type=range]{width:100%;margin:8px 0 0;accent-color:var(--orange);touch-act
 .ledger .sum{border-top:1px solid var(--line);padding-top:6px}
 .toggles{display:flex;gap:6px;flex-wrap:wrap}
 .note{font:400 10px/1.6 var(--mono);color:var(--dim);margin:14px 0 0}
+.field{display:block;width:100%;margin:10px 0 8px;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:#0f0e0c;color:var(--ink);font:400 11px/1.4 var(--mono);user-select:text;-webkit-user-select:text;touch-action:auto;resize:none}
+input.field{color:var(--dim)}
+.io{font:500 10px/1.4 var(--mono);color:var(--orange);align-self:center;margin-left:4px}
+.io.bad{color:var(--orchid)}
 </style>
 </head>
 <body>
@@ -99,6 +103,13 @@ input[type=range]{width:100%;margin:8px 0 0;accent-color:var(--orange);touch-act
   <h3>PRESET</h3>
   <div class="presets" id="presets"></div>
   <p class="presetNote" id="presetNote"></p>
+  <h3>SAVE &amp; SHARE</h3>
+  <p class="note" id="saveState" style="margin-top:0">Tuning and preset save on this device automatically.</p>
+  <div class="toggles"><button id="shareBtn">SHARE LINK</button><button id="exportBtn">EXPORT .JSON</button><button id="importBtn">IMPORT .JSON</button></div>
+  <input type="file" id="importFile" accept=".json,application/json,text/plain" hidden>
+  <input class="field" id="linkField" readonly aria-label="Shareable configuration link">
+  <textarea class="field" id="pasteField" rows="2" placeholder="Paste a CASTER config or link" aria-label="Paste configuration"></textarea>
+  <div class="toggles"><button id="pasteApply">APPLY PASTED</button><span class="io" id="ioStatus" role="status"></span></div>
   <h3>CONSTRAINTS</h3>
   <div id="sliders"></div>
   <h3>INTEGRATION</h3>
@@ -107,7 +118,7 @@ input[type=range]{width:100%;margin:8px 0 0;accent-color:var(--orange);touch-act
   <h3>ENERGY LEDGER · THIS RIDE</h3>
   <div class="ledger" id="ledger"></div>
   <div class="toggles" style="margin-top:14px"><button id="resetRide">RESET RIDE</button><button id="resetParams">RESET PRESET</button></div>
-  <p class="note">Planar plant: rider gimbal + two articulated decks, raked trailing casters, linear directional resistance, elastic torsion linkage. Thumbs drive bounded torque toward a deck angle; they never set a speed. Nothing in the plant pushes the board forward. Propulsion is whatever the geometry and resistance make of your movement. Desktop: W/S tail, ↑/↓ nose.</p>
+  <p class="note">Planar plant: rider gimbal + two articulated decks, raked trailing casters, linear directional resistance, elastic torsion linkage. Thumbs drive bounded torque toward a deck angle; they never set a speed. Nothing in the plant pushes the board forward. Propulsion is whatever the geometry and resistance make of your movement. Desktop: W/S tail, ↑/↓ nose. The address bar always holds the current setup, so you can share it as it stands.</p>
 </section>
 
 <script type="module" src="./arena.mjs"></script>

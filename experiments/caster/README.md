@@ -12,6 +12,17 @@ An isolated, playable mechanical instrument: two thumb-driven decks, an elastic 
 - **TUNE** has the presets, every exposed constraint, 120/240 Hz, contact-force vectors and a live energy ledger.
 - On desktop, `W`/`S` drive the tail and `↑`/`↓` drive the nose.
 
+## Save & share — `config.mjs`
+
+- **Auto-save.** Every slider move, preset choice and integration-rate change saves on the device (`localStorage`) and restores on refresh.
+- **Live address bar.** The address bar always carries the current setup. An unedited preset travels by name (`?preset=rider002`). An edited setup carries only what differs from its preset (`?preset=rider002&linkDamping=3.3`). Opening a link loads that setup and saves it on the new device.
+- **TUNE → SAVE & SHARE:**
+  - **SHARE LINK** uses the iPhone share sheet, falling back to copying the link.
+  - **EXPORT .JSON** downloads the full parameter set.
+  - **IMPORT .JSON** loads a file. You can also paste a file's contents or a link and tap **APPLY PASTED**.
+- **Validation.** Imports accept only known parameters with finite values. Slider-backed values are held to slider range.
+- **Tests.** `config.test.mjs` round-trips every path and locks RIDER 002's values.
+
 ## Mechanical plant — `plant.mjs`
 
 Planar multibody model with generalized coordinates `[x, y, θ, ψf, ψr]`:
@@ -34,6 +45,7 @@ Planar multibody model with generalized coordinates `[x, y, θ, ψf, ψr]`:
 | Preset | Notes |
 |---|---|
 | **CASTER 5:1** | The requested starting point: 5:1 resistance, 21° decks. Default. |
+| **RIDER 002** | Physically tested by the rider (928 m displayed riding distance). Preserved exactly; locked by a test. 120:1, 4.5 N·s/m rolling, linkage 40 / 4.7, rake 20°, trail 0.14 m, reach 0.12 m, 35° decks, sensitivity 1.05×, actuator 101 N·m, stance 5, rider 33 kg, 240 Hz. Unlisted internals (gimbal and deck inertia, linkage length, actuator stiffness) are the shared defaults. |
 | **GRIP 20:1** | Grippier contact, freer rolling |
 | **ISO 1:1** | Control with equal resistance in every direction |
 | **FIRST PASS** | The pre-tuning 5:1 geometry, kept so you can feel it wiggle in place |
@@ -56,7 +68,7 @@ At 5:1, linear viscous contact trades grip against coasting: rolling resistance 
 
 ```sh
 node experiments/caster/evidence.mjs                  # regenerate evidence/
-node --test experiments/caster/caster.test.mjs        # 9 assertions
+node --test experiments/caster/caster.test.mjs experiments/caster/config.test.mjs   # 16 assertions
 ```
 
 The rider input in the harness is a scripted fixture of two 2 Hz sine thumbs. The arena never uses it. Results are in [`evidence/EVIDENCE.md`](evidence/EVIDENCE.md):
