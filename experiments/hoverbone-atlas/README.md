@@ -118,27 +118,44 @@ Lines save locally and export or import as files: no accounts and no backend. A 
 
 ## CONTINUITY — the camera never jumps
 
-Under certain conditions the accepted camera rig (pinned legacy) makes a one-frame **safety cut**: when bone covers the line of sight, it re-aims instantly to a clear view. On the cranium dome, CINEMA (and CHASE, which shares its contact anchor) slowly returns toward its fixed world direction. That lagging view can sink below the board's tangent plane, and the bone then closes it. On the 3 December iPhone ride (cranium 3×), this turned the view 45° at 1:44.30 and 30° at 1:44.70 between telemetry samples. Both turns came mid-carve, with normal frame pacing and no rejected steps.
+**The problem.** The accepted camera rig (pinned legacy) re-aims in one frame when bone covers its view (a *safety cut*), and IMMERSIVE re-aims just as fast when the board's frame flips:
+- **Phone ride (cranium 3×, 3 December):** CINEMA turned 45° at 1:44.30 and 30° at 1:44.70.
+- **QA stress rides on `308578d`:** 56.9° in CINEMA on cranium 3×, and 133.5° in IMMERSIVE on cranium 2.5×, landscape. The first version of CONTINUITY skipped to the first clear view when the gradual path went through bone, and passed IMMERSIVE's own jumps straight through.
 
-`continuity.mjs` runs after `rig.step` and changes only the presented view:
+**How it works now.** `continuity.mjs` runs after `rig.step`, and the presented view obeys one hard rule: **it never turns more than 2.8 rad/s** (2.67° per 60 Hz frame). Nothing skips and nothing falls back.
+- **Pass-through.** While the rig is continuous, the presented camera is the rig's, value for value.
+- **When the rig jumps, or its view is about to close**, each frame CONTINUITY turns toward the reachable view that:
+  - keeps the centre line to the gimbal clear now;
+  - keeps it clear 0.15–0.3 s ahead along the board's travel (projected onto the bone);
+  - is not closing;
+  - and is otherwise closest to the rig's view.
 
-- **When it acts:** only on a frame the rig itself reports as a safety cut, and only when that cut turns faster than any continuous rig motion.
-- **What it shows instead:** a swing toward the rig's new view, at up to 2.6 rad/s (about 7° per 50 ms sample). It eases out and always closes on the rig.
-- **Bone check:** every frame of the swing is ray-checked. If the direct path is still buried, the view first rises toward the board's normal, the shortest way out of bone below the board.
-- **Otherwise:** the presented camera is the rig's camera, value for value.
+  "About to close" means the view looks up from below the board's plane and bone will come within 0.09 au on that sightline. The step back toward the rig always wins when its centre line is clear now and ahead. Otherwise the view leans up over the board, by 25°, 50° or straight down the board's normal.
+- **Distance and lens stay the rig's.**
 
-The rig's state, the rider, the contacts, the input and RIDER 002 are never read or written.
+**The cutaway.** A view the bone still covers is reported (`blocked`). The ATLAS renderer then opens a **sightline cutaway**: bone inside a capsule from the board to the eye is not drawn, so the board stays visible. It opens over about 80 ms and closes over about 250 ms.
 
-The test replays the phone's own board path (`evidence/iphone-cranium3x-20261203.json`, 95–106 s) through the pinned rig at 60 Hz, using the exact cranium 3× world. The replay reproduces the snaps at 104.35 s (41°) and 104.70 s (54°).
+**Tuning.** `escape` (default 2.8 rad/s) lets the camera turn faster only while it is covered. It trades a faster pan for shorter cutaways:
 
-With CONTINUITY, in portrait and landscape:
+| Escape rate | Max per frame | Covered frames (48-case sweep) | Longest cutaway |
+|---|---|---|---|
+| 2.8 rad/s (default) | 2.67° | 1.9% | 2.6 s |
+| 4.5 rad/s | 4.3° | 0.8% | 0.58 s |
+| 7 rad/s | 6.7° | 0.4% | 0.35 s |
 
-- no between-sample turn exceeds 12°; the worst is 6.9°;
-- no frame-to-frame turn exceeds 3°;
-- bone never sits between lens and board;
-- the presented camera differs from the rig's for 0.9 s in total.
+**Checks.**
+- **iPhone window** (`evidence/iphone-cranium3x-20261203.json`, replayed through the unchanged rig on the exact cranium 3× world):
+  - at most 2.67° per frame and 8° between samples (the rig: 54°);
+  - bone never on the sightline;
+  - pass-through frames identical to the rig.
+- **QA sweep** (48 cases: femur 1×, cranium 2.5× and 3×, ilium 4×; two inputs; three cameras; two orientations), the QA's own harness, unmodified:
+  - per-frame turn: at most 2.67° (was 133.5°);
+  - the board never leaves the frame;
+  - frames with a pod hidden: 2,842 (was 3,435);
+  - bone on the centre line: 2.2% of frames (was 0), covered by the cutaway.
 
-IMMERSIVE never cuts on this path and passes through untouched. See `evidence/continuity-iphone.json`.
+  Per case: `evidence/camera-sweep.json`.
+- **Acceptance tests** include both QA failures and the iPhone window.
 
 ## WEDGE WATCH — knowing you're stuck
 
@@ -151,7 +168,7 @@ Through both, the thumbs were working and the decks were swinging, but the speed
 **The cause** is RIDER 002's own contact rule, unchanged here. A move is refused if it drives any body point into bone. In this crease the nose-deck tip rests against a steep wall, so every re-lay of the board swings it in, and every step is refused (72 per 50 ms sample). Rebuilt at the recorded pose in Node, the same wedge holds. A thumb pattern frees it only in rare cases.
 
 **What ATLAS does.** The carve stays exactly as it is. `wedge.mjs` only reads the rider's step counters and the gimbal position:
-- **The notice.** When the gimbal stays within 0.002 au for 2 s, with at least 80% of steps refused and a thumb used, the page shows **WEDGED IN A CREASE · TAP RESPAWN TO RIDE ON** and RESPAWN glows.
+- **The notice.** After 2 s of trying (a thumb down; time pinned while idle does not count) with the gimbal within 0.002 au and at least 80% of steps refused, the page shows **WEDGED IN A CREASE · TAP RESPAWN TO RIDE ON** and RESPAWN glows.
 - **The record.** The CSV logs a `wedged` event.
 - **Clearing.** The notice clears when the board moves or respawns.
 

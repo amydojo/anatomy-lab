@@ -68,7 +68,7 @@ function readInput() {
 // ---------------- world state ----------------
 const env = () => ({ VHF: globalThis.BodyVHF, Marrow: globalThis.BodyMarrow, MarrowRide: globalThis.BodyMarrowRide, MarrowSurface: globalThis.BodyMarrowSurface,
   fetchBytes: async (path) => { const r = await fetch(path, { credentials: 'same-origin' }); if (!r.ok) throw Error(`${path} · HTTP ${r.status}`); return r.arrayBuffer(); } });
-let qualification = null, renderer, rider, rig, continuity, T = null, wedge = createWedgeWatch(), loadedBones = null, spawns = [], spawn = null, presetName = '';
+let qualification = null, renderer, rider, rig, continuity, cutaway = 0, T = null, wedge = createWedgeWatch(), loadedBones = null, spawns = [], spawn = null, presetName = '';
 const body = 'AFTERBURN';   // ATLAS rides AFTERBURN; the VECTOR comparison stays in the AFTERBURN preview
 const cam = { width: W, height: H, frameSpan: 3.25 };
 const camInput = { anchor: 'contact', contactTracking: 'optical', lookahead: true, footprintRest: false, field: false, sync: false, calm: false, fieldManual: false, steering: false, x: 0, y: 0 };
@@ -142,7 +142,7 @@ function reset() {
   rider = createRider({ world: T.world, surface: T.surface, spawn });
   rig = globalThis.BodyMarrowSurface.rig(rider.visual(), T.world);
   continuity = createContinuity(T.world);
-  wedge.reset(); document.body.classList.remove('wedged');
+  wedge.reset(); document.body.classList.remove('wedged'); cutaway = 0;
   applyCamera();
   lastRejected = 0; flashUntil = 0; spin = [0, 0]; shade = null;
   resetDrawing();
@@ -224,7 +224,10 @@ function frame(now) {
   camInput.steering = inp[0].engaged || inp[1].engaged;
   const shot = rider.visual();
   const cut = rig.step(shot, camInput, real, null, cam);   // presentation only
-  const swing = continuity.apply(cam, cut, shot, real);   // presentation only: a rig safety cut is shown as a clear swing
+  const bd = rider.board();
+  const swing = continuity.apply(cam, cut, shot, real, [bd.gimbal, ...bd.decks.map((d) => d.pod)]);   // presentation only: rotation-bounded view
+  // Sightline cutaway: opens in ~80 ms while bone covers the board, closes over ~250 ms once clear.
+  cutaway = continuity.blocked ? Math.min(1, cutaway + real / 0.08) : Math.max(0, cutaway - real / 0.25);
   if (swing && swing.started) recorder.event('camera-swing', { deg: +(swing.started * 180 / Math.PI).toFixed(1), mode: CAMERAS[cameraIndex].label });
   if (screen === 'ride') {   // read-only: notices a wedged board from the rider's own counters
     const w = wedge.update(rider.stats, shot.p, inp[0].engaged || inp[1].engaged, real);
@@ -296,6 +299,7 @@ function draw(now) {
   renderer.frame(cam, { width: W, height: H }, {
     models: afterburn ? null : vehicleModels(b), afterburnPose: afterburn ? afterburnPose(rider, T.world, spin, tension) : null,
     ghostPose, tension, glowColorRuns: runs, trails, boneModel: boneModel(T.scale),
+    cut: cutaway > 0 ? { point: rider.visual().p, strength: cutaway } : null,
   });
   drawThumbs(); drawScope();
 }

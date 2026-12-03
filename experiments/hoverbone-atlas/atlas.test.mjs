@@ -108,34 +108,63 @@ test('no propulsion, steering, flight, escape or recovery is introduced, and not
   assert.ok(Object.keys(TERRITORIES).length === 3);
 });
 
-test('CONTINUITY: the iPhone cranium 3× camera cuts (1:44.30, 1:44.70) present as clear swings; the rig and the carve are untouched', async () => {
+test('CONTINUITY: the iPhone cranium 3× camera cuts (1:44.30, 1:44.70) never reach the screen: rotation bounded, sightline clear, rig untouched', async () => {
   const ride = loadRideWindow(new URL('./evidence/iphone-cranium3x-20261203.json', import.meta.url));
   // The fixture is the phone's own record: two between-sample turns of 45° and 30°, nothing else above 12°.
-  const recorded = ride.recorded = ride.rows.slice(1).map((r, k) => ({ t: r.t, deg: Math.acos(Math.min(1, r.camBx * ride.rows[k].camBx + r.camBy * ride.rows[k].camBy + r.camBz * ride.rows[k].camBz)) * 180 / Math.PI }));
+  const recorded = ride.rows.slice(1).map((r, k) => ({ t: r.t, deg: Math.acos(Math.min(1, r.camBx * ride.rows[k].camBx + r.camBy * ride.rows[k].camBy + r.camBz * ride.rows[k].camBz)) * 180 / Math.PI }));
   assert.deepEqual(recorded.filter((x) => x.deg > 12).map((x) => [+x.t.toFixed(2), Math.round(x.deg)]), [[104.3, 45], [104.7, 30]]);
   assert.ok(ride.rows.every((r) => r.rejected === 0) && ride.rows.slice(1).every((r) => r.frameMs < 20));
   const t = await loadTerritory('cranium', envNode()), T = at(t, 3);
-  for (const [width, height] of [[390, 844], [844, 390]]) {
-    const r = replayCamera(T, ride, { width, height });
-    // The accepted rig, replayed on the same board path, cuts in the same place.
-    const rigSnaps = r.rig.sampled.filter((x) => x.deg > 12 && x.t > 104.2 && x.t < 104.8);
-    assert.ok(rigSnaps.length >= 1 && Math.max(...rigSnaps.map((x) => x.deg)) > 30, `rig snaps ${JSON.stringify(rigSnaps)}`);
-    assert.ok(r.rig.cuts.some((c) => c > 104.2 && c < 104.8));
-    // Presented: no between-sample turn above 12°, no frame-to-frame turn above 3.5°, bone never between lens and board.
-    assert.ok(Math.max(...r.shown.sampled.map((x) => x.deg)) <= 12, `shown max ${Math.max(...r.shown.sampled.map((x) => x.deg))}`);
-    assert.ok(r.shown.perFrame <= 3.5, `per frame ${r.shown.perFrame}`);
+  for (const [mode, anchor, width, height] of [['STEADY', 'contact', 390, 844], ['STEADY', 'contact', 844, 390], ['IMMERSIVE', '', 390, 844]]) {
+    const r = replayCamera(T, ride, { mode, anchor, width, height });
+    if (mode === 'STEADY') {
+      // The accepted rig, replayed on the same board path, still cuts in the same place.
+      const rigSnaps = r.rig.sampled.filter((x) => x.deg > 12 && x.t > 104.2 && x.t < 104.8);
+      assert.ok(rigSnaps.length >= 1 && Math.max(...rigSnaps.map((x) => x.deg)) > 30, `rig snaps ${JSON.stringify(rigSnaps)}`);
+    }
+    // Presented: never more than the hard bound per frame, nothing above 12° between samples, no bone on the sightline.
+    assert.ok(r.shown.perFrame <= 2.7, `${mode} per frame ${r.shown.perFrame}`);
+    assert.ok(Math.max(...r.shown.sampled.map((x) => x.deg)) <= 12, `${mode} shown max ${Math.max(...r.shown.sampled.map((x) => x.deg))}`);
     assert.equal(r.shown.blocked, 0);
-    assert.ok(r.shown.swings.length >= 1);
-    // Everywhere else the presented camera is the rig's camera, value for value.
-    assert.ok(r.shown.altered < 1.5, `altered ${r.shown.altered}s`);
+    // Wherever CONTINUITY passes the rig through, the presented camera is the rig's, value for value.
     for (const f of r.frames) if (!f.swing) assert.deepEqual(f.shown, f.rig);
+    assert.ok(r.shown.altered < 3, `altered ${r.shown.altered}s of 11 s`);
   }
-  // IMMERSIVE does not cut on this path and is passed through untouched.
-  const im = replayCamera(T, ride, { mode: 'IMMERSIVE', anchor: '' });
-  assert.equal(im.shown.altered, 0);
 });
 
-test('WEDGE WATCH: the iPhone occipital pocket (cranium 2.5×) is noticed after 2 s; ordinary riding never is; the rider is only read', async () => {
+test('CONTINUITY: the QA stress cuts (cranium 3× VERTEX CINEMA 56.9°, cranium 2.5× OCCIPITAL IMMERSIVE 133.5°) are rotation-bounded; covered frames open the cutaway', async () => {
+  // Same seeded rides as the QA sweep (24 s, "short" input), RIDER 002 unchanged, at 60 Hz.
+  const { namedSpawns, survey } = await import('./terrain-intel.mjs');
+  const { createContinuity, turnAngle } = await import('./continuity.mjs');
+  const rows = (m) => [m.slice(0, 3), m.slice(3, 6), m.slice(6, 9)];
+  for (const [scale, name, mode, w, h, rawAtLeast] of [[3, 'VERTEX', 'STEADY', 390, 844, 50], [3, 'VERTEX', 'STEADY', 844, 390, 50], [2.5, 'OCCIPITAL', 'IMMERSIVE', 844, 390, 120]]) {
+    const T = at(await loadTerritory('cranium', envNode()), scale), spawn = namedSpawns(T, survey(T, 160)).find((x) => x.name === name);
+    const r = createRider({ world: T.world, surface: T.surface, spawn: spawn.spawn });
+    const rig = globalThis.BodyMarrowSurface.rig(r.visual(), T.world, { mode }), cnt = createContinuity(T.world);
+    const cam = { width: w, height: h, frameSpan: 3.25 }, input = { anchor: mode === 'IMMERSIVE' ? '' : 'contact', contactTracking: 'optical', lookahead: true };
+    let raw = 0, shown = 0, prevR = null, prevS = null, covered = 0, run = 0, longest = 0, unflagged = 0;
+    for (let f = 0; f < 24 * 60; f++) {
+      const t = f / 60, on = t >= 0.5 && t < 22.5, a = on ? 0.95 * Math.sin((t * 2 * Math.PI) / 0.86) : 0, b = on ? 0.86 * Math.sin((t / 0.86 + 0.2) * 2 * Math.PI) : 0;
+      for (let j = 0; j < 4; j++) r.step([{ engaged: on, u: a }, { engaged: on, u: b }], STEP);
+      const s = r.visual(); input.steering = on;
+      const rep = rig.step(s, input, 1 / 60, null, cam), R = rows(cam.marrowBasis), bd = r.board();
+      cnt.apply(cam, rep, s, 1 / 60, [bd.gimbal, ...bd.decks.map((d) => d.pod)]);
+      const S = rows(cam.marrowBasis);
+      if (prevR) { raw = Math.max(raw, turnAngle(prevR, R) * 180 / Math.PI); shown = Math.max(shown, turnAngle(prevS, S) * 180 / Math.PI); }
+      prevR = R; prevS = S;
+      // The QA's sightline: gimbal to eye.
+      const eye = [cam.target.x, cam.target.y, cam.target.z].map((v, k) => v + S[2][k] * cam.marrowDistance), d = eye.map((v, k) => v - bd.gimbal[k]), L = Math.hypot(...d);
+      const hit = !!T.world.ray(bd.gimbal, d.map((v) => v / L), L - 0.002);
+      if (hit) { covered++; run++; longest = Math.max(longest, run); if (!cnt.blocked) unflagged++; } else run = 0;
+    }
+    assert.ok(raw >= rawAtLeast, `rig still cuts (${raw.toFixed(1)}°)`);
+    assert.ok(shown <= 2.7, `${scale}× ${mode} ${w}: presented ${shown.toFixed(2)}° per frame`);
+    assert.equal(unflagged, 0);                       // every covered frame opens the cutaway
+    assert.ok(covered <= 0.06 * 1440 && longest <= 90, `${scale}× ${mode} ${w}: covered ${covered} frames, longest ${longest}`);
+  }
+});
+
+test('WEDGE WATCH: the iPhone occipital pocket (cranium 2.5×) is noticed after 2 s of trying; idle time does not count; ordinary riding never is; the rider is only read', async () => {
   const D = Math.PI / 180;
   const pump = (t) => { const s = Math.sin(2 * Math.PI * 2 * t); return [{ engaged: true, u: s }, { engaged: true, u: -s }]; };
   const ride = (T, spawn, seconds, deck, watch) => {
@@ -154,6 +183,16 @@ test('WEDGE WATCH: the iPhone occipital pocket (cranium 2.5×) is noticed after 
   const deck = [-8.985134 * D, 1.578267 * D];
   const watched = ride(cr, pocket, 3, deck, createWedgeWatch()), bare = ride(cr, pocket, 3, deck, null);
   assert.ok(watched.fired >= 2.0 && watched.fired <= 2.1, `fired at ${watched.fired}`);
+  // Pinned while left alone does not count: 3 s idle, then trying, warns 2 s after the thumbs go down.
+  {
+    const r = createRider({ world: cr.world, surface: cr.surface, spawn: pocket }); r.m.q[3] = deck[0]; r.m.q[4] = deck[1];
+    const watch = createWedgeWatch(); let fired = null, k = 0;
+    for (let f = 0; f < 360; f++) {
+      const on = f >= 180; for (let j = 0; j < 4; j++, k++) r.step(on ? pump(k * STEP) : [{ engaged: false, u: 0 }, { engaged: false, u: 0 }], STEP);
+      const w = watch.update(r.stats, r.visual().p, on, 1 / 60); if (w && w.wedged && fired === null) fired = (f + 1) / 60;
+    }
+    assert.ok(fired >= 5.0 && fired <= 5.1, `idle then trying: fired at ${fired}`);
+  }
   assert.deepEqual(watched.r.m.q, bare.r.m.q);                       // watching changes nothing
   assert.deepEqual(watched.r.visual(), bare.r.visual());
   // Ordinary riding from the validated spawns never trips it.

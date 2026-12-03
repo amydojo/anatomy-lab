@@ -32,6 +32,7 @@ in vec3 vViewNormal; in highp vec3 vView; in highp vec2 vUV;
 uniform int uMode; uniform vec3 uColor; uniform float uAlpha; uniform highp float uDistance;
 uniform sampler2D uBase, uORM, uNormalMap, uEmission;
 uniform vec3 uBaseFactor, uEmissionFactor; uniform vec4 uFactors; uniform vec3 uUp; uniform float uFog;
+uniform highp vec4 uCut;   // sightline cutaway: xyz = board point in view space, w = opening 0..1
 out vec4 outColor;
 const float PI = 3.14159265;
 // AFTERBURN's Cook-Torrance term (experiments/caster/afterburn.mjs), unchanged.
@@ -44,12 +45,23 @@ vec3 afterburnLight(vec3 n, vec3 v, vec3 l, vec3 radiance, vec3 C, float metal, 
 }
 void main(){
   if (uMode == 0) {  // anatomy · atlas cinema shading, bone material
+    float lip = 0.;
+    if (uCut.w > 0.) {
+      // Sightline cutaway: bone inside a capsule from the board to the eye is not drawn, so the
+      // board stays visible on the few frames a bounded camera needs to clear bone.
+      highp vec3 S = uCut.xyz, E = vec3(0., 0., uDistance), d = E - S;
+      highp float L = max(length(d), 1e-5), t = clamp(dot(vView - S, d) / (L * L), 0., 1.);
+      highp float along = t * L, r = mix(.034, .014, t) * uCut.w, q = distance(vView, S + d * t);
+      if (along > .006 && q < r) discard;
+      lip = (along > .006 && q < r * 1.1) ? 1. : 0.;
+    }
     vec3 n = normalize(vViewNormal); if (n.z < 0.) n = -n;
     float key = max(0., dot(n, vec3(-.48, .64, .60))), fill = max(0., dot(n, vec3(.75, .12, .65))), rim = 1. - abs(n.z);
     vec3 base = mix(uColor, vec3(.86, .80, .68), .28);
     float shade = .22 + .78 * key + .12 * fill, edge = rim * rim * .17;
     vec3 color = base * shade + vec3(.90, .85, .76) * (edge + .025 * key * key * key);
     float fog = smoothstep(.9, 3.2, uDistance - vView.z) * uFog;
+    color = mix(color, vec3(.97, .91, .80), lip * .28);
     outColor = vec4(mix(clamp(color, 0., 1.), vec3(.055, .06, .07), fog * .55) * uAlpha, uAlpha);
     return;
   }
@@ -116,7 +128,7 @@ export function createRenderer(canvas) {
   gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(prog));
   const U = {};
-  for (const n of ['uViewport', 'uAnchorX', 'uAnchorY', 'uZoom', 'uFrameSpan', 'uDistance', 'uBasis', 'uTarget', 'uModel', 'uMode', 'uColor', 'uAlpha', 'uBase', 'uORM', 'uNormalMap', 'uEmission', 'uBaseFactor', 'uEmissionFactor', 'uFactors', 'uUp', 'uFog']) U[n] = gl.getUniformLocation(prog, n);
+  for (const n of ['uViewport', 'uAnchorX', 'uAnchorY', 'uZoom', 'uFrameSpan', 'uDistance', 'uBasis', 'uTarget', 'uModel', 'uMode', 'uColor', 'uAlpha', 'uBase', 'uORM', 'uNormalMap', 'uEmission', 'uBaseFactor', 'uEmissionFactor', 'uFactors', 'uUp', 'uFog', 'uCut']) U[n] = gl.getUniformLocation(prog, n);
 
   function mesh(positions, normals, indices, uv = null) {
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
@@ -187,7 +199,7 @@ export function createRenderer(canvas) {
     setAfterburn(rig, materials) { afterburn.length = 0; for (const m of rig) afterburn.push({ name: m.name, ...soup(m.parts) }); this.materials = materials; },
     setGlow(p, n) { glow.set(p, n); },
     setMetal(p, n) { metal.set(p, n); },
-    frame(cam, view, { models, afterburnPose = null, ghostPose = null, ghostAlpha = 0.55, tension = 0, glowColorRuns = [], trails = [], boneModel = IDENT, boneAlpha = 1, background = [.055, .06, .07], fog = 1 } = {}) {
+    frame(cam, view, { models, afterburnPose = null, ghostPose = null, ghostAlpha = 0.55, tension = 0, glowColorRuns = [], trails = [], boneModel = IDENT, boneAlpha = 1, background = [.055, .06, .07], fog = 1, cut = null } = {}) {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const W = Math.round(view.width * dpr), H = Math.round(view.height * dpr);
       if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
@@ -201,6 +213,10 @@ export function createRenderer(canvas) {
       gl.uniform1f(U.uZoom, cam.zoom); gl.uniform1f(U.uFrameSpan, cam.frameSpan); gl.uniform1f(U.uDistance, cam.marrowDistance);
       gl.uniformMatrix3fv(U.uBasis, false, cam.marrowBasis);
       gl.uniform3f(U.uTarget, cam.target.x, cam.target.y, cam.target.z);
+      if (cut && cut.strength > 0) {
+        const B = cam.marrowBasis, q = [cut.point[0] - cam.target.x, cut.point[1] - cam.target.y, cut.point[2] - cam.target.z];
+        gl.uniform4f(U.uCut, q[0] * B[0] + q[1] * B[1] + q[2] * B[2], q[0] * B[3] + q[1] * B[4] + q[2] * B[5], q[0] * B[6] + q[1] * B[7] + q[2] * B[8], Math.min(1, cut.strength));
+      } else gl.uniform4f(U.uCut, 0, 0, 0, 0);
       // anatomy (opaque), through the territory's scale matrix
       const drawBones = () => { gl.uniformMatrix4fv(U.uModel, false, boneModel); gl.uniform1i(U.uMode, 0); gl.uniform1f(U.uAlpha, boneAlpha); for (const b of bones) { gl.uniform3fv(U.uColor, b.color); gl.bindVertexArray(b.m.vao); gl.drawElements(gl.TRIANGLES, b.m.count, b.m.type, 0); } };
       if (boneAlpha >= 1) drawBones();

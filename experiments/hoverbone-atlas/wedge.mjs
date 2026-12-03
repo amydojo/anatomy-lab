@@ -8,32 +8,34 @@
 // RESPAWN is one tap away. It never moves, frees or steers anything.
 
 export const WEDGE = Object.freeze({
-  after: 2.0,     // s the gimbal stays put while the rider keeps refusing steps, before the notice
+  after: 2.0,     // s of trying (a thumb down) while the gimbal stays put and steps are refused
   still: 0.002,   // au — the gimbal counts as unmoved inside this radius
   refused: 0.8,   // share of steps pinned or held over that time (a stray free step goes nowhere)
 });
 
 export function createWedgeWatch(opt = {}) {
   const W = { ...WEDGE, ...opt };
-  let anchor = null, since = 0, steps = 0, blocked = 0, tried = false, wedged = false, last = null;
-  const restart = (p, engaged) => { anchor = p.slice(); since = 0; steps = 0; blocked = 0; tried = engaged; };
+  let anchor = null, since = 0, steps = 0, blocked = 0, wedged = false, last = null;
+  const restart = (p) => { anchor = p.slice(); since = 0; steps = 0; blocked = 0; };
   return {
     get wedged() { return wedged; },
     get blockedFor() { return since; },
-    reset() { anchor = null; since = 0; steps = 0; blocked = 0; tried = false; wedged = false; last = null; },
+    reset() { anchor = null; since = 0; steps = 0; blocked = 0; wedged = false; last = null; },
     // stats: rider.stats (read only) · p: gimbal point · engaged: a thumb is down · dt: real seconds
     update(stats, p, engaged, dt) {
       const now = { steps: stats.steps, blocked: stats.pinned + stats.held };
       const prev = last; last = now;
-      if (!prev || !anchor) { restart(p, engaged); return null; }
+      if (!prev || !anchor) { restart(p); return null; }
       const ds = now.steps - prev.steps;
       if (ds <= 0) return null;                                       // paused: nothing to judge
       if (Math.hypot(p[0] - anchor[0], p[1] - anchor[1], p[2] - anchor[2]) > W.still) {
-        const was = wedged; wedged = false; restart(p, engaged);
+        const was = wedged; wedged = false; restart(p);
         return was ? { cleared: true } : null;
       }
-      since += dt; steps += ds; blocked += now.blocked - prev.blocked; tried = tried || engaged;
-      if (!wedged && tried && since >= W.after && blocked >= W.refused * steps) { wedged = true; return { wedged: true, after: since }; }
+      // Only time spent trying (a thumb down) counts: a pinned board left alone is not a wedge yet.
+      if (!engaged) return null;
+      since += dt; steps += ds; blocked += now.blocked - prev.blocked;
+      if (!wedged && since >= W.after && blocked >= W.refused * steps) { wedged = true; return { wedged: true, after: since }; }
       return null;
     },
   };
