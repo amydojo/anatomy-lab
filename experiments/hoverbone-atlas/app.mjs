@@ -14,6 +14,7 @@ import { createStore } from './store.mjs';
 import { createTrailLayer, fillLayer, ghostPoseAt } from './drawing.mjs';
 import { fidelity } from './lines.mjs';
 import { createImprint } from './imprint.mjs';
+import { createContinuity } from './continuity.mjs';
 
 const BUILD = 'HOVER BONE / ATLAS 001';
 const $ = (id) => document.getElementById(id);
@@ -66,7 +67,7 @@ function readInput() {
 // ---------------- world state ----------------
 const env = () => ({ VHF: globalThis.BodyVHF, Marrow: globalThis.BodyMarrow, MarrowRide: globalThis.BodyMarrowRide, MarrowSurface: globalThis.BodyMarrowSurface,
   fetchBytes: async (path) => { const r = await fetch(path, { credentials: 'same-origin' }); if (!r.ok) throw Error(`${path} · HTTP ${r.status}`); return r.arrayBuffer(); } });
-let qualification = null, renderer, rider, rig, T = null, loadedBones = null, spawns = [], spawn = null, presetName = '';
+let qualification = null, renderer, rider, rig, continuity, T = null, loadedBones = null, spawns = [], spawn = null, presetName = '';
 const body = 'AFTERBURN';   // ATLAS rides AFTERBURN; the VECTOR comparison stays in the AFTERBURN preview
 const cam = { width: W, height: H, frameSpan: 3.25 };
 const camInput = { anchor: 'contact', contactTracking: 'optical', lookahead: true, footprintRest: false, field: false, sync: false, calm: false, fieldManual: false, steering: false, x: 0, y: 0 };
@@ -139,6 +140,7 @@ function syncWhere() {
 function reset() {
   rider = createRider({ world: T.world, surface: T.surface, spawn });
   rig = globalThis.BodyMarrowSurface.rig(rider.visual(), T.world);
+  continuity = createContinuity(T.world);
   applyCamera();
   lastRejected = 0; flashUntil = 0; spin = [0, 0]; shade = null;
   resetDrawing();
@@ -218,7 +220,10 @@ function frame(now) {
   if (ghost && ghost.playing && screen === 'ride') { ghost.t = Math.min(ghost.duration, ghost.t + real); if (ghost.t >= ghost.duration) ghost.playing = false; $('ghostScrub').value = String(Math.round((ghost.t / Math.max(ghost.duration, 1e-9)) * 1000)); $('ghostPlay').textContent = ghost.playing ? '❚❚' : '▶'; }
   cam.width = W; cam.height = H;
   camInput.steering = inp[0].engaged || inp[1].engaged;
-  rig.step(rider.visual(), camInput, real, null, cam);   // presentation only
+  const shot = rider.visual();
+  const cut = rig.step(shot, camInput, real, null, cam);   // presentation only
+  const swing = continuity.apply(cam, cut, shot, real);   // presentation only: a rig safety cut is shown as a clear swing
+  if (swing && swing.started) recorder.event('camera-swing', { deg: +(swing.started * 180 / Math.PI).toFixed(1), mode: CAMERAS[cameraIndex].label });
   if (H > W) cam.anchorY -= ghost ? 0.035 : PORTRAIT_LIFT;   // the ghost bar takes the upper band in portrait
   recorder.frame(realMs, cost, n, capped);
   draw(now);
@@ -410,5 +415,5 @@ const app = {
     return enterTerritory(line.territory, line.scale, null, sp);
   },
 };
-window.__atlas = { get loop() { return { acc, last, physMs, screen }; }, get rider() { return rider; }, get T() { return T; }, get screen() { return screen; }, get ghost() { return ghost; }, get drawing() { return drawing; }, recorder, storeReady, thumbs, readInput, app, get imprint() { return imprint; } };
+window.__atlas = { get loop() { return { acc, last, physMs, screen }; }, get rider() { return rider; }, get T() { return T; }, get screen() { return screen; }, get ghost() { return ghost; }, get drawing() { return drawing; }, recorder, storeReady, thumbs, readInput, app, get imprint() { return imprint; }, get continuity() { return continuity; }, get cam() { return cam; } };
 boot();

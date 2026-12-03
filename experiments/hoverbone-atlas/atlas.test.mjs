@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { memory, envNode, band } from './evidence.mjs';
 import { TERRITORIES, loadTerritory, at } from './territory.mjs';
 import { rideFromJson } from './spatial.mjs';
+import { loadRideWindow, replayCamera } from './continuity-check.mjs';
 
 const ev = await memory({ seconds: 20, longSeconds: 90 });
 const qual = JSON.parse(readFileSync(new URL('./qualification.json', import.meta.url)));
@@ -96,11 +97,38 @@ test('older AFTERBURN recordings load as such, with no invented spatial data', (
 });
 
 test('no propulsion, steering, flight, escape or recovery is introduced, and nothing writes mechanics', () => {
-  for (const f of ['territory.mjs', 'terrain-intel.mjs', 'spatial.mjs', 'drawing.mjs', 'lines.mjs', 'sculpture.mjs', 'imprint.mjs', 'app.mjs', 'store.mjs']) {
+  for (const f of ['territory.mjs', 'terrain-intel.mjs', 'spatial.mjs', 'drawing.mjs', 'lines.mjs', 'sculpture.mjs', 'imprint.mjs', 'app.mjs', 'store.mjs', 'continuity.mjs']) {
     const src = readFileSync(new URL('./' + f, import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');
     for (const banned of ['thrust', 'targetSpeed', 'targetVelocity', 'boost', 'autopilot', 'assist', 'RHYTHM', 'steerToward', 'createImpulse', 'recover\\(', 'escape\\(', 'gravity', 'm\\.v\\[\\d\\]\\s*=[^=]', 'm\\.q\\[\\d\\]\\s*=[^=]', 'stats\\.\\w+\\s*=[^=]', 'm\\.p\\.\\w+\\s*=[^=]']) {
       assert.ok(!new RegExp(banned).test(src), `${f} matches ${banned}`);
     }
   }
   assert.ok(Object.keys(TERRITORIES).length === 3);
+});
+
+test('CONTINUITY: the iPhone cranium 3× camera cuts (1:44.30, 1:44.70) present as clear swings; the rig and the carve are untouched', async () => {
+  const ride = loadRideWindow(new URL('./evidence/iphone-cranium3x-20261203.json', import.meta.url));
+  // The fixture is the phone's own record: two between-sample turns of 45° and 30°, nothing else above 12°.
+  const recorded = ride.recorded = ride.rows.slice(1).map((r, k) => ({ t: r.t, deg: Math.acos(Math.min(1, r.camBx * ride.rows[k].camBx + r.camBy * ride.rows[k].camBy + r.camBz * ride.rows[k].camBz)) * 180 / Math.PI }));
+  assert.deepEqual(recorded.filter((x) => x.deg > 12).map((x) => [+x.t.toFixed(2), Math.round(x.deg)]), [[104.3, 45], [104.7, 30]]);
+  assert.ok(ride.rows.every((r) => r.rejected === 0) && ride.rows.slice(1).every((r) => r.frameMs < 20));
+  const t = await loadTerritory('cranium', envNode()), T = at(t, 3);
+  for (const [width, height] of [[390, 844], [844, 390]]) {
+    const r = replayCamera(T, ride, { width, height });
+    // The accepted rig, replayed on the same board path, cuts in the same place.
+    const rigSnaps = r.rig.sampled.filter((x) => x.deg > 12 && x.t > 104.2 && x.t < 104.8);
+    assert.ok(rigSnaps.length >= 1 && Math.max(...rigSnaps.map((x) => x.deg)) > 30, `rig snaps ${JSON.stringify(rigSnaps)}`);
+    assert.ok(r.rig.cuts.some((c) => c > 104.2 && c < 104.8));
+    // Presented: no between-sample turn above 12°, no frame-to-frame turn above 3.5°, bone never between lens and board.
+    assert.ok(Math.max(...r.shown.sampled.map((x) => x.deg)) <= 12, `shown max ${Math.max(...r.shown.sampled.map((x) => x.deg))}`);
+    assert.ok(r.shown.perFrame <= 3.5, `per frame ${r.shown.perFrame}`);
+    assert.equal(r.shown.blocked, 0);
+    assert.ok(r.shown.swings.length >= 1);
+    // Everywhere else the presented camera is the rig's camera, value for value.
+    assert.ok(r.shown.altered < 1.5, `altered ${r.shown.altered}s`);
+    for (const f of r.frames) if (!f.swing) assert.deepEqual(f.shown, f.rig);
+  }
+  // IMMERSIVE does not cut on this path and is passed through untouched.
+  const im = replayCamera(T, ride, { mode: 'IMMERSIVE', anchor: '' });
+  assert.equal(im.shown.altered, 0);
 });

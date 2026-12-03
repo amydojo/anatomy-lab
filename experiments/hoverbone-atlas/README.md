@@ -116,17 +116,43 @@ A line is a saved time range of a ride, stored as a versioned JSON artifact (`ma
 
 Lines save locally and export or import as files: no accounts and no backend. A line can be ghosted, or ridden from its validated start beside its own ghost.
 
+## CONTINUITY — the camera never jumps
+
+Under certain conditions the accepted camera rig (pinned legacy) makes a one-frame **safety cut**: when bone covers the line of sight, it re-aims instantly to a clear view. On the cranium dome, CINEMA (and CHASE, which shares its contact anchor) slowly returns toward its fixed world direction. That lagging view can sink below the board's tangent plane, and the bone then closes it. On the 3 December iPhone ride (cranium 3×), this turned the view 45° at 1:44.30 and 30° at 1:44.70 between telemetry samples. Both turns came mid-carve, with normal frame pacing and no rejected steps.
+
+`continuity.mjs` runs after `rig.step` and changes only the presented view:
+
+- **When it acts:** only on a frame the rig itself reports as a safety cut, and only when that cut turns faster than any continuous rig motion.
+- **What it shows instead:** a swing toward the rig's new view, at up to 2.6 rad/s (about 7° per 50 ms sample). It eases out and always closes on the rig.
+- **Bone check:** every frame of the swing is ray-checked. If the direct path is still buried, the view first rises toward the board's normal, the shortest way out of bone below the board.
+- **Otherwise:** the presented camera is the rig's camera, value for value.
+
+The rig's state, the rider, the contacts, the input and RIDER 002 are never read or written.
+
+The test replays the phone's own board path (`evidence/iphone-cranium3x-20261203.json`, 95–106 s) through the pinned rig at 60 Hz, using the exact cranium 3× world. The replay reproduces the snaps at 104.35 s (41°) and 104.70 s (54°).
+
+With CONTINUITY, in portrait and landscape:
+
+- no between-sample turn exceeds 12°; the worst is 6.9°;
+- no frame-to-frame turn exceeds 3°;
+- bone never sits between lens and board;
+- the presented camera differs from the rig's for 0.9 s in total.
+
+IMMERSIVE never cuts on this path and passes through untouched. See `evidence/continuity-iphone.json`.
+
 ## Evidence
 
 - `node experiments/hoverbone-atlas/evidence.mjs qualify <territory>` measures the riding grid.
 - `node experiments/hoverbone-atlas/evidence.mjs assemble` computes the bands and presets and writes `qualification.json`, which the page reads.
 - `node experiments/hoverbone-atlas/evidence.mjs memory` measures preservation, spatial memory, sculpture and a 10-minute session.
 - `node experiments/hoverbone-atlas/evidence.mjs report` writes `evidence/EVIDENCE.md`.
-- `node --test experiments/hoverbone-atlas/atlas.test.mjs` runs the 10 assertions.
+- `node --test experiments/hoverbone-atlas/atlas.test.mjs` runs the 11 assertions, including the iPhone camera check.
 
 ## Honest limits
 
-- **Not yet on a physical iPhone.** The page has been verified only in Chrome iPhone 13 emulation with software GL. Physical iPhone Safari evaluation is pending, and that includes cranium rendering cost (829,568 triangles) and load time (5–7 s in emulation).
+- **One physical iPhone ride so far** (cranium 3×, 3 December). Its camera cuts are fixed above.
+- **Open: a 4.5-second hitch at 2:13 on that ride.** No camera turn was sampled during it. It is being debugged separately, and CONTINUITY does not address it.
+- **Remaining device checks.** Rendering cost (829,568 triangles) and load time on the cranium were measured only in emulation (5–7 s there).
 - **Qualification is scripted.** Bands come from scripted riders. A human rider can reach places the fixtures did not, and on the cranium in particular those places include rough anatomy outside the qualified behaviour.
 - **AFTERBURN's visual clipping persists.** It comes from the VECTOR-shaped validation envelope. On the cranium at 2.5× and 4×, the rendered body touched bone in 1.8% of sampled poses, up to 54 mm (visual only).
 - **Large exports.** OSTEOLOGY of the cranium is about 22 MB. A 10-minute ride is 11 MB on the device and 32 MB as JSON.
