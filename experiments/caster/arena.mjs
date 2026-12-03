@@ -9,6 +9,7 @@ import {
 } from './config.mjs';
 import { createRecorder, toCsv, toJson } from './telemetry.mjs';
 import { createStore } from './telemetry-store.mjs';
+import { createRenderer, buildRig, poses, exportGLB, stats } from './afterburn.mjs';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -366,6 +367,31 @@ function drawScope() {
   sg.fillStyle = 'rgba(241,31,137,0.8)'; sg.fillText('T', c, c - r - 9);
 }
 
+// Read-only visual layer. Neither configuration nor plant is written here.
+let requestedSkin='afterburn', afterburnRenderer=null, skinFailed=false;
+const eligibleSkin=()=>presetKey==='rider002'&&!modified;
+function drawAfterburn(){
+  if(requestedSkin!=='afterburn'||!eligibleSkin()||skinFailed)return false;
+  try{
+    if(!afterburnRenderer)afterburnRenderer=createRenderer();
+    const ok=afterburnRenderer.render(g,plant.p,plant.q,contacts(plant),spin,linkEnergy(plant)/14,cam,W,H,S,dpr);
+    if(!ok){skinFailed=true;syncSkin();}return ok;
+  }catch(e){skinFailed=true;syncSkin();console.warn('AFTERBURN unavailable',e);return false;}
+}
+function syncSkin(){
+  const enabled=requestedSkin==='afterburn'&&eligibleSkin()&&!skinFailed;
+  for(const [id,on] of [['skinAfterburn',enabled],['skinOriginal',!enabled]]){const b=$(id);b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));}
+  $('skinGLB').disabled=!eligibleSkin();
+  $('skinStatus').textContent=skinFailed?'WebGL unavailable · original renderer retained.':!eligibleSkin()?'Original renderer · AFTERBURN requires unmodified RIDER 002.':enabled?'AFTERBURN · visual only · export captures current articulated pose.':'Original comparison · identical mechanical plant.';
+}
+$('skinAfterburn').onclick=()=>{requestedSkin='afterburn';skinFailed=false;syncSkin();};
+$('skinOriginal').onclick=()=>{requestedSkin='original';syncSkin();};
+$('skinGLB').onclick=()=>{
+  if(!eligibleSkin())return;
+  const rig=buildRig(plant.p),ps=poses(plant.p,plant.q,contacts(plant),spin,linkEnergy(plant)/14,true);
+  download('caster-rider002-afterburn.glb',exportGLB(rig,ps,plant.p),'model/gltf-binary');
+  const s=stats(rig);$('skinStatus').textContent='GLB exported · '+s.assemblies+' articulated assemblies · '+s.triangles+' triangles.';
+};
 function draw() {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.fillStyle = C.ground; g.fillRect(0, 0, W, H);
@@ -373,7 +399,7 @@ function draw() {
   const px = 1 / S;
   g.save();
   g.translate(cx, cy); g.scale(S, -S); g.rotate(-cam.h); g.translate(-cam.x, -cam.y);
-  drawGround(px); drawTracks(px); drawBoard(px);
+  drawGround(px); drawTracks(px); if(!drawAfterburn())drawBoard(px);
   if (showForces) drawForces(px);
   g.restore();
   drawThumbs();
@@ -458,6 +484,7 @@ function syncSliders() {
   }
 }
 function syncPresetLabel() {
+  syncSkin();
   const pr = PRESETS[presetKey];
   $('presetChip').textContent = pr.label + (modified ? ' · MOD' : '');
   $('presetNote').textContent = pr.note + (modified ? ' — edited live' : '');
