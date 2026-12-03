@@ -1,0 +1,10 @@
+{
+ "experiments/hoverbone-afterburn/afterburn-pose.mjs": "b89ec3697c90806ed5e4f90684112ef1d2e3bdd25b218cc6924ccc5dc81c3fdd",
+ "experiments/hoverbone-afterburn/qualify.mjs": "fa7ee117530fce0d7aea4672ccdad0410022ad8d3c52687465f533090fa2b46f",
+ "experiments/hoverbone-afterburn/ride-telemetry.mjs": "ea8986e1652fb1bbf7e9b1efa6bd073200d94564b891fc899c1c9c9a1a5ac937",
+ "experiments/hoverbone-afterburn/ride-store.mjs": "ccbb9c5b4d4a1dfbab3c6bd328c22f9b309a40ba5e02c6a1b6caa23aef9c4b20",
+ "experiments/hoverbone-afterburn/renderer.mjs": "d676c4ea903a0cdc85279b3006cc28de32cb70ad5cab3f69ad751461fd413b55",
+ "experiments/hoverbone-afterburn/app.mjs": "bd026630e7dd1ad302d1d9898aea8268ca5eca8dcc13af66c1f03e7d8ceaf0c4",
+ "experiments/hoverbone-afterburn/index.html": "67369ec1a8aba7d132b5b1626f876de97310370522c0534008f0b6dcfa8d0a5c",
+ "experiments/hoverbone-afterburn/accepted.mjs": "9074700a00026dcb0f4e36f4d7455ab646173c73ba7db0b19172846fff6295c2"
+}

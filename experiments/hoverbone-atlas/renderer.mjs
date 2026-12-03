@@ -1,0 +1,263 @@
+// HOVER BONE / ATLAS — WebGL2 presentation.
+// AFTERBURN's renderer (REINCARNATION's projection, bone shading, VECTOR and AFTERBURN
+// material paths) extended for ATLAS: anatomy drawn through the territory's scale matrix
+// (visible, translucent or hidden), persistent trail chunks, an AFTERBURN ghost material
+// (mode 5) and pixel capture for artwork. The same camera projection serves the ride and
+// the IMPRINT viewer.
+// Nothing here writes to the plant or the rider.
+
+const VERT = `#version 300 es
+precision highp float;
+in vec3 aPosition; in vec3 aNormal; in vec2 aUV;
+uniform vec2 uViewport; uniform float uAnchorX, uAnchorY, uZoom, uFrameSpan, uDistance;
+uniform mat3 uBasis; uniform vec3 uTarget; uniform mat4 uModel;
+out vec3 vViewNormal; out highp vec3 vView; out highp vec2 vUV;
+void main(){
+  vec4 wp = uModel * vec4(aPosition, 1.);
+  vec3 n = normalize(mat3(uModel) * aNormal);
+  vec3 p = wp.xyz - uTarget;
+  float x = dot(p, uBasis[0]), y = dot(p, uBasis[1]), z2 = dot(p, uBasis[2]);
+  float scale = min(uViewport.x / 3.25, uViewport.y / uFrameSpan) * uZoom;
+  float D = uDistance, depth = D - z2, near = .004, far = 20.;
+  float w = depth / D;
+  float clipZ = ((far + near) / (far - near) * depth - 2. * far * near / (far - near)) / D;
+  gl_Position = vec4(x * scale / (uViewport.x * .5) + (uAnchorX - .5) * 2. * w, y * scale / (uViewport.y * .5) - (uAnchorY - .5) * 2. * w, clipZ, w);
+  vViewNormal = vec3(dot(n, uBasis[0]), dot(n, uBasis[1]), dot(n, uBasis[2]));
+  vView = vec3(x, y, z2); vUV = aUV;
+}`;
+
+const FRAG = `#version 300 es
+precision mediump float;
+in vec3 vViewNormal; in highp vec3 vView; in highp vec2 vUV;
+uniform int uMode; uniform vec3 uColor; uniform float uAlpha; uniform highp float uDistance;
+uniform sampler2D uBase, uORM, uNormalMap, uEmission;
+uniform vec3 uBaseFactor, uEmissionFactor; uniform vec4 uFactors; uniform vec3 uUp; uniform float uFog;
+out vec4 outColor;
+const float PI = 3.14159265;
+// AFTERBURN's Cook-Torrance term (experiments/caster/afterburn.mjs), unchanged.
+vec3 afterburnLight(vec3 n, vec3 v, vec3 l, vec3 radiance, vec3 C, float metal, float rough){
+  vec3 h = normalize(v + l); float nl = max(dot(n, l), 0.), nv = max(dot(n, v), .001), nh = max(dot(n, h), 0.), vh = max(dot(v, h), 0.);
+  float a = max(.04, rough * rough), a2 = a * a; float d = a2 / (PI * pow(nh * nh * (a2 - 1.) + 1., 2.));
+  float k = pow(rough + 1., 2.) / 8.; float g = nv / (nv * (1. - k) + k) * nl / (nl * (1. - k) + k);
+  vec3 f0 = mix(vec3(.04), C, metal); vec3 f = f0 + (1. - f0) * pow(1. - vh, 5.);
+  return ((1. - f) * (1. - metal) * C / PI + d * g * f / (4. * nv * max(nl, .001))) * radiance * nl;
+}
+void main(){
+  if (uMode == 0) {  // anatomy · atlas cinema shading, bone material
+    vec3 n = normalize(vViewNormal); if (n.z < 0.) n = -n;
+    float key = max(0., dot(n, vec3(-.48, .64, .60))), fill = max(0., dot(n, vec3(.75, .12, .65))), rim = 1. - abs(n.z);
+    vec3 base = mix(uColor, vec3(.86, .80, .68), .28);
+    float shade = .22 + .78 * key + .12 * fill, edge = rim * rim * .17;
+    vec3 color = base * shade + vec3(.90, .85, .76) * (edge + .025 * key * key * key);
+    float fog = smoothstep(.9, 3.2, uDistance - vView.z) * uFog;
+    outColor = vec4(mix(clamp(color, 0., 1.), vec3(.055, .06, .07), fog * .55) * uAlpha, uAlpha);
+    return;
+  }
+  if (uMode == 5) {  // AFTERBURN ghost: fresnel glass, premultiplied
+    vec3 N = normalize(vViewNormal); vec3 V = normalize(vec3(-vView.xy, uDistance - vView.z)); if (dot(N, V) < 0.) N = -N;
+    float rim = pow(1. - max(dot(N, V), 0.), 2.2);
+    vec3 c = mix(uColor * .55, vec3(.98, .93, .86), rim);
+    float a = uAlpha * (.28 + .72 * rim);
+    outColor = vec4(c * a, a);
+    return;
+  }
+  if (uMode == 1) {  // VECTOR · accepted VELOCITY material path
+    vec3 N = normalize(vViewNormal); vec3 V = normalize(vec3(-vView.xy, uDistance - vView.z)); if (dot(N, V) < 0.) N = -N;
+    vec3 base = texture(uBase, vUV).rgb * uBaseFactor;
+    vec3 emitted = texture(uEmission, vUV).rgb * uEmissionFactor * uFactors.z;
+    vec3 L = normalize(vec3(-.55, .72, .56)), K = normalize(vec3(.78, -.25, .56));
+    vec3 orm = texture(uORM, vUV).rgb; float rough = clamp(orm.g * uFactors.x, .23, 1.), metal = clamp(orm.b * uFactors.y, 0., 1.);
+    highp vec3 dp1 = dFdx(vView), dp2 = dFdy(vView); highp vec2 du1 = dFdx(vUV), du2 = dFdy(vUV);
+    highp float det = du1.x * du2.y - du1.y * du2.x;
+    if (abs(det) > 1e-12) {
+      highp vec3 t0 = (dp1 * du2.y - dp2 * du1.y) / det, b0 = (dp2 * du1.x - dp1 * du2.x) / det;
+      highp vec3 tv = t0 - N * dot(N, t0);
+      if (length(tv) > 1e-8 && length(b0) > 1e-8) {
+        highp vec3 T = normalize(tv), B = normalize(cross(N, T)) * sign(dot(cross(N, T), b0));
+        vec3 nm = texture(uNormalMap, vUV).rgb * 2. - 1.; nm.xy *= uFactors.w * .65; nm.z = max(.2, nm.z);
+        N = normalize(T * nm.x + B * nm.y + N * nm.z);
+      }
+    }
+    float nv = max(dot(N, V), 0.), key = max(dot(N, L), 0.), fill = max(dot(N, K), 0.);
+    vec3 H = normalize(V + L), H2 = normalize(V + K); float power = mix(80., 4., rough * rough);
+    vec3 f0 = mix(vec3(.04), base, metal), F = f0 + (1. - f0) * pow(1. - nv, 5.);
+    vec3 rgb = base * (1. - metal * .72) * (.32 + .54 * key + .24 * fill) + F * (.32 + .34 * max(N.y, 0.) + .34 * pow(max(dot(N, H), 0.), power) + .18 * pow(max(dot(N, H2), 0.), power * .48)) + emitted;
+    outColor = vec4(pow(clamp(rgb, 0., 1.), vec3(1. / 2.2)), 1.);
+    return;
+  }
+  if (uMode == 2) {  // linkage metal (black titanium, tension glow)
+    vec3 n = normalize(vViewNormal); if (n.z < 0.) n = -n;
+    float key = max(0., dot(n, normalize(vec3(-.55, .72, .56))));
+    outColor = vec4(uColor * (.35 + .65 * key) + vec3(.12) * pow(1. - n.z, 3.), 1.);
+    return;
+  }
+  if (uMode == 4) {  // AFTERBURN · accepted material set, AFTERBURN's lighting model
+    vec3 N = normalize(vViewNormal); vec3 V = normalize(vec3(-vView.xy, uDistance - vView.z)); if (dot(N, V) < 0.) N = -N;
+    float rough = uFactors.x, metal = uFactors.y, up = max(dot(N, uUp), 0.);
+    vec3 c = uColor * (.24 + .12 * up) + mix(vec3(.025), uColor * .38, metal) * (.5 + .5 * up);
+    c += afterburnLight(N, V, normalize(vec3(-.55, .72, .56)), vec3(3.1, 3.0, 2.8), uColor, metal, rough);
+    c += afterburnLight(N, V, normalize(vec3(.78, -.25, .56)), vec3(.8, 1.05, 1.35), uColor, metal, rough);
+    c = c / (1. + c * .45);
+    outColor = vec4(pow(max(c, 0.), vec3(1. / 2.2)), 1.);
+    return;
+  }
+  outColor = vec4(uColor * uAlpha, uAlpha);  // 3: unlit overlay (premultiplied)
+}`;
+
+const IDENT = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+
+export function createRenderer(canvas) {
+  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, depth: true, powerPreference: 'high-performance' });
+  if (!gl) throw Error('WebGL2 unavailable');
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s)); return s; };
+  const prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
+  gl.bindAttribLocation(prog, 0, 'aPosition'); gl.bindAttribLocation(prog, 1, 'aNormal'); gl.bindAttribLocation(prog, 2, 'aUV');
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(prog));
+  const U = {};
+  for (const n of ['uViewport', 'uAnchorX', 'uAnchorY', 'uZoom', 'uFrameSpan', 'uDistance', 'uBasis', 'uTarget', 'uModel', 'uMode', 'uColor', 'uAlpha', 'uBase', 'uORM', 'uNormalMap', 'uEmission', 'uBaseFactor', 'uEmissionFactor', 'uFactors', 'uUp', 'uFog']) U[n] = gl.getUniformLocation(prog, n);
+
+  function mesh(positions, normals, indices, uv = null) {
+    const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+    const buf = (data, loc, size) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0); return b; };
+    buf(positions, 0, 3); buf(normals, 1, 3);
+    if (uv) buf(uv, 2, 2); else { gl.disableVertexAttribArray(2); gl.vertexAttrib2f(2, 0, 0); }
+    const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+    const idx = indices instanceof Uint32Array || indices instanceof Uint16Array ? indices : new Uint32Array(indices);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    return { vao, count: idx.length, type: idx instanceof Uint16Array ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT };
+  }
+
+  // Dynamic triangle soup (positions + normals), rebuilt per frame.
+  function dynamic() {
+    const vao = gl.createVertexArray(), pb = gl.createBuffer(), nb = gl.createBuffer();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, pb); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, nb); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+    gl.disableVertexAttribArray(2); gl.vertexAttrib2f(2, 0, 0);
+    gl.bindVertexArray(null);
+    return { vao, pb, nb, count: 0, set(p, n) { gl.bindBuffer(gl.ARRAY_BUFFER, pb); gl.bufferData(gl.ARRAY_BUFFER, p, gl.DYNAMIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, nb); gl.bufferData(gl.ARRAY_BUFFER, n, gl.DYNAMIC_DRAW); this.count = p.length / 3; } };
+  }
+
+  function texture(img) {
+    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return t;
+  }
+
+  const bones = [], vector = {}, glow = dynamic(), metal = dynamic(), afterburn = [];
+  // Static triangle soup (positions + normals) for persistent trail chunks.
+  function staticSoup(p, n) {
+    const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const bufs = [];
+    for (const [data, loc] of [[p, 0], [n, 1]]) { const b = gl.createBuffer(); bufs.push(b); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0); }
+    gl.disableVertexAttribArray(2); gl.vertexAttrib2f(2, 0, 0); gl.bindVertexArray(null);
+    return { vao, count: p.length / 3, dispose() { gl.deleteVertexArray(vao); bufs.forEach((b) => gl.deleteBuffer(b)); } };
+  }
+  let vectorTextures = null;
+
+  // AFTERBURN assemblies: one buffer each, one draw per material run.
+  function soup(parts) {
+    const P = [], Nn = [], runs = [];
+    for (const [mat, d] of parts) { runs.push({ mat, first: P.length / 3, count: d.p.length / 3 }); P.push(...d.p); Nn.push(...d.n); }
+    const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+    for (const [data, loc] of [[P, 0], [Nn, 1]]) { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0); }
+    gl.disableVertexAttribArray(2); gl.vertexAttrib2f(2, 0, 0); gl.bindVertexArray(null);
+    return { vao, runs };
+  }
+
+  return {
+    gl,
+    addBone(part, normals) { bones.push({ id: part.id, color: part.color || [.85, .78, .66], m: mesh(part.positions, normals, part.indices) }); },
+    clearBones() { for (const b of bones) gl.deleteVertexArray(b.m.vao); bones.length = 0; },
+    trailChunk(p, n) { return staticSoup(p, n); },
+    // Read back the frame just drawn (call right after frame()).
+    capture() { const W = canvas.width, H = canvas.height, px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); return { width: W, height: H, pixels: px }; },
+    setVector(parts) {
+      for (const p of parts) vector[p.assembly] = { part: p, m: mesh(p.positions, p.normals, p.indices, p.uv), material: p.velocity };
+      const first = parts[0].velocity;
+      vectorTextures = first.images.map(texture);   // [base, ORM, normal, emission]
+    },
+    setAfterburn(rig, materials) { afterburn.length = 0; for (const m of rig) afterburn.push({ name: m.name, ...soup(m.parts) }); this.materials = materials; },
+    setGlow(p, n) { glow.set(p, n); },
+    setMetal(p, n) { metal.set(p, n); },
+    frame(cam, view, { models, afterburnPose = null, ghostPose = null, ghostAlpha = 0.55, tension = 0, glowColorRuns = [], trails = [], boneModel = IDENT, boneAlpha = 1, background = [.055, .06, .07], fog = 1 } = {}) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const W = Math.round(view.width * dpr), H = Math.round(view.height * dpr);
+      if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+      gl.viewport(0, 0, W, H);
+      gl.clearColor(background[0], background[1], background[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+      gl.useProgram(prog);
+      gl.uniform1f(U.uFog, fog);
+      gl.uniform2f(U.uViewport, view.width, view.height);
+      gl.uniform1f(U.uAnchorX, cam.anchorX); gl.uniform1f(U.uAnchorY, cam.anchorY);
+      gl.uniform1f(U.uZoom, cam.zoom); gl.uniform1f(U.uFrameSpan, cam.frameSpan); gl.uniform1f(U.uDistance, cam.marrowDistance);
+      gl.uniformMatrix3fv(U.uBasis, false, cam.marrowBasis);
+      gl.uniform3f(U.uTarget, cam.target.x, cam.target.y, cam.target.z);
+      // anatomy (opaque), through the territory's scale matrix
+      const drawBones = () => { gl.uniformMatrix4fv(U.uModel, false, boneModel); gl.uniform1i(U.uMode, 0); gl.uniform1f(U.uAlpha, boneAlpha); for (const b of bones) { gl.uniform3fv(U.uColor, b.color); gl.bindVertexArray(b.m.vao); gl.drawElements(gl.TRIANGLES, b.m.count, b.m.type, 0); } };
+      if (boneAlpha >= 1) drawBones();
+      // linkage metal
+      if (metal.count) {
+        gl.uniformMatrix4fv(U.uModel, false, IDENT); gl.uniform1i(U.uMode, 2);
+        gl.uniform3f(U.uColor, .055 + .9 * tension, .063 + .36 * tension, .08 + .02 * tension);
+        gl.bindVertexArray(metal.vao); gl.drawArrays(gl.TRIANGLES, 0, metal.count);
+      }
+      // VECTOR
+      if (vectorTextures && models) {
+        gl.uniform1i(U.uMode, 1);
+        ['uBase', 'uORM', 'uNormalMap', 'uEmission'].forEach((n, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, vectorTextures[i]); gl.uniform1i(U[n], i); });
+        for (const [assembly, model] of Object.entries(models)) {
+          const v = vector[assembly]; if (!v) continue;
+          const mt = v.material;
+          gl.uniform3fv(U.uBaseFactor, mt.base); gl.uniform3fv(U.uEmissionFactor, mt.em);
+          gl.uniform4f(U.uFactors, mt.rough, mt.metal, mt.strength, mt.normalScale);
+          gl.uniformMatrix4fv(U.uModel, false, model);
+          gl.bindVertexArray(v.m.vao); gl.drawElements(gl.TRIANGLES, v.m.count, v.m.type, 0);
+        }
+      }
+      // AFTERBURN
+      if (afterburnPose && afterburn.length) {
+        const B = cam.marrowBasis, n = afterburnPose.up;
+        gl.uniform1i(U.uMode, 4);
+        gl.uniform3f(U.uUp, n[0] * B[0] + n[1] * B[1] + n[2] * B[2], n[0] * B[3] + n[1] * B[4] + n[2] * B[5], n[0] * B[6] + n[1] * B[7] + n[2] * B[8]);
+        afterburn.forEach((a, i) => {
+          gl.uniformMatrix4fv(U.uModel, false, afterburnPose.matrices[i]);
+          gl.bindVertexArray(a.vao);
+          for (const r of a.runs) { const mt = this.materials[r.mat]; gl.uniform3fv(U.uColor, mt.color); gl.uniform4f(U.uFactors, mt.roughness, mt.metallic, 0, 0); gl.drawArrays(gl.TRIANGLES, r.first, r.count); }
+        });
+      }
+      // magnetic contact regions, tracks, caster trails, contact shade (premultiplied alpha, colour per run)
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+      gl.uniformMatrix4fv(U.uModel, false, IDENT); gl.uniform1i(U.uMode, 3);
+      if (glow.count) {
+        gl.bindVertexArray(glow.vao);
+        for (const run of glowColorRuns) { gl.uniform3fv(U.uColor, run.color); gl.uniform1f(U.uAlpha, run.alpha); gl.drawArrays(gl.TRIANGLES, run.first, run.count); }
+      }
+      // persistent ride drawings (static chunks)
+      for (const t of trails) { if (!t.chunk || !t.chunk.count) continue; gl.uniform3fv(U.uColor, t.color); gl.uniform1f(U.uAlpha, t.alpha); gl.bindVertexArray(t.chunk.vao); gl.drawArrays(gl.TRIANGLES, 0, t.chunk.count); }
+      // AFTERBURN ghost (read-only playback)
+      if (ghostPose && afterburn.length) {
+        gl.uniform1i(U.uMode, 5); gl.uniform3f(U.uColor, .98, .45, .11); gl.uniform1f(U.uAlpha, ghostAlpha);
+        afterburn.forEach((a, i) => { gl.uniformMatrix4fv(U.uModel, false, ghostPose.matrices[i]); gl.bindVertexArray(a.vao); for (const r of a.runs) gl.drawArrays(gl.TRIANGLES, r.first, r.count); });
+      }
+      // translucent anatomy over everything else (IMPRINT inspection)
+      if (boneAlpha > 0 && boneAlpha < 1) drawBones();
+      gl.depthMask(true); gl.disable(gl.BLEND);
+      gl.bindVertexArray(null);
+    },
+  };
+}
+
+// Column-major 4×4 from an orthonormal frame (X, Y, Z columns) and origin, with a local offset.
+export function frameMatrix(X, Y, Z, origin, localOffset = [0, 0, 0]) {
+  const o = [0, 1, 2].map((k) => origin[k] + X[k] * localOffset[0] + Y[k] * localOffset[1] + Z[k] * localOffset[2]);
+  return new Float32Array([X[0], X[1], X[2], 0, Y[0], Y[1], Y[2], 0, Z[0], Z[1], Z[2], 0, o[0], o[1], o[2], 1]);
+}

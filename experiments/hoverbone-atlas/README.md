@@ -1,0 +1,134 @@
+# HOVER BONE / ATLAS 001
+
+*MAPO DOFU™ INDUSTRIES. One instrument. Infinite anatomical landscapes. Every movement leaves an impression.*
+
+Open `/experiments/hoverbone-atlas/`. You land on FEMUR / RUNWAY at the accepted 1.0×. The controls are AFTERBURN's, unchanged:
+
+- **Thumbs:** the left half of the screen drives the tail, the right half the nose. Let go to coast.
+- **CINEMA:** cycles CINEMA, CHASE and IMMERSIVE.
+- **RESPAWN:** returns you to the spawn.
+
+There are three destinations:
+
+- **TERRITORY:** choose the anatomy, its scale (presets or a continuous slider inside the qualified band) and an anatomically named spawn.
+- **RIDE:** uninterrupted riding. Both caster drawings persist for the whole session, and every ride records automatically.
+- **IMPRINT:** revisit a ride as a drawing wrapped around the anatomy. From there you can ghost it, save a time range as a line, sculpt it, and export or import.
+
+## Preservation
+
+- **The locomotion authority is unchanged.** RIDER 002 is imported unchanged from REINCARNATION 001: all 21 plant parameters, 240 Hz, the thumb mapping, the surface-relative contacts and the collision response.
+- **The body is unchanged.** AFTERBURN's rig, articulation, materials and ignition button are imported unchanged too.
+- **Archives are pinned.** REINCARNATION 001 (`971b1a2`) and CASTER AFTERBURN (`8a9cb6e`) are archived on `archive/…` branches. The tests hash-pin all 29 of their files plus the AFTERBURN 001 preview (`2a80f00`).
+- **The canonical femur is reproduced exactly.** The femur at 1.0×, ridden through the whole ATLAS tick path (recording, spatial memory, drawing, posing, ghost, lines, sculpture), reproduces AFTERBURN's accepted ride state bit for bit.
+
+## TERRITORY — anatomy as architecture
+
+`territory.mjs` is the terrain provider. Every territory exposes the same set of properties:
+
+- **Identity:** source, license, part, and a SHA-256 content digest of the decoded mesh.
+- **Geometry:** the mesh itself.
+- **Transform:** canonical ↔ local ↔ world.
+- **Queries:** a scaled collision world for support and collision.
+- **Anchors:** a stable source-triangle index.
+- **Spawns** and **scale**.
+
+The anatomy comes from the existing pinned atlas assets, recovered rather than regenerated. Both sources are CC BY 4.0 at 0.005 atlas units per source millimetre:
+
+- **FEMUR / RUNWAY:** REINCARNATION's own loader, the accepted runway, unchanged.
+- **ILIUM / BOWL:** the left pelvis from the same Denver Visible Human Female bundle. It is laid so the iliac fossa faces up; the fossa is found geometrically as the largest coherent concave surface.
+- **CRANIUM / DOME:** BoneHub's `SKULL_CRANIAL_MAXILLA`, the pinned source MARROW rides (829,568 triangles), as the atlas decodes it.
+
+**Terrain intelligence** (`terrain-intel.mjs`) probes the surface under the instrument's fixed footprint at the current scale. Each probe measures principal curvatures, classifies the spot (convex, concave, saddle, flat), and records support continuity, the largest normal change and clearance under overhangs. These measurements pick validated spawns:
+
+- **FEMUR:** ANTERIOR CREST (the accepted spawn), LINEA ASPERA, GREATER TROCHANTER.
+- **CRANIUM:** VERTEX, FRONTAL, PARIETAL, OCCIPITAL.
+- **ILIUM:** FOSSA, ILIAC CREST, GLUTEAL WING.
+
+They also report κL, curvature × half-footprint, per scale. This is world-design information only: none of it reaches the rider.
+
+## SCALE — transform the world, preserve the instrument
+
+Scale is applied as a transformed query against the unchanged exact-triangle structure: `world.ray(o, d, l) = s · base.ray(o/s, d, l/s)`. Normals, support, collision, curvature, spawns and recorded references all scale consistently. Nothing is rebuilt, and 1.0× is bit-identical. The vehicle, its inertia, actuators, resistance, linkage and input are never scaled.
+
+Scale changes happen between rides: the current recording is finalised, a validated spawn is found at the new scale, and the scale, source identity, transform and unit conversion are stored with every recording.
+
+Each territory was ridden on a grid of scales: 20 s of straight pumping plus five scripted steering riders × 30 s each. Admission criteria were fixed before measuring: held ≤ 1%, mean speed ≥ 1 m/s, energy closure ≤ 0.1%, both contacts supported ≥ 97% of ticks, and contact immobilization ≤ 5%. The continuous band is the contiguous run of admitted grid scales.
+
+| Territory | Band | TECHNICAL | FREESTYLE | MONUMENTAL | Not in the band |
+|---|---|---|---|---|---|
+| FEMUR / RUNWAY | 0.75× – 8× | 0.75× | 2.5× (ACCEPTED 1.0×) | 8× | 0.5× fails support, energy, immobilization |
+| ILIUM / BOWL | 2× – 8× | 2× | 4× | 8× | 1× and 1.25× fail; 1.5× passes alone, cut off by 1.75× (energy, immobilization) |
+| CRANIUM / DOME | 2.5× – 4× | 2.5× | 3× | 4× | 2× fails (held, immobilization); 4.5× and 6× fail; 5× and 8× pass alone |
+
+One universal multiplier would have been wrong:
+
+- **Femur:** already playable at 1.0×.
+- **Ilium and cranium:** need 2× and more before RIDER 002's unchanged whole-body validation stops rejecting their fine features.
+- **Cranium in particular:** its admission is non-monotonic, because the steering riders reach the orbits, foramina and skull base. The band stops at 4×.
+
+Full per-scale tables are in `evidence/EVIDENCE.md`, including travel, holds, rejections, contact immobilization and recovery, support, energy closure, AFTERBURN's visual clipping (reported separately from mechanical penetration), κL and CPU.
+
+## IMPRINT — movement becomes a spatial artifact
+
+`spatial.mjs` composes AFTERBURN's 81-channel recorder rather than replacing it. Ride segmentation and every channel are unchanged, and the spatial record is added on the recorder's own 20 Hz grid:
+
+- **Pose:** the full articulated AFTERBURN pose. It rebuilds all ten assemblies, with an error of 0 at record time.
+- **Anchors:** gimbal and both caster contacts, each as source triangle + barycentrics with canonical and world positions and support normals. Absent support is recorded as absent and never fabricated.
+- **Drawings:** both casters' complete drawings, sampled every 0.0025 au of travel from the rider's own contact regions (no extra queries). They carry anchors, speed and link energy, and are broken into segments at every discontinuity.
+- **Identity:** territory, part, digest, scale, transform and unit conversion.
+
+Rides are format v2. AFTERBURN's own database is read-only, and its rides (v1) are listed as legacy gimbal paths with nothing spatial invented.
+
+Live drawings persist for the whole session in chunked GPU ribbons. When a layer outgrows its budget, its finished chunks are re-baked at a coarser stride, which bounds rendering work; the recording keeps every sample.
+
+In the IMPRINT viewer you can:
+
+- orbit, pinch or wheel zoom, and double-tap to reset;
+- scrub and play the drawing;
+- isolate the nose or tail drawing;
+- show the anatomy visible, translucent or hidden;
+- show or hide the articulated body;
+- select an IN/OUT range.
+
+## GHOST
+
+Previous rides and lines play back read-only, as an articulated AFTERBURN ghost or as trails only, with play, pause, restart and scrub. Playback is exact on the original territory and scale. At any other scale it is a surface-remapped trail drawn through the anchors, and it is labelled REMAPPED. Playback is 20 Hz pose interpolation for presentation, not a 240 Hz physics replay, and it never draws across a discontinuity.
+
+## SCULPTURE
+
+`sculpture.mjs` builds glTF 2.0 binaries (Y-up, metres, PBR, provenance and scale in `asset.extras`) from the recorded contact paths, with no smoothing:
+
+- **DUAL TRACE:** Ignition and Orchid tubes with rotation-minimizing frames.
+- **KINETIC:** surface ribbons whose width follows recorded speed, with a restrained colour response to link energy.
+- **OSTEOLOGY:** the anatomy plus the drawing. Both sources are CC BY 4.0, so the anatomy is included with attribution.
+
+1 atlas unit = 0.2 m, so a sculpture at world scale s is s × life size. PNG artwork is captured from the composed viewpoint. Every export is structurally validated before it is offered. The Khronos glTF Validator reports 0 errors and 0 warnings for all three styles.
+
+## LINES
+
+A line is a saved time range of a ride, stored as a versioned JSON artifact (`mapo-dofu/hoverbone-atlas-line` v1). It carries:
+
+- territory and source identity, and the original scale;
+- the starting configuration;
+- the pose and both anchored drawings;
+- duration and actual distance;
+- a title and a preview image.
+
+Lines save locally and export or import as files: no accounts and no backend. A line can be ghosted, or ridden from its validated start beside its own ghost.
+
+## Evidence
+
+- `node experiments/hoverbone-atlas/evidence.mjs qualify <territory>` measures the riding grid.
+- `node experiments/hoverbone-atlas/evidence.mjs assemble` computes the bands and presets and writes `qualification.json`, which the page reads.
+- `node experiments/hoverbone-atlas/evidence.mjs memory` measures preservation, spatial memory, sculpture and a 10-minute session.
+- `node experiments/hoverbone-atlas/evidence.mjs report` writes `evidence/EVIDENCE.md`.
+- `node --test experiments/hoverbone-atlas/atlas.test.mjs` runs the 10 assertions.
+
+## Honest limits
+
+- **Not yet on a physical iPhone.** The page has been verified only in Chrome iPhone 13 emulation with software GL. Physical iPhone Safari evaluation is pending, and that includes cranium rendering cost (829,568 triangles) and load time (5–7 s in emulation).
+- **Qualification is scripted.** Bands come from scripted riders. A human rider can reach places the fixtures did not, and on the cranium in particular those places include rough anatomy outside the qualified behaviour.
+- **AFTERBURN's visual clipping persists.** It comes from the VECTOR-shaped validation envelope. On the cranium at 2.5× and 4×, the rendered body touched bone in 1.8% of sampled poses, up to 54 mm (visual only).
+- **Large exports.** OSTEOLOGY of the cranium is about 22 MB. A 10-minute ride is 11 MB on the device and 32 MB as JSON.
+- **The ghost is pose playback.** It is not physics replay, and a remapped ghost shows only the drawing.
+- **The scale slider snaps to 0.05×.**

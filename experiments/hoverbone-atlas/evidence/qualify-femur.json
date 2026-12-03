@@ -1,0 +1,647 @@
+{
+ "territory": "femur",
+ "seeds": [
+  7,
+  11,
+  23,
+  31,
+  47
+ ],
+ "seconds": 30,
+ "straight": 20,
+ "admission": {
+  "heldFraction": 0.01,
+  "minMeanSpeed": 1,
+  "maxClosureFraction": 0.001,
+  "minSupport": 0.97,
+  "maxContactImmobileFraction": 0.05
+ },
+ "triangles": 91886,
+ "digest": "8cb0ddaed6ac6fa14a3739a505bb0d5f80f013292f4e4a2942dc61373f339161",
+ "source": "University of Denver Center for Orthopaedic Biomechanics, Visible Human Female, Final 3D STL Models · CC BY 4.0 · doi:10.56902/COB.vh.2022.0",
+ "rows": [
+  {
+   "scale": 0.5,
+   "admitted": false,
+   "fails": [
+    "energy",
+    "support",
+    "immobilization"
+   ],
+   "survey": {
+    "probes": 294,
+    "rideableFraction": 0.17687074829931973,
+    "kL50": 0.7285178980780562,
+    "kL90": 0.8542695513644145,
+    "kinds": {
+     "convex": 41,
+     "saddle": 9,
+     "concave": 2
+    }
+   },
+   "spawns": [
+    {
+     "name": "ANTERIOR CREST",
+     "accepted": false
+    },
+    {
+     "name": "LINEA ASPERA",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 1.59841724152396
+    },
+    {
+     "name": "GREATER TROCHANTER",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.6661741723368012
+    }
+   ],
+   "seconds": 170,
+   "ridden": 434.4064908573677,
+   "meanSpeed": 2.5553322991609866,
+   "heldFraction": 0,
+   "rejectionsPerSecond": 287.6294117647059,
+   "contactImmobileFraction": 0.20264705882352943,
+   "immobileEpisodes": 19,
+   "recovered": 16,
+   "support": 0.8734068627450982,
+   "closureFraction": 0.008289667406718451,
+   "cpuMsPerSimSecond": 394.04843115882346,
+   "bodyClipFraction": 0.0058823529411764705,
+   "deepestClipM": -0.025678553549056828
+  },
+  {
+   "scale": 0.75,
+   "admitted": true,
+   "fails": [],
+   "survey": {
+    "probes": 299,
+    "rideableFraction": 0.5785953177257525,
+    "kL50": 0.5572516133049198,
+    "kL90": 0.8848376126122561,
+    "kinds": {
+     "convex": 91,
+     "saddle": 80,
+     "concave": 2
+    }
+   },
+   "spawns": [
+    {
+     "name": "ANTERIOR CREST",
+     "accepted": false
+    },
+    {
+     "name": "LINEA ASPERA",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.2206554771936329
+    },
+    {
+     "name": "GREATER TROCHANTER",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.38435396647084863
+    }
+   ],
+   "seconds": 170,
+   "ridden": 577.5840057648555,
+   "meanSpeed": 3.3975529750873856,
+   "heldFraction": 0,
+   "rejectionsPerSecond": 2.411764705882353,
+   "contactImmobileFraction": 0.0014705882352941176,
+   "immobileEpisodes": 2,
+   "recovered": 2,
+   "support": 0.9860049019607844,
+   "closureFraction": 0.00009009298875090714,
+   "cpuMsPerSimSecond": 217.10600032352934,
+   "bodyClipFraction": 0,
+   "deepestClipM": 0.004712290578570945
+  },
+  {
+   "scale": 0.9,
+   "admitted": true,
+   "fails": [],
+   "survey": {
+    "probes": 299,
+    "rideableFraction": 0.725752508361204,
+    "kL50": 0.4894708653477691,
+    "kL90": 0.7829435431901387,
+    "kinds": {
+     "convex": 119,
+     "saddle": 95,
+     "concave": 3
+    }
+   },
+   "spawns": [
+    {
+     "name": "ANTERIOR CREST",
+     "accepted": false
+    },
+    {
+     "name": "LINEA ASPERA",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.23266134425609225
+    },
+    {
+     "name": "GREATER TROCHANTER",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.312618341555173
+    }
+   ],
+   "seconds": 170,
+   "ridden": 577.7351906881897,
+   "meanSpeed": 3.398442298165822,
+   "heldFraction": 0,
+   "rejectionsPerSecond": 0.11176470588235295,
+   "contactImmobileFraction": 0,
+   "immobileEpisodes": 0,
+   "recovered": 0,
+   "support": 0.9961764705882352,
+   "closureFraction": 0.00003950238265458298,
+   "cpuMsPerSimSecond": 185.89007809999987,
+   "bodyClipFraction": 0,
+   "deepestClipM": 0.019752811479808643
+  },
+  {
+   "scale": 1,
+   "admitted": true,
+   "fails": [],
+   "survey": {
+    "probes": 300,
+    "rideableFraction": 0.8266666666666667,
+    "kL50": 0.48494887020111993,
+    "kL90": 0.7692763093410752,
+    "kinds": {
+     "convex": 134,
+     "saddle": 109,
+     "concave": 5
+    }
+   },
+   "spawns": [
+    {
+     "name": "ANTERIOR CREST",
+     "accepted": true
+    },
+    {
+     "name": "LINEA ASPERA",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 1.2393448125447193
+    },
+    {
+     "name": "GREATER TROCHANTER",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.2797662056862632
+    }
+   ],
+   "seconds": 170,
+   "ridden": 585.6201460346529,
+   "meanSpeed": 3.4448243884391343,
+   "heldFraction": 0,
+   "rejectionsPerSecond": 0.0058823529411764705,
+   "contactImmobileFraction": 0,
+   "immobileEpisodes": 0,
+   "recovered": 0,
+   "support": 0.9978921568627451,
+   "closureFraction": 0.000018525135716542147,
+   "cpuMsPerSimSecond": 164.81522619411749,
+   "bodyClipFraction": 0,
+   "deepestClipM": 0.028031151014543
+  },
+  {
+   "scale": 1.25,
+   "admitted": true,
+   "fails": [],
+   "survey": {
+    "probes": 297,
+    "rideableFraction": 0.9023569023569024,
+    "kL50": 0.39008757801842425,
+    "kL90": 0.666265346585675,
+    "kinds": {
+     "convex": 146,
+     "saddle": 115,
+     "concave": 7
+    }
+   },
+   "spawns": [
+    {
+     "name": "ANTERIOR CREST",
+     "accepted": false
+    },
+    {
+     "name": "LINEA ASPERA",
+     "accepted": false,
+     "kind": "saddle",
+     "kL": 1.0552289529849401
+    },
+    {
+     "name": "GREATER TROCHANTER",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.22766913672695652
+    }
+   ],
+   "seconds": 170,
+   "ridden": 577.7281744880031,
+   "meanSpeed": 3.3984010264000184,
+   "heldFraction": 0,
+   "rejectionsPerSecond": 0.3235294117647059,
+   "contactImmobileFraction": 0,
+   "immobileEpisodes": 0,
+   "recovered": 0,
+   "support": 1,
+   "closureFraction": 0.0000649383664751124,
+   "cpuMsPerSimSecond": 199.38288287647043,
+   "bodyClipFraction": 0,
+   "deepestClipM": 0.01037782450543521
+  },
+  {
+   "scale": 1.5,
+   "admitted": true,
+   "fails": [],
+   "survey": {
+    "probes": 301,
+    "rideableFraction": 0.973421926910299,
+    "kL50": 0.3383461223970987,
+    "kL90": 0.5815179580056186,
+    "kinds": {
+     "convex": 162,
+     "saddle": 122,
+     "concave": 8,
+     "flat": 1
+    }
+   },
+   "spawns": [
+    {
+     "name": "ANTERIOR CREST",
+     "accepted": false
+    },
+    {
+     "name": "LINEA ASPERA",
+     "accepted": false,
+     "kind": "saddle",
+     "kL": 0.8962207124868294
+    },
+    {
+     "name": "GREATER TROCHANTER",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.19178671235351513
+    }
+   ],
+   "seconds": 170,
+   "ridden": 580.9112614514258,
+   "meanSpeed": 3.4171250673613285,
+   "heldFraction": 0,
+   "rejectionsPerSecond": 0.9647058823529412,
+   "contactImmobileFraction": 0.0005882352941176471,
+   "immobileEpisodes": 1,
+   "recovered": 1,
+   "support": 1,
+   "closureFraction": 0.00002363653374756721,
+   "cpuMsPerSimSecond": 221.1013534470588,
+   "bodyClipFraction": 0,
+   "deepestClipM": 0.034639634730989806
+  },
+  {
+   "scale": 2,
+   "admitted": true,
+   "fails": [],
+   "survey": {
+    "probes": 299,
+    "rideableFraction": 0.9966555183946488,
+    "kL50": 0.26199232514488957,
+    "kL90": 0.45497810409678097,
+    "kinds": {
+     "convex": 162,
+     "saddle": 126,
+     "concave": 8,
+     "flat": 2
+    }
+   },
+   "spawns": [
+    {
+     "name": "ANTERIOR CREST",
+     "accepted": false
+    },
+    {
+     "name": "LINEA ASPERA",
+     "accepted": false,
+     "kind": "saddle",
+     "kL": 0.6872390678625246
+    },
+    {
+     "name": "GREATER TROCHANTER",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.1484064280015336
+    }
+   ],
+   "seconds": 170,
+   "ridden": 583.1326719796883,
+   "meanSpeed": 3.4301921881158135,
+   "heldFraction": 0,
+   "rejectionsPerSecond": 0,
+   "contactImmobileFraction": 0,
+   "immobileEpisodes": 0,
+   "recovered": 0,
+   "support": 1,
+   "closureFraction": 0.000010716934660558045,
+   "cpuMsPerSimSecond": 302.96633966470546,
+   "bodyClipFraction": 0,
+   "deepestClipM": 0.03465727291774745
+  },
+  {
+   "scale": 2.5,
+   "admitted": true,
+   "fails": [],
+   "survey": {
+    "probes": 299,
+    "rideableFraction": 1,
+    "kL50": 0.21048344284945458,
+    "kL90": 0.3690710757923048,
+    "kinds": {
+     "convex": 162,
+     "saddle": 124,
+     "concave": 10,
+     "flat": 3
+    }
+   },
+   "spawns": [
+    {
+     "name": "ANTERIOR CREST",
+     "accepted": false
+    },
+    {
+     "name": "LINEA ASPERA",
+     "accepted": false,
+     "kind": "saddle",
+     "kL": 0.5453945274206435
+    },
+    {
+     "name": "GREATER TROCHANTER",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.12294047302552119
+    }
+   ],
+   "seconds": 170,
+   "ridden": 582.5023027014322,
+   "meanSpeed": 3.4264841335378367,
+   "heldFraction": 0,
+   "rejectionsPerSecond": 0,
+   "contactImmobileFraction": 0,
+   "immobileEpisodes": 0,
+   "recovered": 0,
+   "support": 1,
+   "closureFraction": 0.000010770882598038545,
+   "cpuMsPerSimSecond": 316.7910211529415,
+   "bodyClipFraction": 0,
+   "deepestClipM": 0.03505212007133151
+  },
+  {
+   "scale": 3,
+   "admitted": true,
+   "fails": [],
+   "survey": {
+    "probes": 300,
+    "rideableFraction": 1,
+    "kL50": 0.17813408896719582,
+    "kL90": 0.3186744489201654,
+    "kinds": {
+     "convex": 161,
+     "saddle": 124,
+     "concave": 9,
+     "flat": 6
+    }
+   },
+   "spawns": [
+    {
+     "name": "ANTERIOR CREST",
+     "accepted": false
+    },
+    {
+     "name": "LINEA ASPERA",
+     "accepted": false,
+     "kind": "saddle",
+     "kL": 0.4374160067997735
+    },
+    {
+     "name": "GREATER TROCHANTER",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.10551814723084713
+    }
+   ],
+   "seconds": 170,
+   "ridden": 582.5383888838423,
+   "meanSpeed": 3.4266964051990727,
+   "heldFraction": 0,
+   "rejectionsPerSecond": 0,
+   "contactImmobileFraction": 0,
+   "immobileEpisodes": 0,
+   "recovered": 0,
+   "support": 1,
+   "closureFraction": 0.000010812716624132752,
+   "cpuMsPerSimSecond": 138.81710413529413,
+   "bodyClipFraction": 0,
+   "deepestClipM": 0.03681846339804344
+  },
+  {
+   "scale": 4,
+   "admitted": true,
+   "fails": [],
+   "survey": {
+    "probes": 299,
+    "rideableFraction": 1,
+    "kL50": 0.14107728619944515,
+    "kL90": 0.2560822483520952,
+    "kinds": {
+     "convex": 157,
+     "concave": 11,
+     "saddle": 124,
+     "flat": 7
+    }
+   },
+   "spawns": [
+    {
+     "name": "ANTERIOR CREST",
+     "accepted": false
+    },
+    {
+     "name": "LINEA ASPERA",
+     "accepted": false,
+     "kind": "saddle",
+     "kL": 0.3069715416508308
+    },
+    {
+     "name": "GREATER TROCHANTER",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.08986533511147082
+    }
+   ],
+   "seconds": 170,
+   "ridden": 581.9010271087159,
+   "meanSpeed": 3.422947218286564,
+   "heldFraction": 0,
+   "rejectionsPerSecond": 0,
+   "contactImmobileFraction": 0,
+   "immobileEpisodes": 0,
+   "recovered": 0,
+   "support": 1,
+   "closureFraction": 0.000010729568124925512,
+   "cpuMsPerSimSecond": 149.61909810000012,
+   "bodyClipFraction": 0,
+   "deepestClipM": 0.03177331930192244
+  },
+  {
+   "scale": 5,
+   "admitted": true,
+   "fails": [],
+   "survey": {
+    "probes": 300,
+    "rideableFraction": 1,
+    "kL50": 0.11988790340288759,
+    "kL90": 0.2154019496421507,
+    "kinds": {
+     "convex": 166,
+     "concave": 11,
+     "saddle": 109,
+     "flat": 14
+    }
+   },
+   "spawns": [
+    {
+     "name": "ANTERIOR CREST",
+     "accepted": false
+    },
+    {
+     "name": "LINEA ASPERA",
+     "accepted": false,
+     "kind": "saddle",
+     "kL": 0.21563089713159178
+    },
+    {
+     "name": "GREATER TROCHANTER",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.08083768537997497
+    }
+   ],
+   "seconds": 170,
+   "ridden": 581.8617909256278,
+   "meanSpeed": 3.422716417209575,
+   "heldFraction": 0,
+   "rejectionsPerSecond": 0,
+   "contactImmobileFraction": 0,
+   "immobileEpisodes": 0,
+   "recovered": 0,
+   "support": 1,
+   "closureFraction": 0.000010801204415271799,
+   "cpuMsPerSimSecond": 265.3542741352946,
+   "bodyClipFraction": 0,
+   "deepestClipM": 0.03225492285743997
+  },
+  {
+   "scale": 6,
+   "admitted": true,
+   "fails": [],
+   "survey": {
+    "probes": 301,
+    "rideableFraction": 1,
+    "kL50": 0.10209884507867409,
+    "kL90": 0.19206225885227565,
+    "kinds": {
+     "convex": 162,
+     "concave": 16,
+     "saddle": 94,
+     "flat": 29
+    }
+   },
+   "spawns": [
+    {
+     "name": "ANTERIOR CREST",
+     "accepted": false
+    },
+    {
+     "name": "LINEA ASPERA",
+     "accepted": false,
+     "kind": "saddle",
+     "kL": 0.1387292088529035
+    },
+    {
+     "name": "GREATER TROCHANTER",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.07555495123433419
+    }
+   ],
+   "seconds": 170,
+   "ridden": 581.7216697399176,
+   "meanSpeed": 3.421892174940692,
+   "heldFraction": 0,
+   "rejectionsPerSecond": 0,
+   "contactImmobileFraction": 0,
+   "immobileEpisodes": 0,
+   "recovered": 0,
+   "support": 1,
+   "closureFraction": 0.000010792382009132587,
+   "cpuMsPerSimSecond": 230.327505217647,
+   "bodyClipFraction": 0,
+   "deepestClipM": 0.04279960808304675
+  },
+  {
+   "scale": 8,
+   "admitted": true,
+   "fails": [],
+   "survey": {
+    "probes": 300,
+    "rideableFraction": 1,
+    "kL50": 0.08801350639056478,
+    "kL90": 0.17133877539661618,
+    "kinds": {
+     "convex": 162,
+     "concave": 20,
+     "saddle": 70,
+     "flat": 48
+    }
+   },
+   "spawns": [
+    {
+     "name": "ANTERIOR CREST",
+     "accepted": false
+    },
+    {
+     "name": "LINEA ASPERA",
+     "accepted": false,
+     "kind": "saddle",
+     "kL": 0.08078111014105721
+    },
+    {
+     "name": "GREATER TROCHANTER",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.07459249342850634
+    }
+   ],
+   "seconds": 170,
+   "ridden": 581.5486208212869,
+   "meanSpeed": 3.4208742401252175,
+   "heldFraction": 0,
+   "rejectionsPerSecond": 0,
+   "contactImmobileFraction": 0,
+   "immobileEpisodes": 0,
+   "recovered": 0,
+   "support": 1,
+   "closureFraction": 0.0000108072043476569,
+   "cpuMsPerSimSecond": 113.15309002352981,
+   "bodyClipFraction": 0,
+   "deepestClipM": 0.042107414396451374
+  }
+ ]
+}
