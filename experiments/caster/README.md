@@ -23,6 +23,18 @@ An isolated, playable mechanical instrument: two thumb-driven decks, an elastic 
 - **Validation.** Imports accept only known parameters with finite values. Slider-backed values are held to slider range.
 - **Tests.** `config.test.mjs` round-trips every path and locks RIDER 002's values.
 
+## Telemetry — `telemetry.mjs`, `telemetry-store.mjs`
+
+Every ride records itself. Nothing needs to be armed.
+
+- **Start and end.** A ride starts at the first thumb or key touch. It ends when the board has been released and nearly still for 3 s, after 30 s of input-free coasting, on RESET RIDE, or at 30 minutes; if you're still riding at the cap, a new ride begins.
+- **What's sampled, at 20 Hz:** time, position, heading, forward and total speed, nose and tail deck angles, both thumbs (blank while released), both actuator torques, rider work, kinetic, elastic, dissipated and linkage energy, and cumulative ridden distance.
+- **What's attached:** each ride carries the full 21-value configuration, preset and integration rate at its start, plus any mid-ride config, slider or rate changes as timed events.
+- **Storage.** Rides go to IndexedDB on the device; the last 40 are kept. A ride in progress is saved every 10 s and when the page hides, so a refresh keeps it as *interrupted*.
+- **Read-only.** The recorder only reads plant state. `telemetry.test.mjs` proves a recorded ride is bit-identical to an unrecorded one.
+- **Export.** TUNE → TELEMETRY lists recent rides. Export one as CSV (the config sits in the `#` header lines) or JSON, export everything as one JSON, or clear.
+- **REC indicator.** A small `● REC` line under the speed readout shows the ride number, time and distance while recording.
+
 ## Mechanical plant — `plant.mjs`
 
 Planar multibody model with generalized coordinates `[x, y, θ, ψf, ψr]`:
@@ -68,7 +80,7 @@ At 5:1, linear viscous contact trades grip against coasting: rolling resistance 
 
 ```sh
 node experiments/caster/evidence.mjs                  # regenerate evidence/
-node --test experiments/caster/caster.test.mjs experiments/caster/config.test.mjs   # 16 assertions
+node --test experiments/caster/caster.test.mjs experiments/caster/config.test.mjs experiments/caster/telemetry.test.mjs   # 21 assertions
 ```
 
 The rider input in the harness is a scripted fixture of two 2 Hz sine thumbs. The arena never uses it. Results are in [`evidence/EVIDENCE.md`](evidence/EVIDENCE.md):

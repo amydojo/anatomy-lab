@@ -7,6 +7,8 @@ import {
 import {
   STORE_KEY, resolve, isModified, presetRate, toStored, fromStored, toExport, parseImport, toQuery, fromQuery,
 } from './config.mjs';
+import { createRecorder, toCsv, toJson } from './telemetry.mjs';
+import { createStore } from './telemetry-store.mjs';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -40,6 +42,14 @@ let plant = createPlant(initial.params);
 resetLedger(plant);
 let hz = initial.hz, showForces = false;
 let saveTimer = 0;
+
+// Telemetry observes the ride; it never feeds anything back into the plant.
+const storeReady = createStore();
+const recorder = createRecorder({
+  getConfig: () => ({ ...currentConfig(), label: PRESETS[presetKey].label }),
+  onCheckpoint: (rec) => { storeReady.then((st) => st.put(rec)).catch(() => {}); },
+  onEnd: (rec) => { storeReady.then((st) => st.put(rec)).then(renderRides).catch(() => {}); },
+});
 let ridden = 0, peak = 0;
 let tracks = [[], []], spin = [0, 0];
 const cam = { x: 0, y: 0, h: 0 };
@@ -118,6 +128,7 @@ function frame(now) {
   while (acc >= dt && n < 48) {
     step(plant, inp, dt);
     ridden += speed(plant) * dt;
+    recorder.tick(plant, inp, ridden, dt);
     acc -= dt; n++;
   }
   if (n >= 48) acc = 0;
@@ -381,6 +392,9 @@ function hud(now) {
   const le = linkEnergy(plant);
   $('tLink').innerHTML = `${le.toFixed(1)}<em>J</em>`;
   $('tLinkBar').style.width = `${clamp(le / 14, 0, 1) * 100}%`;
+  const cur = recorder.current, rec = $('rec');
+  rec.classList.toggle('on', !!cur);
+  if (cur) rec.textContent = `● REC · RIDE ${cur.sequence} · ${clock(cur.time)} · ${recorder.distance(ridden).toFixed(1)} m`;
   const w = plant.ledger.work;
   if (dt > 0 && dt < 1) powerAvg = powerAvg * 0.8 + ((w - lastWork) / dt) * 0.2;
   lastWork = w;
@@ -401,7 +415,7 @@ function ledger() {
 }
 
 const sheet = $('sheet');
-const openSheet = () => { sheet.classList.add('open'); ledger(); };
+const openSheet = () => { sheet.classList.add('open'); ledger(); renderRides(); };
 $('tuneBtn').onclick = openSheet;
 $('presetChip').onclick = openSheet;
 $('closeBtn').onclick = () => sheet.classList.remove('open');
@@ -432,6 +446,7 @@ for (const spec of PARAM_SPECS) {
     applyParams({ [key]: +input.value });
     out.textContent = fmt(spec, input.value);
     modified = isModified(presetKey, plant.p); syncPresetLabel(); persist();
+    recorder.event('param', { key, value: +input.value });
   });
   sliderEls[key] = { input, out, spec };
   $('sliders').append(row);
@@ -459,10 +474,11 @@ function setHz(h) {
   $('hz120').classList.toggle('on', h === 120);
   $('hz240').classList.toggle('on', h === 240);
 }
-$('hz120').onclick = () => { setHz(120); persist(); };
-$('hz240').onclick = () => { setHz(240); persist(); };
+$('hz120').onclick = () => { setHz(120); persist(); recorder.event('integration', { hz: 120 }); };
+$('hz240').onclick = () => { setHz(240); persist(); recorder.event('integration', { hz: 240 }); };
 $('forcesBtn').onclick = () => { showForces = !showForces; $('forcesBtn').classList.toggle('on', showForces); };
 function resetRide() {
+  recorder.end(plant, ridden, 'reset');
   plant = createPlant({ ...plant.p });
   resetLedger(plant);
   tracks = [[], []]; spin = [0, 0]; ridden = 0; peak = 0; lastWork = 0; powerAvg = 0;
@@ -470,7 +486,11 @@ function resetRide() {
 }
 $('resetRide').onclick = resetRide;
 $('resetParams').onclick = () => applyConfig(resolve({ preset: presetKey, hz: presetRate(presetKey) || hz }));
-document.addEventListener('visibilitychange', () => { last = performance.now(); acc = 0; });
+document.addEventListener('visibilitychange', () => {
+  last = performance.now(); acc = 0;
+  if (document.visibilityState === 'hidden') recorder.checkpoint(plant, ridden);
+});
+addEventListener('pagehide', () => recorder.checkpoint(plant, ridden));
 
 // ---------------- persistence, export / import, share link ----------------
 const currentConfig = () => ({ preset: presetKey, params: { ...plant.p }, hz, modified });
@@ -482,6 +502,7 @@ function applyConfig(cfg) {
   modified = cfg.modified;
   setHz(cfg.hz);
   syncSliders(); syncPresetLabel(); persist();
+  recorder.event('config', { preset: cfg.preset, modified: cfg.modified, hz: cfg.hz });
 }
 
 // Every change is written to this device and mirrored into the address bar,
@@ -523,14 +544,53 @@ $('shareBtn').onclick = async () => {
   try { await navigator.clipboard.writeText(url); status('Link copied'); }
   catch { $('linkField').focus(); $('linkField').select(); status('Copy the link above'); }
 };
-$('exportBtn').onclick = () => {
-  const json = JSON.stringify({ ...toExport(currentConfig()), exportedAt: new Date().toISOString() }, null, 2);
+function download(name, text, type) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
-  a.download = `caster-001-${presetKey}${modified ? '-mod' : ''}.json`;
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name;
   document.body.append(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-  status('Exported ' + a.download);
+}
+$('exportBtn').onclick = () => {
+  const name = `caster-001-${presetKey}${modified ? '-mod' : ''}.json`;
+  download(name, JSON.stringify({ ...toExport(currentConfig()), exportedAt: new Date().toISOString() }, null, 2), 'application/json');
+  status('Exported ' + name);
+};
+
+// ---------------- telemetry list ----------------
+function clock(t) { const m = Math.floor(t / 60), sec = Math.floor(t % 60); return `${m}:${String(sec).padStart(2, '0')}`; }
+const stamp = (iso) => { const d = new Date(iso); return `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} · ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`; };
+const fileStamp = (iso) => iso.replace(/[-:]/g, '').replace(/\..+/, '');
+async function renderRides() {
+  const st = await storeReady.catch(() => null);
+  if (!st) return;
+  const rides = await st.list().catch(() => []);
+  const live = recorder.current;
+  $('telState').textContent = (st.persistent ? 'Every ride records automatically on this device' : 'This browser cannot store rides: they last until the page closes')
+    + ` · ${rides.length} saved · 20 Hz.`;
+  $('rides').innerHTML = rides.length ? rides.map((r) => {
+    const state = r.endReason === 'interrupted' ? (live ? ' · recording' : ' · interrupted') : '';
+    return `<div class="ride" data-id="${r.id}"><span><b>${r.presetLabel || r.preset}${r.modified ? ' · MOD' : ''}</b><br>${stamp(r.startedAt)} · ${clock(r.duration)} · ${r.distance.toFixed(1)} m · peak ${r.peakSpeed.toFixed(2)} m/s${state}</span><span class="acts"><button data-act="csv">CSV</button><button data-act="json">JSON</button></span></div>`;
+  }).join('') : '<p class="note" style="margin:0">No rides yet. Touch down and go.</p>';
+}
+$('rides').onclick = async (e) => {
+  const btn = e.target.closest('button'); if (!btn) return;
+  const id = btn.closest('.ride').dataset.id;
+  const st = await storeReady; const rec = await st.load(id);
+  if (!rec) return status('Ride not found', true);
+  const base = `caster-001-${rec.summary.preset}-${fileStamp(rec.summary.startedAt)}`;
+  if (btn.dataset.act === 'csv') download(base + '.csv', toCsv(rec), 'text/csv');
+  else download(base + '.json', toJson([rec]), 'application/json');
+};
+$('ridesAll').onclick = async () => {
+  const st = await storeReady; const list = await st.list();
+  if (!list.length) return status('No rides recorded yet', true);
+  const recs = (await Promise.all(list.map((r) => st.load(r.id)))).filter(Boolean);
+  download(`caster-001-telemetry-${fileStamp(new Date().toISOString())}.json`, toJson(recs), 'application/json');
+};
+$('ridesClear').onclick = async () => {
+  if (!confirm('Delete every recorded ride on this device?')) return;
+  const st = await storeReady; await st.clear(); renderRides();
 };
 $('importBtn').onclick = () => $('importFile').click();
 $('importFile').onchange = async (e) => {
@@ -542,5 +602,5 @@ $('pasteApply').onclick = () => applyImport($('pasteField').value, 'paste');
 
 setHz(hz); syncSliders(); syncPresetLabel(); persist();
 if (initial.source === 'link') status(`Loaded ${PRESETS[presetKey].label}${modified ? ' · edited' : ''} from link`);
-window.__caster = { get plant() { return plant; }, thumbs, readInput, get config() { return currentConfig(); } };
+window.__caster = { get plant() { return plant; }, thumbs, readInput, get config() { return currentConfig(); }, recorder, storeReady };
 requestAnimationFrame(frame);

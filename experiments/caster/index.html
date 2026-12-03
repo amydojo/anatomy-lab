@@ -68,6 +68,13 @@ input[type=range]{width:100%;margin:8px 0 0;accent-color:var(--orange);touch-act
 .field{display:block;width:100%;margin:10px 0 8px;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:#0f0e0c;color:var(--ink);font:400 11px/1.4 var(--mono);user-select:text;-webkit-user-select:text;touch-action:auto;resize:none}
 input.field{color:var(--dim)}
 .io{font:500 10px/1.4 var(--mono);color:var(--orange);align-self:center;margin-left:4px}
+.rec{top:calc(env(safe-area-inset-top) + 124px);left:calc(env(safe-area-inset-left) + 16px);font:500 8.5px var(--mono);letter-spacing:.14em;color:var(--orchid);opacity:0;transition:opacity .4s}
+.rec.on{opacity:.85}
+.rides{display:flex;flex-direction:column;gap:6px;margin:2px 0 10px}
+.ride{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;font:500 9.5px/1.5 var(--mono);color:#a99f8f}
+.ride b{color:var(--ivory);font-weight:500;letter-spacing:.06em}
+.ride .acts{display:flex;gap:4px;flex:none}
+.ride button{padding:7px 9px;font-size:9px}
 .io.bad{color:var(--orchid)}
 </style>
 </head>
@@ -85,6 +92,8 @@ input.field{color:var(--dim)}
   <div class="metric"><label>RIDDEN</label><b id="tDist">0.0<em>m</em></b></div>
   <div class="metric"><label>LINK</label><b id="tLink">0.0<em>J</em></b><div class="bar"><span id="tLinkBar"></span></div></div>
 </div>
+
+<div class="hud rec" id="rec"></div>
 
 <div class="hud top-right">
   <button id="presetChip" aria-label="Open tuning">CASTER 5:1</button>
@@ -110,6 +119,10 @@ input.field{color:var(--dim)}
   <input class="field" id="linkField" readonly aria-label="Shareable configuration link">
   <textarea class="field" id="pasteField" rows="2" placeholder="Paste a CASTER config or link" aria-label="Paste configuration"></textarea>
   <div class="toggles"><button id="pasteApply">APPLY PASTED</button><span class="io" id="ioStatus" role="status"></span></div>
+  <h3>TELEMETRY</h3>
+  <p class="note" id="telState" style="margin-top:0">Every ride records automatically on this device.</p>
+  <div class="rides" id="rides"></div>
+  <div class="toggles"><button id="ridesAll">EXPORT ALL .JSON</button><button id="ridesClear">CLEAR RIDES</button></div>
   <h3>CONSTRAINTS</h3>
   <div id="sliders"></div>
   <h3>INTEGRATION</h3>
