@@ -219,7 +219,7 @@ function frame(now) {
   cam.width = W; cam.height = H;
   camInput.steering = inp[0].engaged || inp[1].engaged;
   rig.step(rider.visual(), camInput, real, null, cam);   // presentation only
-  if (H > W) cam.anchorY -= PORTRAIT_LIFT;
+  if (H > W) cam.anchorY -= ghost ? 0.035 : PORTRAIT_LIFT;   // the ghost bar takes the upper band in portrait
   recorder.frame(realMs, cost, n, capped);
   draw(now);
   hud(now);

@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-03T09:13:26.575Z",
+ "generated": "2026-12-03T09:19:37.723Z",
  "preservation": {
   "archivedFiles": 29,
   "archivedChanged": [],
@@ -7,27 +7,27 @@
   "afterburn001Changed": [],
   "spawnIsAccepted": true,
   "femurOneIdentical": true,
-  "seconds": 30
+  "seconds": 20
  },
  "territories": {
   "femur": {
    "scale": 2.5,
    "spawn": "ANTERIOR CREST",
-   "rows": 600,
-   "poseRows": 600,
+   "rows": 400,
+   "poseRows": 400,
    "poseRowsAligned": true,
    "poseReconstructionMaxErr": 0,
-   "poseChecks": 600,
+   "poseChecks": 400,
    "drawingPoints": [
-    2968,
-    3091
+    2019,
+    2097
    ],
    "segments": [
     1,
     1
    ],
    "discontinuities": 0,
-   "anchors": 6059,
+   "anchors": 4116,
    "unanchored": 0,
    "anchorReconstructionMaxErrAu": 8.959506687427606e-16,
    "remapTo": 3.75,
@@ -38,20 +38,20 @@
     0,
     0
    ],
-   "jsonBytes": 1585029,
+   "jsonBytes": 1066742,
    "roundTrip": true,
    "line": {
-    "duration": 16,
-    "distance": 59.71391296386719,
-    "poseRows": 321,
+    "duration": 15.950000762939453,
+    "distance": 59.52826690673828,
+    "poseRows": 320,
     "fidelityHere": "exact",
     "fidelityElsewhere": "remapped"
    },
    "sculpture": {
     "DUAL TRACE": {
      "ok": true,
-     "triangles": 96944,
-     "bytes": 2329880,
+     "triangles": 65856,
+     "bytes": 1583768,
      "materials": [
       "Ignition",
       "Orchid"
@@ -62,15 +62,15 @@
      ],
      "yUp": true,
      "extentM": [
-      0.1608,
-      0.1049,
-      0.8009
+      0.1589,
+      0.0966,
+      0.5293
      ]
     },
     "KINETIC": {
      "ok": true,
-     "triangles": 12114,
-     "bytes": 584244,
+     "triangles": 8228,
+     "bytes": 397720,
      "materials": [
       "Ignition",
       "Orchid"
@@ -81,15 +81,15 @@
      ],
      "yUp": true,
      "extentM": [
-      0.1608,
-      0.1048,
-      0.8008
+      0.1589,
+      0.0965,
+      0.5292
      ]
     },
     "OSTEOLOGY": {
      "ok": true,
-     "triangles": 188830,
-     "bytes": 4536064,
+     "triangles": 157742,
+     "bytes": 3789952,
      "materials": [
       "Bone",
       "Ignition",
@@ -102,9 +102,9 @@
      ],
      "yUp": true,
      "extentM": [
-      0.1608,
-      0.1049,
-      0.8009
+      0.1589,
+      0.0966,
+      0.5293
      ]
     }
    }
@@ -112,21 +112,21 @@
   "cranium": {
    "scale": 3,
    "spawn": "VERTEX",
-   "rows": 600,
-   "poseRows": 600,
+   "rows": 400,
+   "poseRows": 400,
    "poseRowsAligned": true,
    "poseReconstructionMaxErr": 0,
-   "poseChecks": 600,
+   "poseChecks": 400,
    "drawingPoints": [
-    2866,
-    2990
+    1923,
+    2001
    ],
    "segments": [
-    2,
-    5
+    1,
+    2
    ],
-   "discontinuities": 5,
-   "anchors": 5856,
+   "discontinuities": 1,
+   "anchors": 3924,
    "unanchored": 0,
    "anchorReconstructionMaxErrAu": 4.449557262054371e-16,
    "remapTo": 4.5,
@@ -137,20 +137,20 @@
     0,
     0
    ],
-   "jsonBytes": 1588289,
+   "jsonBytes": 1061243,
    "roundTrip": true,
    "line": {
-    "duration": 16,
-    "distance": 54.18859386444092,
-    "poseRows": 321,
+    "duration": 15.950000762939453,
+    "distance": 54.00232219696045,
+    "poseRows": 320,
     "fidelityHere": "exact",
     "fidelityElsewhere": "remapped"
    },
    "sculpture": {
     "DUAL TRACE": {
      "ok": true,
-     "triangles": 93696,
-     "bytes": 2254092,
+     "triangles": 62784,
+     "bytes": 1510480,
      "materials": [
       "Ignition",
       "Orchid"
@@ -161,15 +161,15 @@
      ],
      "yUp": true,
      "extentM": [
-      0.2499,
-      0.4727,
+      0.2355,
+      0.4718,
       0.3434
      ]
     },
     "KINETIC": {
      "ok": true,
-     "triangles": 11698,
-     "bytes": 564640,
+     "triangles": 7842,
+     "bytes": 379264,
      "materials": [
       "Ignition",
       "Orchid"
@@ -180,15 +180,15 @@
      ],
      "yUp": true,
      "extentM": [
-      0.2497,
-      0.4726,
+      0.2353,
+      0.4716,
       0.3433
      ]
     },
     "OSTEOLOGY": {
      "ok": true,
-     "triangles": 923264,
-     "bytes": 22163536,
+     "triangles": 892352,
+     "bytes": 21419920,
      "materials": [
       "Bone",
       "Ignition",
@@ -201,8 +201,8 @@
      ],
      "yUp": true,
      "extentM": [
-      0.2499,
-      0.4727,
+      0.2355,
+      0.4718,
       0.3434
      ]
     }
@@ -211,45 +211,45 @@
   "ilium": {
    "scale": 4,
    "spawn": "FOSSA",
-   "rows": 600,
-   "poseRows": 600,
+   "rows": 400,
+   "poseRows": 400,
    "poseRowsAligned": true,
    "poseReconstructionMaxErr": 0,
-   "poseChecks": 600,
+   "poseChecks": 400,
    "drawingPoints": [
-    2969,
-    3095
+    2021,
+    2098
    ],
    "segments": [
     1,
     2
    ],
    "discontinuities": 1,
-   "anchors": 6064,
+   "anchors": 4119,
    "unanchored": 0,
    "anchorReconstructionMaxErrAu": 5.438959822042073e-16,
    "remapTo": 6,
-   "remapMaxErrAu": 9.171947447016606e-16,
+   "remapMaxErrAu": 9.155133597044475e-16,
    "bridgedSegments": 0,
    "anchorMisses": [
     0,
     0,
     0
    ],
-   "jsonBytes": 1592999,
+   "jsonBytes": 1072595,
    "roundTrip": true,
    "line": {
-    "duration": 16,
-    "distance": 59.80381107330322,
-    "poseRows": 321,
+    "duration": 15.950000762939453,
+    "distance": 59.61728763580322,
+    "poseRows": 320,
     "fidelityHere": "exact",
     "fidelityElsewhere": "remapped"
    },
    "sculpture": {
     "DUAL TRACE": {
      "ok": true,
-     "triangles": 97024,
-     "bytes": 2332232,
+     "triangles": 65904,
+     "bytes": 1585352,
      "materials": [
       "Ignition",
       "Orchid"
@@ -260,15 +260,15 @@
      ],
      "yUp": true,
      "extentM": [
-      0.3958,
-      0.4212,
-      0.4347
+      0.3708,
+      0.4183,
+      0.4241
      ]
     },
     "KINETIC": {
      "ok": true,
-     "triangles": 12122,
-     "bytes": 584700,
+     "triangles": 8232,
+     "bytes": 397984,
      "materials": [
       "Ignition",
       "Orchid"
@@ -279,15 +279,15 @@
      ],
      "yUp": true,
      "extentM": [
-      0.3958,
-      0.4212,
-      0.4346
+      0.3706,
+      0.4182,
+      0.4241
      ]
     },
     "OSTEOLOGY": {
      "ok": true,
-     "triangles": 196332,
-     "bytes": 4716512,
+     "triangles": 165212,
+     "bytes": 3969628,
      "materials": [
       "Bone",
       "Ignition",
@@ -300,26 +300,26 @@
      ],
      "yUp": true,
      "extentM": [
-      0.3958,
-      0.4212,
-      0.4347
+      0.3708,
+      0.4183,
+      0.4241
      ]
     }
    }
   }
  },
  "longSession": {
-  "seconds": 600,
-  "ridden": 2082.6518970730035,
+  "seconds": 90,
+  "ridden": 286.80871171030776,
   "drawingPoints": [
-   58093,
-   60691
+   8130,
+   8529
   ],
-  "storedBytes": 11379584,
-  "jsonBytes": 31644287,
-  "liveLayerPoints": 58093,
-  "liveLayerStride": 2,
-  "maxLiveRibbonVertices": 179520,
-  "chunksBaked": 551
+  "storedBytes": 1618884,
+  "jsonBytes": 4573777,
+  "liveLayerPoints": 8130,
+  "liveLayerStride": 1,
+  "maxLiveRibbonVertices": 48000,
+  "chunksBaked": 50
  }
 }
