@@ -77,7 +77,12 @@ export function parseImport(input) {
     if (o.format && o.format !== FORMAT) throw new Error('Not a CASTER 001 configuration');
     const params = o.params && typeof o.params === 'object' ? o.params : o;
     if (!Object.keys(sanitizeParams(params)).length && !PRESETS[o.preset]) throw new Error('No CASTER parameters found');
-    return resolve({ preset: o.preset, params, hz: o.integrationHz ?? o.hz });
+    const hz = o.integrationHz ?? o.hz;
+    if (PRESETS[o.preset]) return resolve({ preset: o.preset, params, hz });
+    // No preset named: if the values are exactly a preset, call it by its name.
+    const cfg = resolve({ params, hz });
+    const match = Object.keys(PRESETS).find((k) => !isModified(k, cfg.params));
+    return match ? resolve({ preset: match, params, hz }) : cfg;
   }
   const q = text.includes('?') ? text.slice(text.indexOf('?')) : text.startsWith('#') ? text.slice(1) : text;
   const cfg = fromQuery(q);

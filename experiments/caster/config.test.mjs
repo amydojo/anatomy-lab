@@ -20,6 +20,23 @@ test('RIDER 002 is preserved exactly as physically tested', () => {
   for (const [k, v] of Object.entries(pr.params)) assert.equal(cfg.params[k], v, k);
 });
 
+test('RIDER 002 matches the rider\'s full exported state, all 21 values + 240 Hz', () => {
+  const ridden = {
+    mass: 33, riderInertia: 0.25, deckInertia: 0.3, hinge: 0.2, reach: 0.12, trail: 0.14, rake: 20,
+    longitudinal: 4.5, ratio: 120, linkStiffness: 40, linkDamping: 4.7, stanceStiffness: 5, stanceDamping: 0.6,
+    drive: 240, driveDamping: 4, torqueLimit: 101, sensitivity: 1.05, maxDeck: 35, stopMargin: 6,
+    stopStiffness: 900, stopDamping: 6,
+  };
+  const cfg = resolve({ preset: 'rider002' });
+  assert.deepEqual(cfg.params, ridden);
+  assert.equal(cfg.hz, 240);
+  // pasting that raw state is recognised as RIDER 002, unedited
+  const pasted = parseImport(JSON.stringify({ ...ridden, hz: 240 }));
+  assert.equal(pasted.preset, 'rider002');
+  assert.equal(pasted.modified, false);
+  assert.equal(pasted.hz, 240);
+});
+
 test('existing presets and defaults are unchanged', () => {
   assert.deepEqual(PRESETS.caster.params, {});
   assert.deepEqual(PRESETS.grip.params, { ratio: 20, longitudinal: 3 });
