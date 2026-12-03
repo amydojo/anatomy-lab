@@ -1,0 +1,35 @@
+// Content hashes of both accepted implementations, taken from their archived commits.
+//   REINCARNATION 001: 971b1a2 (archive/hoverbone-reincarnation-001-accepted)
+//   CASTER AFTERBURN:  8a9cb6e (archive/caster-afterburn-accepted)
+// The tests fail if any of these files changes.
+export const ACCEPTED = {
+  'experiments/reincarnation/README.md': '8f445226ccaf78bea75a5714e051b0c0501dee612399ac52c463cfac2365a090',
+  'experiments/reincarnation/app.mjs': 'e0053aa676b7eb3663d98431032d667dd9f0335aa5357173149d681a06c1267a',
+  'experiments/reincarnation/evidence.mjs': '0f19d2e4dbcc0ef32d6694faca75582f569b9c523b174c49a6ad6ee0d39d0728',
+  'experiments/reincarnation/evidence/EVIDENCE.md': '9fdd92056a3db0323dc88e66efc5541537fccad4f2f7b3121861235866d7f52a',
+  'experiments/reincarnation/evidence/evidence.json': 'd99ff09635cfafabc2d9df6bc0163b99823def0b8c4774bc9239ed5ac68e3349',
+  'experiments/reincarnation/index.html': '6c5d78a3f1b8ecb48c046a26cdc068fb6525249f339acb32bb23ee943015bfec',
+  'experiments/reincarnation/node-legacy.mjs': '2c1d78e9fffb4e5b236a82ea95a0c7b78a733974c637c8711b3d5ef80b649516',
+  'experiments/reincarnation/reincarnation.test.mjs': '84da4ff16292549a6b9b9b5a06f73c70a61caeffe38e8118811336c20e6e6030',
+  'experiments/reincarnation/renderer.mjs': 'ebb9a832374df1e9c59284d970c967e4282c587026697f20a7068a412a3d388e',
+  'experiments/reincarnation/rider.mjs': '99a9478b7d64e593a59d995cec0bd579764b7907a2cab1b2b324ca4f7b13a889',
+  'experiments/reincarnation/surface-plant.mjs': '74983b06d5e5798db2abb101f518523d5bafc13f815584c16c515f5753785897',
+  'experiments/reincarnation/terrain.mjs': 'c8d94f38d6984f88f9e49ed2c9bfb129de7888dfdacfc2213591d8075cb8ad49',
+  'experiments/caster/README.md': '4d269a9cb1ee942bffd51694f588e389ac822ebe0ff117d622e904aff04639aa',
+  'experiments/caster/afterburn.mjs': '4974b3be015f4aab3b4ce3c5563e80433047a2e9e526ded2523f1e01fa72fd62',
+  'experiments/caster/afterburn.test.mjs': 'baabdaceb7114b0f9bee9da7d79441020d93522a68dfefa7490032c05f962acb',
+  'experiments/caster/arena.mjs': '5b4d6d8294d9aae883fffa8193a943666fbe6e3b8a9e88d5ec4dc5dd9c2df416',
+  'experiments/caster/caster.test.mjs': 'a2094b1d8d7b3fc988d655467749d98d9c1cc32c3b0c2c61af8d6d6928dcb878',
+  'experiments/caster/config.mjs': 'f0c6a646c20237435e4f728ebbbb6d28511b90b6e142d864e5a5aef5d0ad6cd9',
+  'experiments/caster/config.test.mjs': '07268c5e7b0eb9df4f5136ff6988e48e43f779e288e676947411c8417762917b',
+  'experiments/caster/evidence.mjs': '9e15d2ff78c92acc032408795f297863f05f382777eeed7f9af67d62eb13d15d',
+  'experiments/caster/evidence/EVIDENCE.md': '765fe761372c0860556b09128307363876c82373187c9a9483663c9ecf1967cb',
+  'experiments/caster/evidence/evidence.json': '03785dceff334b60c4e9d1505aa844ba72674e0fc91adf01934413bf042239eb',
+  'experiments/caster/evidence/phase.svg': 'b949881dc18eddc0b8aa2a88f7d521885f6b7a3d7c6f5c8b0b5bd9e711512360',
+  'experiments/caster/evidence/speed.svg': 'bde43145b6e2dd8ad436c4c843e79d84e2e4c2a449671245da8354e2828d5faf',
+  'experiments/caster/index.html': 'e348088ae1e948448cc467ce33367b04334516b089ea16c1d8a481acc6a29012',
+  'experiments/caster/plant.mjs': '032278186e2ebb67bbcb38ec815dc13c4eb5dc49630aa9222ca16c9a25542a68',
+  'experiments/caster/telemetry-store.mjs': '574770dd3b7f515a8b9d69d39ada4c3308b1d1eeea1cbfdfd824877f9e5df8a9',
+  'experiments/caster/telemetry.mjs': '42ec8e703d637b464b015f29949d63c0debbe16b999aae2ebb0e0ca379f0944f',
+  'experiments/caster/telemetry.test.mjs': 'cfce09315077ee92566bef62039623aa5dfe182a6df0d7cbb274a203030f5602',
+};

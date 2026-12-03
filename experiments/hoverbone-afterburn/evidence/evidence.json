@@ -1,0 +1,240 @@
+{
+ "generated": "2026-12-03T08:12:15.713Z",
+ "integrationHz": 240,
+ "scale": {
+  "auPerMetre": 0.08503238664673643
+ },
+ "checks": {
+  "preservation": {
+   "acceptedFiles": 29,
+   "changed": [],
+   "plantMatchesPR69": true,
+   "legacyUnchanged": true,
+   "afterburnRig": {
+    "assemblies": 10,
+    "triangles": 6368,
+    "drawCalls": 10,
+    "glbPrimitives": 28
+   }
+  },
+  "readOnly": {
+   "seconds": 30,
+   "maxStateDifference": 0,
+   "statsEqual": true,
+   "ledgerEqual": true
+  },
+  "planarEquivalence": {
+   "seconds": 10,
+   "samples": 100,
+   "nodes": 10,
+   "maxNodePositionErrorM": 0.000001513633766653451,
+   "maxAxisError": 1.492639501922412e-7
+  },
+  "qualification": {
+   "rides": "20 s straight + 3 × 90 s steering",
+   "sampleHz": 5,
+   "samples": 1450,
+   "bodyClearanceM": {
+    "min": -0.011709472722599283,
+    "p01": 0.016679764432263024,
+    "p05": 0.03440097900013818,
+    "p50": 0.043621258375500176,
+    "p95": 0.04703077259827238,
+    "p99": 0.0477777590083642,
+    "max": 0.048764543811829396,
+    "n": 1450
+   },
+   "bodyPenetratingFraction": 0.004137931034482759,
+   "bodyPenetratingBy": {
+    "GIMBAL_SPINE": 5,
+    "TAIL_CASTER": 1
+   },
+   "wheelClearanceM": {
+    "min": -0.04218795402742618,
+    "p01": -0.011014136577132884,
+    "p05": -0.0059296131279325,
+    "p50": -0.0017115512041835299,
+    "p95": -0.0003518647990095849,
+    "p99": -0.00007396501693626451,
+    "max": 0.0010058953283624927,
+    "n": 1450
+   },
+   "spineGapM": {
+    "min": 0.012387856210483134,
+    "p01": 0.02402704092192487,
+    "p05": 0.034015571027562475,
+    "p50": 0.05260805160079532,
+    "p95": 0.06379301846416074,
+    "p99": 0.06570000609110838,
+    "max": 0.0669457094413882,
+    "n": 1450
+   },
+   "planarSpineGapM": 0.011609827804565431,
+   "treadToContactM": {
+    "min": 1.1742638321309317e-10,
+    "p01": 8.717460556632066e-7,
+    "p05": 0.000012002893007693506,
+    "p50": 0.0018940874693626612,
+    "p95": 0.02336267236726626,
+    "p99": 0.0512425078608137,
+    "max": 0.17115908675351327,
+    "n": 2898
+   },
+   "contactUnsupportedFraction": 0.000689655172413793,
+   "carriageTravelM": {
+    "min": -0.054701216886882245,
+    "p01": -0.0447369313622491,
+    "p05": -0.022800389207095144,
+    "p50": 0.018629903886079147,
+    "p95": 0.08442895173455438,
+    "p99": 0.13982877283325204,
+    "max": 0.29835612412502155,
+    "n": 2900
+   },
+   "bearingTiltDeg": {
+    "min": 0,
+    "p01": 0.06112659261161537,
+    "p05": 0.4130872897870666,
+    "p50": 4.8013814135722255,
+    "p95": 18.334171414150976,
+    "p99": 31.830397345482798,
+    "max": 54.049098348585474,
+    "n": 2900
+   },
+   "wallMs": 73381.376718
+  },
+  "telemetry": {
+   "fields": 81,
+   "states": [
+    "riding",
+    "slow",
+    "lateral",
+    "oscillating",
+    "rest",
+    "stalled",
+    "blocked",
+    "pinned",
+    "held"
+   ],
+   "straight": {
+    "duration": 19.99583333333252,
+    "states": {
+     "riding": 19.6,
+     "slow": 0.05,
+     "lateral": 0.3,
+     "oscillating": 0,
+     "rest": 0.004,
+     "stalled": 0,
+     "blocked": 0,
+     "pinned": 0,
+     "held": 0
+    },
+    "immobilization": {
+     "episodes": 0,
+     "contactEpisodes": 0,
+     "seconds": 0,
+     "contactSeconds": 0,
+     "longest": 0,
+     "recovered": 0
+    },
+    "confinedSeconds": 0,
+    "distance": 79.323204997878,
+    "rejected": 0,
+    "heldSeconds": 0,
+    "samples": 400
+   },
+   "steering": {
+    "duration": 89.99583333333365,
+    "states": {
+     "riding": 62.4,
+     "slow": 0.05,
+     "lateral": 27.5,
+     "oscillating": 0,
+     "rest": 0.004,
+     "stalled": 0,
+     "blocked": 0,
+     "pinned": 0,
+     "held": 0
+    },
+    "immobilization": {
+     "episodes": 0,
+     "contactEpisodes": 0,
+     "seconds": 0,
+     "contactSeconds": 0,
+     "longest": 0,
+     "recovered": 0
+    },
+    "confinedSeconds": 0.25,
+    "distance": 286.60046138390175,
+    "rejected": 4,
+    "heldSeconds": 0,
+    "samples": 1800
+   },
+   "wall": {
+    "duration": 11.995833333332973,
+    "states": {
+     "riding": 11.6,
+     "slow": 0.05,
+     "lateral": 0.3,
+     "oscillating": 0,
+     "rest": 0.004,
+     "stalled": 0,
+     "blocked": 0,
+     "pinned": 0,
+     "held": 0
+    },
+    "immobilization": {
+     "episodes": 0,
+     "contactEpisodes": 0,
+     "seconds": 0,
+     "contactSeconds": 0,
+     "longest": 0,
+     "recovered": 0
+    },
+    "confinedSeconds": 0,
+    "distance": 42.87376559411916,
+    "rejected": 33,
+    "heldSeconds": 0,
+    "samples": 240
+   },
+   "pen": {
+    "duration": 9.995833333333087,
+    "states": {
+     "riding": 0,
+     "slow": 0.05,
+     "lateral": 3.7,
+     "oscillating": 4.6,
+     "rest": 0.004,
+     "stalled": 0,
+     "blocked": 0.1,
+     "pinned": 0.1,
+     "held": 1.4
+    },
+    "immobilization": {
+     "episodes": 14,
+     "contactEpisodes": 14,
+     "seconds": 1.6,
+     "contactSeconds": 1.6,
+     "longest": 0.2,
+     "recovered": 14
+    },
+    "confinedSeconds": 5.85,
+    "distance": 3.0199988176160133,
+    "rejected": 4407,
+    "heldSeconds": 1.3041666666666667,
+    "samples": 200
+   },
+   "export": {
+    "csvDataRows": 200,
+    "csvHeaderFound": true,
+    "jsonColumns": 81,
+    "jsonFormat": "mapo-dofu/hoverbone-afterburn-telemetry",
+    "samples": 200
+   },
+   "costMs": {
+    "afterburnPosePerFrame": 0.038416339999997336,
+    "recordingPerSimSecond": 41.75286990000022
+   }
+  }
+ }
+}
