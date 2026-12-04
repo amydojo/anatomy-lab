@@ -85,9 +85,18 @@ export function ribbon(P, Nrm, widths, colors = null, lift = 0.0004) {
   return { pos, nrm, col, idx };
 }
 
+// Concatenate pieces with plain loops: spreading a whole strip into push() passes every value as a
+// function argument, which overflows the engine's argument limit on long rides (Safari ≈ 65k;
+// a 600 m ride's nose tube is ≈ 200k values).
 function merge(parts) {
   const pos = [], nrm = [], col = parts.some((p) => p.col) ? [] : null, idx = [];
-  for (const p of parts) { const base = pos.length / 3; pos.push(...p.pos); nrm.push(...p.nrm); if (col) col.push(...(p.col || p.pos.map(() => 1))); for (const i of p.idx) idx.push(i + base); }
+  for (const p of parts) {
+    const base = pos.length / 3;
+    for (let i = 0; i < p.pos.length; i++) pos.push(p.pos[i]);
+    for (let i = 0; i < p.nrm.length; i++) nrm.push(p.nrm[i]);
+    if (col) { if (p.col) for (let i = 0; i < p.col.length; i++) col.push(p.col[i]); else for (let i = 0; i < p.pos.length; i++) col.push(1); }
+    for (let i = 0; i < p.idx.length; i++) idx.push(p.idx[i] + base);
+  }
   return { pos, nrm, col, idx };
 }
 

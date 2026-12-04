@@ -268,3 +268,16 @@ test('CONTINUITY: never holds a covered view — the iPhone IMMERSIVE stall (130
   assert.equal(stalled, 0);
   assert.ok(longest <= 0.6, `longest covered ${longest.toFixed(2)} s`);
 });
+
+test('SCULPTURE: long rides export (a 600 m ride\'s 8,500-point strip overflowed push(...) with "Maximum call stack size exceeded")', async () => {
+  const { buildSculpture, writeGLB, validateGLB } = await import('./sculpture.mjs');
+  // One unbroken 30,000-point contact strip per contact (≈ 3.5× the failing ride), on a helix.
+  const N = 30000, mk = (phase) => { const c = { t: [], seg: [], x: [], y: [], z: [], nx: [], ny: [], nz: [], speed: [], link: [] };
+    for (let i = 0; i < N; i++) { const a = i * 0.01 + phase; c.t.push(i * 0.01); c.seg.push(0); c.x.push(Math.cos(a) * 0.3); c.y.push(i * 1e-5); c.z.push(Math.sin(a) * 0.3); c.nx.push(0); c.ny.push(1); c.nz.push(0); c.speed.push(3); c.link.push(5); }
+    return c; };
+  const contacts = [mk(0), mk(0.4)];
+  for (const style of ['DUAL TRACE', 'KINETIC']) {
+    const glb = writeGLB(buildSculpture({ contacts, style })), v = validateGLB(glb);
+    assert.ok(v.ok, `${style}: ${v.error}`);
+  }
+});
