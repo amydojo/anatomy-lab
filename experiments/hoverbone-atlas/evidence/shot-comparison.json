@@ -1,0 +1,128 @@
+{
+ "generated": "2026-12-04T03:47:33.448Z",
+ "source": "Hover_bone_diagnostics.txt (ride-20261204T030821-3lk, 33096b8, cranium 3× CINEMA): the recorded rig shot (orientation, distance, zoom, anchor, target), interpolated to 60 Hz, presented by CONTINUITY",
+ "A": "coupled 0: rotation-bounded orientation only (33096b8)",
+ "B": "coupled 1: shot continuity (distance, zoom, composition, target by one shared fraction) + rotation bound",
+ "windows": {
+  "zoom 158.15 s": {
+   "A": {
+    "cameraResizePerFrameMax": 2.623,
+    "boardResizePerFrameMax": 2.672,
+    "boardMovePerFrameMax": 0.086,
+    "zoomRange": [
+     21.44,
+     54.27
+    ],
+    "distanceRange": [
+     0.1,
+     0.27
+    ],
+    "boardSizePx": [
+     159,
+     713
+    ],
+    "boneHiddenFrames": 0,
+    "framesResizingOver25pct": 2
+   },
+   "B": {
+    "cameraResizePerFrameMax": 1.059,
+    "boardResizePerFrameMax": 1.098,
+    "boardMovePerFrameMax": 0.04,
+    "zoomRange": [
+     23.27,
+     28
+    ],
+    "distanceRange": [
+     0.254,
+     0.27
+    ],
+    "boardSizePx": [
+     158,
+     338
+    ],
+    "boneHiddenFrames": 0,
+    "framesResizingOver25pct": 0
+   }
+  },
+  "distance 189.30 s": {
+   "A": {
+    "cameraResizePerFrameMax": 2.66,
+    "boardResizePerFrameMax": 2.763,
+    "boardMovePerFrameMax": 0.123,
+    "zoomRange": [
+     18.51,
+     49.9
+    ],
+    "distanceRange": [
+     0.1,
+     0.27
+    ],
+    "boardSizePx": [
+     208,
+     701
+    ],
+    "boneHiddenFrames": 4,
+    "framesResizingOver25pct": 2
+   },
+   "B": {
+    "cameraResizePerFrameMax": 1.054,
+    "boardResizePerFrameMax": 1.101,
+    "boardMovePerFrameMax": 0.04,
+    "zoomRange": [
+     23.1,
+     29.14
+    ],
+    "distanceRange": [
+     0.235,
+     0.27
+    ],
+    "boardSizePx": [
+     216,
+     397
+    ],
+    "boneHiddenFrames": 11,
+    "framesResizingOver25pct": 0
+   }
+  },
+  "whole ride 5–198 s": {
+   "A": {
+    "cameraResizePerFrameMax": 2.797,
+    "boardResizePerFrameMax": 2.763,
+    "boardMovePerFrameMax": 0.123,
+    "zoomRange": [
+     17.79,
+     55.62
+    ],
+    "distanceRange": [
+     0.099,
+     0.27
+    ],
+    "boardSizePx": [
+     159,
+     743
+    ],
+    "boneHiddenFrames": 501,
+    "framesResizingOver25pct": 22
+   },
+   "B": {
+    "cameraResizePerFrameMax": 1.083,
+    "boardResizePerFrameMax": 1.268,
+    "boardMovePerFrameMax": 0.068,
+    "zoomRange": [
+     23.1,
+     55.62
+    ],
+    "distanceRange": [
+     0.121,
+     0.27
+    ],
+    "boardSizePx": [
+     158,
+     743
+    ],
+    "boneHiddenFrames": 613,
+    "framesResizingOver25pct": 1
+   }
+  }
+ }
+}

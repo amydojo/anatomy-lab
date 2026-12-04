@@ -1,0 +1,325 @@
+{
+ "generated": "2026-12-03T09:19:37.723Z",
+ "preservation": {
+  "archivedFiles": 29,
+  "archivedChanged": [],
+  "afterburn001Files": 8,
+  "afterburn001Changed": [],
+  "spawnIsAccepted": true,
+  "femurOneIdentical": true,
+  "seconds": 20
+ },
+ "territories": {
+  "femur": {
+   "scale": 2.5,
+   "spawn": "ANTERIOR CREST",
+   "rows": 400,
+   "poseRows": 400,
+   "poseRowsAligned": true,
+   "poseReconstructionMaxErr": 0,
+   "poseChecks": 400,
+   "drawingPoints": [
+    2019,
+    2097
+   ],
+   "segments": [
+    1,
+    1
+   ],
+   "discontinuities": 0,
+   "anchors": 4116,
+   "unanchored": 0,
+   "anchorReconstructionMaxErrAu": 8.959506687427606e-16,
+   "remapTo": 3.75,
+   "remapMaxErrAu": 1.3406259075902453e-15,
+   "bridgedSegments": 0,
+   "anchorMisses": [
+    0,
+    0,
+    0
+   ],
+   "jsonBytes": 1066742,
+   "roundTrip": true,
+   "line": {
+    "duration": 15.950000762939453,
+    "distance": 59.52826690673828,
+    "poseRows": 320,
+    "fidelityHere": "exact",
+    "fidelityElsewhere": "remapped"
+   },
+   "sculpture": {
+    "DUAL TRACE": {
+     "ok": true,
+     "triangles": 65856,
+     "bytes": 1583768,
+     "materials": [
+      "Ignition",
+      "Orchid"
+     ],
+     "meshes": [
+      "NOSE_CONTACT_IGNITION",
+      "TAIL_CONTACT_ORCHID"
+     ],
+     "yUp": true,
+     "extentM": [
+      0.1589,
+      0.0966,
+      0.5293
+     ]
+    },
+    "KINETIC": {
+     "ok": true,
+     "triangles": 8228,
+     "bytes": 397720,
+     "materials": [
+      "Ignition",
+      "Orchid"
+     ],
+     "meshes": [
+      "NOSE_CONTACT_IGNITION",
+      "TAIL_CONTACT_ORCHID"
+     ],
+     "yUp": true,
+     "extentM": [
+      0.1589,
+      0.0965,
+      0.5292
+     ]
+    },
+    "OSTEOLOGY": {
+     "ok": true,
+     "triangles": 157742,
+     "bytes": 3789952,
+     "materials": [
+      "Bone",
+      "Ignition",
+      "Orchid"
+     ],
+     "meshes": [
+      "ANATOMY",
+      "NOSE_CONTACT_IGNITION",
+      "TAIL_CONTACT_ORCHID"
+     ],
+     "yUp": true,
+     "extentM": [
+      0.1589,
+      0.0966,
+      0.5293
+     ]
+    }
+   }
+  },
+  "cranium": {
+   "scale": 3,
+   "spawn": "VERTEX",
+   "rows": 400,
+   "poseRows": 400,
+   "poseRowsAligned": true,
+   "poseReconstructionMaxErr": 0,
+   "poseChecks": 400,
+   "drawingPoints": [
+    1923,
+    2001
+   ],
+   "segments": [
+    1,
+    2
+   ],
+   "discontinuities": 1,
+   "anchors": 3924,
+   "unanchored": 0,
+   "anchorReconstructionMaxErrAu": 4.449557262054371e-16,
+   "remapTo": 4.5,
+   "remapMaxErrAu": 6.661338147750939e-16,
+   "bridgedSegments": 0,
+   "anchorMisses": [
+    0,
+    0,
+    0
+   ],
+   "jsonBytes": 1061243,
+   "roundTrip": true,
+   "line": {
+    "duration": 15.950000762939453,
+    "distance": 54.00232219696045,
+    "poseRows": 320,
+    "fidelityHere": "exact",
+    "fidelityElsewhere": "remapped"
+   },
+   "sculpture": {
+    "DUAL TRACE": {
+     "ok": true,
+     "triangles": 62784,
+     "bytes": 1510480,
+     "materials": [
+      "Ignition",
+      "Orchid"
+     ],
+     "meshes": [
+      "NOSE_CONTACT_IGNITION",
+      "TAIL_CONTACT_ORCHID"
+     ],
+     "yUp": true,
+     "extentM": [
+      0.2355,
+      0.4718,
+      0.3434
+     ]
+    },
+    "KINETIC": {
+     "ok": true,
+     "triangles": 7842,
+     "bytes": 379264,
+     "materials": [
+      "Ignition",
+      "Orchid"
+     ],
+     "meshes": [
+      "NOSE_CONTACT_IGNITION",
+      "TAIL_CONTACT_ORCHID"
+     ],
+     "yUp": true,
+     "extentM": [
+      0.2353,
+      0.4716,
+      0.3433
+     ]
+    },
+    "OSTEOLOGY": {
+     "ok": true,
+     "triangles": 892352,
+     "bytes": 21419920,
+     "materials": [
+      "Bone",
+      "Ignition",
+      "Orchid"
+     ],
+     "meshes": [
+      "ANATOMY",
+      "NOSE_CONTACT_IGNITION",
+      "TAIL_CONTACT_ORCHID"
+     ],
+     "yUp": true,
+     "extentM": [
+      0.2355,
+      0.4718,
+      0.3434
+     ]
+    }
+   }
+  },
+  "ilium": {
+   "scale": 4,
+   "spawn": "FOSSA",
+   "rows": 400,
+   "poseRows": 400,
+   "poseRowsAligned": true,
+   "poseReconstructionMaxErr": 0,
+   "poseChecks": 400,
+   "drawingPoints": [
+    2021,
+    2098
+   ],
+   "segments": [
+    1,
+    2
+   ],
+   "discontinuities": 1,
+   "anchors": 4119,
+   "unanchored": 0,
+   "anchorReconstructionMaxErrAu": 5.438959822042073e-16,
+   "remapTo": 6,
+   "remapMaxErrAu": 9.155133597044475e-16,
+   "bridgedSegments": 0,
+   "anchorMisses": [
+    0,
+    0,
+    0
+   ],
+   "jsonBytes": 1072595,
+   "roundTrip": true,
+   "line": {
+    "duration": 15.950000762939453,
+    "distance": 59.61728763580322,
+    "poseRows": 320,
+    "fidelityHere": "exact",
+    "fidelityElsewhere": "remapped"
+   },
+   "sculpture": {
+    "DUAL TRACE": {
+     "ok": true,
+     "triangles": 65904,
+     "bytes": 1585352,
+     "materials": [
+      "Ignition",
+      "Orchid"
+     ],
+     "meshes": [
+      "NOSE_CONTACT_IGNITION",
+      "TAIL_CONTACT_ORCHID"
+     ],
+     "yUp": true,
+     "extentM": [
+      0.3708,
+      0.4183,
+      0.4241
+     ]
+    },
+    "KINETIC": {
+     "ok": true,
+     "triangles": 8232,
+     "bytes": 397984,
+     "materials": [
+      "Ignition",
+      "Orchid"
+     ],
+     "meshes": [
+      "NOSE_CONTACT_IGNITION",
+      "TAIL_CONTACT_ORCHID"
+     ],
+     "yUp": true,
+     "extentM": [
+      0.3706,
+      0.4182,
+      0.4241
+     ]
+    },
+    "OSTEOLOGY": {
+     "ok": true,
+     "triangles": 165212,
+     "bytes": 3969628,
+     "materials": [
+      "Bone",
+      "Ignition",
+      "Orchid"
+     ],
+     "meshes": [
+      "ANATOMY",
+      "NOSE_CONTACT_IGNITION",
+      "TAIL_CONTACT_ORCHID"
+     ],
+     "yUp": true,
+     "extentM": [
+      0.3708,
+      0.4183,
+      0.4241
+     ]
+    }
+   }
+  }
+ },
+ "longSession": {
+  "seconds": 90,
+  "ridden": 286.80871171030776,
+  "drawingPoints": [
+   8130,
+   8529
+  ],
+  "storedBytes": 1618884,
+  "jsonBytes": 4573777,
+  "liveLayerPoints": 8130,
+  "liveLayerStride": 1,
+  "maxLiveRibbonVertices": 48000,
+  "chunksBaked": 50
+ }
+}

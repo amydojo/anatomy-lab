@@ -1,0 +1,187 @@
+{
+ "generated": "2026-12-03T19:47:58.283Z",
+ "fixture": "evidence/iphone-cranium3x-20261203.json",
+ "territory": "cranium 3×",
+ "camera": "CINEMA",
+ "replay": "60 Hz, board path interpolated from the 50 ms rows, accepted rig unchanged",
+ "recorded": {
+  "turnsAbove12": [
+   {
+    "t": 104.3,
+    "deg": 45
+   },
+   {
+    "t": 104.7,
+    "deg": 30.3
+   }
+  ],
+  "maxNormalDeg": 3.1
+ },
+ "runs": [
+  {
+   "label": "CINEMA portrait",
+   "rig": {
+    "safetyCuts": [
+     102.7,
+     102.75,
+     104.35,
+     104.667
+    ],
+    "turnsAbove12": [
+     {
+      "t": 102.7,
+      "deg": 17.3
+     },
+     {
+      "t": 102.75,
+      "deg": 33
+     },
+     {
+      "t": 104.35,
+      "deg": 41.7
+     },
+     {
+      "t": 104.7,
+      "deg": 54.3
+     }
+    ],
+    "maxPerSampleDeg": 54.3,
+    "maxPerFrameDeg": 61.8,
+    "boneBlockedFrames": 0
+   },
+   "presented": {
+    "turnsAbove12": [],
+    "maxPerSampleDeg": 6.9,
+    "maxPerFrameDeg": 3,
+    "boneBlockedFrames": 0,
+    "swings": [
+     {
+      "t": 102.7,
+      "deg": 15.7
+     },
+     {
+      "t": 104.35,
+      "deg": 41.3
+     }
+    ],
+    "secondsDifferentFromRig": 0.9
+   }
+  },
+  {
+   "label": "CINEMA landscape",
+   "rig": {
+    "safetyCuts": [
+     102.7,
+     102.75,
+     104.35,
+     104.667
+    ],
+    "turnsAbove12": [
+     {
+      "t": 102.7,
+      "deg": 17.3
+     },
+     {
+      "t": 102.75,
+      "deg": 33
+     },
+     {
+      "t": 104.35,
+      "deg": 41.1
+     },
+     {
+      "t": 104.7,
+      "deg": 54.3
+     }
+    ],
+    "maxPerSampleDeg": 54.3,
+    "maxPerFrameDeg": 61.8,
+    "boneBlockedFrames": 0
+   },
+   "presented": {
+    "turnsAbove12": [],
+    "maxPerSampleDeg": 6.9,
+    "maxPerFrameDeg": 3,
+    "boneBlockedFrames": 0,
+    "swings": [
+     {
+      "t": 102.7,
+      "deg": 15.6
+     },
+     {
+      "t": 104.35,
+      "deg": 40.7
+     }
+    ],
+    "secondsDifferentFromRig": 0.9
+   }
+  },
+  {
+   "label": "CHASE portrait",
+   "rig": {
+    "safetyCuts": [
+     102.7,
+     102.75,
+     104.35,
+     104.667
+    ],
+    "turnsAbove12": [
+     {
+      "t": 102.7,
+      "deg": 17.3
+     },
+     {
+      "t": 102.75,
+      "deg": 33
+     },
+     {
+      "t": 104.35,
+      "deg": 41.7
+     },
+     {
+      "t": 104.7,
+      "deg": 54.3
+     }
+    ],
+    "maxPerSampleDeg": 54.3,
+    "maxPerFrameDeg": 61.8,
+    "boneBlockedFrames": 0
+   },
+   "presented": {
+    "turnsAbove12": [],
+    "maxPerSampleDeg": 6.9,
+    "maxPerFrameDeg": 3,
+    "boneBlockedFrames": 0,
+    "swings": [
+     {
+      "t": 102.7,
+      "deg": 15.7
+     },
+     {
+      "t": 104.35,
+      "deg": 41.3
+     }
+    ],
+    "secondsDifferentFromRig": 0.9
+   }
+  },
+  {
+   "label": "IMMERSIVE portrait",
+   "rig": {
+    "safetyCuts": [],
+    "turnsAbove12": [],
+    "maxPerSampleDeg": 4.9,
+    "maxPerFrameDeg": 1.6,
+    "boneBlockedFrames": 0
+   },
+   "presented": {
+    "turnsAbove12": [],
+    "maxPerSampleDeg": 4.9,
+    "maxPerFrameDeg": 1.6,
+    "boneBlockedFrames": 0,
+    "swings": [],
+    "secondsDifferentFromRig": 0
+   }
+  }
+ ]
+}

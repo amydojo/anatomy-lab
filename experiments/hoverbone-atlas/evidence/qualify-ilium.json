@@ -1,0 +1,633 @@
+{
+ "territory": "ilium",
+ "seeds": [
+  7,
+  11,
+  23,
+  31,
+  47
+ ],
+ "seconds": 30,
+ "straight": 20,
+ "admission": {
+  "heldFraction": 0.01,
+  "minMeanSpeed": 1,
+  "maxClosureFraction": 0.001,
+  "minSupport": 0.97,
+  "maxContactImmobileFraction": 0.05
+ },
+ "triangles": 99308,
+ "digest": "d41f797127345c869e4ac786a1f4078b3b079fcfa6b6971239f6203683ba5992",
+ "source": "University of Denver Center for Orthopaedic Biomechanics, Visible Human Female, Final 3D STL Models · CC BY 4.0 · doi:10.56902/COB.vh.2022.0",
+ "rows": [
+  {
+   "scale": 1,
+   "admitted": false,
+   "fails": [
+    "energy",
+    "support",
+    "immobilization"
+   ],
+   "survey": {
+    "probes": 296,
+    "rideableFraction": 0.5844594594594594,
+    "kL50": 0.19756312855749025,
+    "kL90": 0.6148178808762689,
+    "kinds": {
+     "convex": 23,
+     "saddle": 93,
+     "concave": 55,
+     "flat": 2
+    }
+   },
+   "spawns": [
+    {
+     "name": "FOSSA",
+     "accepted": false,
+     "kind": "concave",
+     "kL": 0.40937552774941693
+    },
+    {
+     "name": "ILIAC CREST",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.28853525643664474
+    },
+    {
+     "name": "GLUTEAL WING",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.6189226078447078
+    }
+   ],
+   "seconds": 170,
+   "ridden": 421.96211798558505,
+   "meanSpeed": 2.4821301057975593,
+   "heldFraction": 0,
+   "rejectionsPerSecond": 241.4764705882353,
+   "contactImmobileFraction": 0.18441176470588236,
+   "immobileEpisodes": 35,
+   "recovered": 33,
+   "support": 0.8945343137254902,
+   "closureFraction": 0.0064976380729463,
+   "cpuMsPerSimSecond": 315.6315243411765,
+   "bodyClipFraction": 0,
+   "deepestClipM": 0.003978364421275277
+  },
+  {
+   "scale": 1.25,
+   "admitted": false,
+   "fails": [
+    "support"
+   ],
+   "survey": {
+    "probes": 300,
+    "rideableFraction": 0.67,
+    "kL50": 0.18627958887275922,
+    "kL90": 0.546211917562777,
+    "kinds": {
+     "convex": 31,
+     "saddle": 106,
+     "concave": 61,
+     "flat": 3
+    }
+   },
+   "spawns": [
+    {
+     "name": "FOSSA",
+     "accepted": false,
+     "kind": "concave",
+     "kL": 0.626480943277376
+    },
+    {
+     "name": "ILIAC CREST",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.28198369220258374
+    },
+    {
+     "name": "GLUTEAL WING",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.5382719132767968
+    }
+   ],
+   "seconds": 170,
+   "ridden": 572.2914544597354,
+   "meanSpeed": 3.3664203203513847,
+   "heldFraction": 0,
+   "rejectionsPerSecond": 1.9470588235294117,
+   "contactImmobileFraction": 0.0011764705882352942,
+   "immobileEpisodes": 1,
+   "recovered": 1,
+   "support": 0.9493382352941175,
+   "closureFraction": 0.00006638713251062694,
+   "cpuMsPerSimSecond": 244.68656518235272,
+   "bodyClipFraction": 0,
+   "deepestClipM": 0.0008647752868927848
+  },
+  {
+   "scale": 1.5,
+   "admitted": true,
+   "fails": [],
+   "survey": {
+    "probes": 300,
+    "rideableFraction": 0.7233333333333334,
+    "kL50": 0.17803990967486746,
+    "kL90": 0.5216068701439605,
+    "kinds": {
+     "convex": 33,
+     "saddle": 121,
+     "concave": 59,
+     "flat": 4
+    }
+   },
+   "spawns": [
+    {
+     "name": "FOSSA",
+     "accepted": false,
+     "kind": "concave",
+     "kL": 0.5382084264602529
+    },
+    {
+     "name": "ILIAC CREST",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.2730334822910185
+    },
+    {
+     "name": "GLUTEAL WING",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.4763532064424043
+    }
+   ],
+   "seconds": 170,
+   "ridden": 575.437692732061,
+   "meanSpeed": 3.3849276043062413,
+   "heldFraction": 0,
+   "rejectionsPerSecond": 3.7411764705882353,
+   "contactImmobileFraction": 0.0029411764705882353,
+   "immobileEpisodes": 3,
+   "recovered": 3,
+   "support": 0.9729901960784314,
+   "closureFraction": 0.00003506320479296718,
+   "cpuMsPerSimSecond": 142.17248683529428,
+   "bodyClipFraction": 0,
+   "deepestClipM": 0.007851553833009436
+  },
+  {
+   "scale": 1.75,
+   "admitted": false,
+   "fails": [
+    "energy",
+    "immobilization"
+   ],
+   "survey": {
+    "probes": 301,
+    "rideableFraction": 0.7674418604651163,
+    "kL50": 0.17026726444628235,
+    "kL90": 0.4905149136544952,
+    "kinds": {
+     "convex": 39,
+     "saddle": 124,
+     "concave": 59,
+     "flat": 9
+    }
+   },
+   "spawns": [
+    {
+     "name": "FOSSA",
+     "accepted": false,
+     "kind": "concave",
+     "kL": 0.4804895949664321
+    },
+    {
+     "name": "ILIAC CREST",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.2576763820148432
+    },
+    {
+     "name": "GLUTEAL WING",
+     "accepted": false,
+     "kind": "saddle",
+     "kL": 0.19997215971433227
+    }
+   ],
+   "seconds": 170,
+   "ridden": 529.9842452222827,
+   "meanSpeed": 3.117554383660486,
+   "heldFraction": 0,
+   "rejectionsPerSecond": 160.1529411764706,
+   "contactImmobileFraction": 0.11088235294117647,
+   "immobileEpisodes": 1,
+   "recovered": 0,
+   "support": 0.9873529411764705,
+   "closureFraction": 0.0010666987649580152,
+   "cpuMsPerSimSecond": 220.52634350000008,
+   "bodyClipFraction": 0.11176470588235295,
+   "deepestClipM": -0.028678535274134352
+  },
+  {
+   "scale": 2,
+   "admitted": true,
+   "fails": [],
+   "survey": {
+    "probes": 299,
+    "rideableFraction": 0.7993311036789298,
+    "kL50": 0.16406354195733253,
+    "kL90": 0.4430081480853409,
+    "kinds": {
+     "convex": 41,
+     "saddle": 127,
+     "flat": 11,
+     "concave": 60
+    }
+   },
+   "spawns": [
+    {
+     "name": "FOSSA",
+     "accepted": false,
+     "kind": "concave",
+     "kL": 0.4402750564081438
+    },
+    {
+     "name": "ILIAC CREST",
+     "accepted": false,
+     "kind": "saddle",
+     "kL": 0.2790929272425939
+    },
+    {
+     "name": "GLUTEAL WING",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.8582333683249377
+    }
+   ],
+   "seconds": 170,
+   "ridden": 581.9669313105807,
+   "meanSpeed": 3.423334890062239,
+   "heldFraction": 0,
+   "rejectionsPerSecond": 0.03529411764705882,
+   "contactImmobileFraction": 0,
+   "immobileEpisodes": 0,
+   "recovered": 0,
+   "support": 0.9863235294117646,
+   "closureFraction": 0.000010570863277039855,
+   "cpuMsPerSimSecond": 185.5593937999997,
+   "bodyClipFraction": 0,
+   "deepestClipM": 0.01822986606278223
+  },
+  {
+   "scale": 2.5,
+   "admitted": true,
+   "fails": [],
+   "survey": {
+    "probes": 300,
+    "rideableFraction": 0.89,
+    "kL50": 0.1558273797028339,
+    "kL90": 0.4495049491545509,
+    "kinds": {
+     "convex": 55,
+     "saddle": 141,
+     "flat": 13,
+     "concave": 58
+    }
+   },
+   "spawns": [
+    {
+     "name": "FOSSA",
+     "accepted": false,
+     "kind": "concave",
+     "kL": 0.38422857450333453
+    },
+    {
+     "name": "ILIAC CREST",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.37856539538121114
+    },
+    {
+     "name": "GLUTEAL WING",
+     "accepted": false,
+     "kind": "saddle",
+     "kL": 0.16198357418422252
+    }
+   ],
+   "seconds": 170,
+   "ridden": 583.8506959187057,
+   "meanSpeed": 3.4344158583453277,
+   "heldFraction": 0,
+   "rejectionsPerSecond": 0,
+   "contactImmobileFraction": 0,
+   "immobileEpisodes": 0,
+   "recovered": 0,
+   "support": 0.9942892156862747,
+   "closureFraction": 0.000010772653607723713,
+   "cpuMsPerSimSecond": 211.4786942588234,
+   "bodyClipFraction": 0,
+   "deepestClipM": 0.019044125460917
+  },
+  {
+   "scale": 3,
+   "admitted": true,
+   "fails": [],
+   "survey": {
+    "probes": 300,
+    "rideableFraction": 0.9366666666666666,
+    "kL50": 0.14542699246658192,
+    "kL90": 0.44108414141311586,
+    "kinds": {
+     "convex": 63,
+     "saddle": 136,
+     "flat": 20,
+     "concave": 62
+    }
+   },
+   "spawns": [
+    {
+     "name": "FOSSA",
+     "accepted": false,
+     "kind": "concave",
+     "kL": 0.33428040331949027
+    },
+    {
+     "name": "ILIAC CREST",
+     "accepted": false,
+     "kind": "saddle",
+     "kL": 0.6988443927962088
+    },
+    {
+     "name": "GLUTEAL WING",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.7062422769020663
+    }
+   ],
+   "seconds": 170,
+   "ridden": 583.7037972116912,
+   "meanSpeed": 3.4335517483040654,
+   "heldFraction": 0,
+   "rejectionsPerSecond": 0,
+   "contactImmobileFraction": 0,
+   "immobileEpisodes": 0,
+   "recovered": 0,
+   "support": 0.9940686274509805,
+   "closureFraction": 0.000010783132420705884,
+   "cpuMsPerSimSecond": 285.9147256705879,
+   "bodyClipFraction": 0,
+   "deepestClipM": 0.006826383696952566
+  },
+  {
+   "scale": 3.5,
+   "admitted": true,
+   "fails": [],
+   "survey": {
+    "probes": 299,
+    "rideableFraction": 0.939799331103679,
+    "kL50": 0.13663861055703325,
+    "kL90": 0.3838538919730927,
+    "kinds": {
+     "convex": 64,
+     "saddle": 127,
+     "flat": 26,
+     "concave": 64
+    }
+   },
+   "spawns": [
+    {
+     "name": "FOSSA",
+     "accepted": false,
+     "kind": "concave",
+     "kL": 0.28329895710246217
+    },
+    {
+     "name": "ILIAC CREST",
+     "accepted": false,
+     "kind": "saddle",
+     "kL": 0.6087353463707469
+    },
+    {
+     "name": "GLUTEAL WING",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.624627092596346
+    }
+   ],
+   "seconds": 170,
+   "ridden": 583.0178196385913,
+   "meanSpeed": 3.4295165861093606,
+   "heldFraction": 0,
+   "rejectionsPerSecond": 0,
+   "contactImmobileFraction": 0,
+   "immobileEpisodes": 0,
+   "recovered": 0,
+   "support": 0.995686274509804,
+   "closureFraction": 0.000010821207972665399,
+   "cpuMsPerSimSecond": 306.303441052941,
+   "bodyClipFraction": 0,
+   "deepestClipM": 0.011640263701082591
+  },
+  {
+   "scale": 4,
+   "admitted": true,
+   "fails": [],
+   "survey": {
+    "probes": 301,
+    "rideableFraction": 0.9534883720930233,
+    "kL50": 0.12878436474435787,
+    "kL90": 0.3547979241369428,
+    "kinds": {
+     "convex": 71,
+     "saddle": 119,
+     "flat": 32,
+     "concave": 65
+    }
+   },
+   "spawns": [
+    {
+     "name": "FOSSA",
+     "accepted": false,
+     "kind": "concave",
+     "kL": 0.2518432441358006
+    },
+    {
+     "name": "ILIAC CREST",
+     "accepted": false,
+     "kind": "saddle",
+     "kL": 0.4994423141594151
+    },
+    {
+     "name": "GLUTEAL WING",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.12123732676085515
+    }
+   ],
+   "seconds": 170,
+   "ridden": 583.6987451140981,
+   "meanSpeed": 3.43352203008293,
+   "heldFraction": 0,
+   "rejectionsPerSecond": 0,
+   "contactImmobileFraction": 0,
+   "immobileEpisodes": 0,
+   "recovered": 0,
+   "support": 0.9986274509803924,
+   "closureFraction": 0.000010784117282177985,
+   "cpuMsPerSimSecond": 178.45929499411756,
+   "bodyClipFraction": 0,
+   "deepestClipM": 0.016301517310146268
+  },
+  {
+   "scale": 5,
+   "admitted": true,
+   "fails": [],
+   "survey": {
+    "probes": 299,
+    "rideableFraction": 0.9732441471571907,
+    "kL50": 0.11979198948071629,
+    "kL90": 0.3179624104332282,
+    "kinds": {
+     "convex": 79,
+     "saddle": 110,
+     "flat": 40,
+     "concave": 62
+    }
+   },
+   "spawns": [
+    {
+     "name": "FOSSA",
+     "accepted": false,
+     "kind": "concave",
+     "kL": 0.2108663814048658
+    },
+    {
+     "name": "ILIAC CREST",
+     "accepted": false,
+     "kind": "saddle",
+     "kL": 0.42285637133644616
+    },
+    {
+     "name": "GLUTEAL WING",
+     "accepted": false,
+     "kind": "saddle",
+     "kL": 0.061259131192624064
+    }
+   ],
+   "seconds": 170,
+   "ridden": 583.0816340734506,
+   "meanSpeed": 3.4298919651379447,
+   "heldFraction": 0,
+   "rejectionsPerSecond": 0,
+   "contactImmobileFraction": 0,
+   "immobileEpisodes": 0,
+   "recovered": 0,
+   "support": 0.9999754901960785,
+   "closureFraction": 0.000010773114433170198,
+   "cpuMsPerSimSecond": 140.5785559764707,
+   "bodyClipFraction": 0,
+   "deepestClipM": 0.03661262516491586
+  },
+  {
+   "scale": 6,
+   "admitted": true,
+   "fails": [],
+   "survey": {
+    "probes": 301,
+    "rideableFraction": 0.9833887043189369,
+    "kL50": 0.10982488676096044,
+    "kL90": 0.28053690276595555,
+    "kinds": {
+     "convex": 83,
+     "saddle": 104,
+     "flat": 44,
+     "concave": 65
+    }
+   },
+   "spawns": [
+    {
+     "name": "FOSSA",
+     "accepted": false,
+     "kind": "concave",
+     "kL": 0.18121329375752282
+    },
+    {
+     "name": "ILIAC CREST",
+     "accepted": false,
+     "kind": "saddle",
+     "kL": 0.34412245919427886
+    },
+    {
+     "name": "GLUTEAL WING",
+     "accepted": false,
+     "kind": "saddle",
+     "kL": 0.05334502815428162
+    }
+   ],
+   "seconds": 170,
+   "ridden": 582.7308603321533,
+   "meanSpeed": 3.427828590189137,
+   "heldFraction": 0,
+   "rejectionsPerSecond": 0,
+   "contactImmobileFraction": 0,
+   "immobileEpisodes": 0,
+   "recovered": 0,
+   "support": 1,
+   "closureFraction": 0.000010771309650151529,
+   "cpuMsPerSimSecond": 146.42258271764732,
+   "bodyClipFraction": 0,
+   "deepestClipM": 0.032275947392888235
+  },
+  {
+   "scale": 8,
+   "admitted": true,
+   "fails": [],
+   "survey": {
+    "probes": 299,
+    "rideableFraction": 0.9899665551839465,
+    "kL50": 0.09626989317260815,
+    "kL90": 0.25413142632278707,
+    "kinds": {
+     "convex": 89,
+     "saddle": 86,
+     "flat": 58,
+     "concave": 63
+    }
+   },
+   "spawns": [
+    {
+     "name": "FOSSA",
+     "accepted": false,
+     "kind": "concave",
+     "kL": 0.14961697137885424
+    },
+    {
+     "name": "ILIAC CREST",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.2560555140895041
+    },
+    {
+     "name": "GLUTEAL WING",
+     "accepted": false,
+     "kind": "flat",
+     "kL": 0.04814891246873528
+    }
+   ],
+   "seconds": 170,
+   "ridden": 582.5374473867578,
+   "meanSpeed": 3.426690866980928,
+   "heldFraction": 0,
+   "rejectionsPerSecond": 0,
+   "contactImmobileFraction": 0,
+   "immobileEpisodes": 0,
+   "recovered": 0,
+   "support": 1,
+   "closureFraction": 0.000010822183644431445,
+   "cpuMsPerSimSecond": 277.76169773529466,
+   "bodyClipFraction": 0,
+   "deepestClipM": 0.0182362325340482
+  }
+ ]
+}

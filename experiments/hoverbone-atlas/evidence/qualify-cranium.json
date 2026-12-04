@@ -1,0 +1,592 @@
+{
+ "territory": "cranium",
+ "seeds": [
+  7,
+  11,
+  23,
+  31,
+  47
+ ],
+ "seconds": 30,
+ "straight": 20,
+ "admission": {
+  "heldFraction": 0.01,
+  "minMeanSpeed": 1,
+  "maxClosureFraction": 0.001,
+  "minSupport": 0.97,
+  "maxContactImmobileFraction": 0.05
+ },
+ "triangles": 829568,
+ "digest": "da0ef6d5bcdaf25833b548ab65d578e973c1574bbdbc8cd2834d38c2341e4555",
+ "source": "BoneHub/visible-human-3d-models (Visible Human Female CT meshes), revision 53bd6245 · CC BY 4.0 · doi:10.57967/hf/10464",
+ "rows": [
+  {
+   "scale": 2,
+   "admitted": false,
+   "fails": [
+    "held",
+    "immobilization"
+   ],
+   "survey": {
+    "probes": 299,
+    "rideableFraction": 0.8561872909698997,
+    "kL50": 0.16450115706350701,
+    "kL90": 0.5108839059086754,
+    "kinds": {
+     "convex": 65,
+     "saddle": 100,
+     "concave": 73,
+     "flat": 18
+    }
+   },
+   "spawns": [
+    {
+     "name": "VERTEX",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.4600080181547986
+    },
+    {
+     "name": "FRONTAL",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.2364700273049898
+    },
+    {
+     "name": "PARIETAL",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.13112941025380256
+    },
+    {
+     "name": "OCCIPITAL",
+     "accepted": false,
+     "kind": "concave",
+     "kL": 0.08667604388373779
+    }
+   ],
+   "seconds": 170,
+   "ridden": 411.4510216124489,
+   "meanSpeed": 2.4203001271320526,
+   "heldFraction": 0.02049019607843137,
+   "rejectionsPerSecond": 343.90588235294115,
+   "contactImmobileFraction": 0.23823529411764705,
+   "immobileEpisodes": 12,
+   "recovered": 8,
+   "support": 0.9912254901960785,
+   "closureFraction": 0.0006042152824072551,
+   "cpuMsPerSimSecond": 568.0320363941177,
+   "bodyClipFraction": 0.03529411764705882,
+   "deepestClipM": -0.0110395104597122
+  },
+  {
+   "scale": 2.5,
+   "admitted": true,
+   "fails": [],
+   "survey": {
+    "probes": 299,
+    "rideableFraction": 0.8762541806020067,
+    "kL50": 0.15039025344493734,
+    "kL90": 0.4644061692762282,
+    "kinds": {
+     "convex": 66,
+     "saddle": 99,
+     "concave": 68,
+     "flat": 29
+    }
+   },
+   "spawns": [
+    {
+     "name": "VERTEX",
+     "accepted": false,
+     "kind": "saddle",
+     "kL": 0.43587839020070046
+    },
+    {
+     "name": "FRONTAL",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.22678499124157497
+    },
+    {
+     "name": "PARIETAL",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.11598784023187866
+    },
+    {
+     "name": "OCCIPITAL",
+     "accepted": false,
+     "kind": "concave",
+     "kL": 0.09314967286651778
+    }
+   ],
+   "seconds": 170,
+   "ridden": 522.9725398216713,
+   "meanSpeed": 3.076309057774537,
+   "heldFraction": 0,
+   "rejectionsPerSecond": 22.641176470588235,
+   "contactImmobileFraction": 0.013235294117647059,
+   "immobileEpisodes": 11,
+   "recovered": 11,
+   "support": 0.9716911764705882,
+   "closureFraction": 0.00025077274550885356,
+   "cpuMsPerSimSecond": 220.91969515294136,
+   "bodyClipFraction": 0.01764705882352941,
+   "deepestClipM": -0.054348899820878045
+  },
+  {
+   "scale": 2.75,
+   "admitted": true,
+   "fails": [],
+   "survey": {
+    "probes": 299,
+    "rideableFraction": 0.8929765886287625,
+    "kL50": 0.14532710427149953,
+    "kL90": 0.46637098796358584,
+    "kinds": {
+     "convex": 66,
+     "saddle": 101,
+     "concave": 69,
+     "flat": 31
+    }
+   },
+   "spawns": [
+    {
+     "name": "VERTEX",
+     "accepted": false,
+     "kind": "saddle",
+     "kL": 0.41732280219985785
+    },
+    {
+     "name": "FRONTAL",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.21696511950306074
+    },
+    {
+     "name": "PARIETAL",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.11087469738196165
+    },
+    {
+     "name": "OCCIPITAL",
+     "accepted": false,
+     "kind": "concave",
+     "kL": 0.09282629248842673
+    }
+   ],
+   "seconds": 170,
+   "ridden": 524.3774688284469,
+   "meanSpeed": 3.084573346049688,
+   "heldFraction": 0,
+   "rejectionsPerSecond": 70.87647058823529,
+   "contactImmobileFraction": 0.04794117647058824,
+   "immobileEpisodes": 8,
+   "recovered": 7,
+   "support": 0.9781862745098039,
+   "closureFraction": 0.0009364531816045177,
+   "cpuMsPerSimSecond": 303.05919866470555,
+   "bodyClipFraction": 0.023529411764705882,
+   "deepestClipM": -0.03721458662262852
+  },
+  {
+   "scale": 3,
+   "admitted": true,
+   "fails": [],
+   "survey": {
+    "probes": 301,
+    "rideableFraction": 0.9036544850498339,
+    "kL50": 0.1398277020285875,
+    "kL90": 0.43932018173936577,
+    "kinds": {
+     "convex": 65,
+     "saddle": 105,
+     "concave": 66,
+     "flat": 36
+    }
+   },
+   "spawns": [
+    {
+     "name": "VERTEX",
+     "accepted": false,
+     "kind": "saddle",
+     "kL": 0.3901846806438301
+    },
+    {
+     "name": "FRONTAL",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.20891609385562201
+    },
+    {
+     "name": "PARIETAL",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.10454522731757301
+    },
+    {
+     "name": "OCCIPITAL",
+     "accepted": false,
+     "kind": "concave",
+     "kL": 0.09148258782036016
+    }
+   ],
+   "seconds": 170,
+   "ridden": 563.1905823309877,
+   "meanSpeed": 3.3128857784175745,
+   "heldFraction": 0,
+   "rejectionsPerSecond": 6.376470588235295,
+   "contactImmobileFraction": 0.004411764705882353,
+   "immobileEpisodes": 2,
+   "recovered": 2,
+   "support": 0.9970588235294118,
+   "closureFraction": 0.00004404959648619725,
+   "cpuMsPerSimSecond": 299.89676479411753,
+   "bodyClipFraction": 0,
+   "deepestClipM": 0.00797308179005597
+  },
+  {
+   "scale": 3.5,
+   "admitted": true,
+   "fails": [],
+   "survey": {
+    "probes": 300,
+    "rideableFraction": 0.9266666666666666,
+    "kL50": 0.12500724205087663,
+    "kL90": 0.40959925825910665,
+    "kinds": {
+     "convex": 65,
+     "saddle": 101,
+     "concave": 71,
+     "flat": 41
+    }
+   },
+   "spawns": [
+    {
+     "name": "VERTEX",
+     "accepted": false,
+     "kind": "saddle",
+     "kL": 0.3470848650486392
+    },
+    {
+     "name": "FRONTAL",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.19446440249957414
+    },
+    {
+     "name": "PARIETAL",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.09424822846202047
+    },
+    {
+     "name": "OCCIPITAL",
+     "accepted": false,
+     "kind": "concave",
+     "kL": 0.08710938168875504
+    }
+   ],
+   "seconds": 170,
+   "ridden": 573.84391173906,
+   "meanSpeed": 3.3755524219944704,
+   "heldFraction": 0,
+   "rejectionsPerSecond": 0.041176470588235294,
+   "contactImmobileFraction": 0,
+   "immobileEpisodes": 0,
+   "recovered": 0,
+   "support": 0.9978186274509804,
+   "closureFraction": 0.00000995109871853343,
+   "cpuMsPerSimSecond": 377.28784786470607,
+   "bodyClipFraction": 0,
+   "deepestClipM": 0.0068367296532713204
+  },
+  {
+   "scale": 4,
+   "admitted": true,
+   "fails": [],
+   "survey": {
+    "probes": 299,
+    "rideableFraction": 0.9498327759197325,
+    "kL50": 0.1164278670822751,
+    "kL90": 0.3842660900720583,
+    "kinds": {
+     "convex": 62,
+     "saddle": 100,
+     "concave": 71,
+     "flat": 51
+    }
+   },
+   "spawns": [
+    {
+     "name": "VERTEX",
+     "accepted": false,
+     "kind": "saddle",
+     "kL": 0.3031359880733527
+    },
+    {
+     "name": "FRONTAL",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.18041698781396273
+    },
+    {
+     "name": "PARIETAL",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.08737303498437267
+    },
+    {
+     "name": "OCCIPITAL",
+     "accepted": false,
+     "kind": "concave",
+     "kL": 0.08192417820937886
+    }
+   ],
+   "seconds": 170,
+   "ridden": 564.4595840545903,
+   "meanSpeed": 3.3203504944387667,
+   "heldFraction": 0,
+   "rejectionsPerSecond": 9.01764705882353,
+   "contactImmobileFraction": 0.011764705882352941,
+   "immobileEpisodes": 6,
+   "recovered": 6,
+   "support": 0.9911764705882353,
+   "closureFraction": 0.0001940686997881858,
+   "cpuMsPerSimSecond": 310.21532384705876,
+   "bodyClipFraction": 0.01764705882352941,
+   "deepestClipM": -0.04671992428150199
+  },
+  {
+   "scale": 4.5,
+   "admitted": false,
+   "fails": [
+    "support"
+   ],
+   "survey": {
+    "probes": 301,
+    "rideableFraction": 0.9667774086378738,
+    "kL50": 0.1102505847417573,
+    "kL90": 0.37734475064025697,
+    "kinds": {
+     "convex": 63,
+     "saddle": 97,
+     "concave": 72,
+     "flat": 59
+    }
+   },
+   "spawns": [
+    {
+     "name": "VERTEX",
+     "accepted": false,
+     "kind": "saddle",
+     "kL": 0.2719007015051232
+    },
+    {
+     "name": "FRONTAL",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.16919939532665101
+    },
+    {
+     "name": "PARIETAL",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.0816593963020779
+    },
+    {
+     "name": "OCCIPITAL",
+     "accepted": false,
+     "kind": "concave",
+     "kL": 0.07688995671668461
+    }
+   ],
+   "seconds": 170,
+   "ridden": 536.6713730173618,
+   "meanSpeed": 3.156890429513893,
+   "heldFraction": 0,
+   "rejectionsPerSecond": 43.72941176470588,
+   "contactImmobileFraction": 0.03264705882352941,
+   "immobileEpisodes": 14,
+   "recovered": 14,
+   "support": 0.9577696078431374,
+   "closureFraction": 0.0005074576915207968,
+   "cpuMsPerSimSecond": 215.55544194117607,
+   "bodyClipFraction": 0.03529411764705882,
+   "deepestClipM": -0.03576097216405932
+  },
+  {
+   "scale": 5,
+   "admitted": true,
+   "fails": [],
+   "survey": {
+    "probes": 300,
+    "rideableFraction": 0.97,
+    "kL50": 0.10067080987308451,
+    "kL90": 0.3487332770233239,
+    "kinds": {
+     "convex": 63,
+     "saddle": 89,
+     "concave": 71,
+     "flat": 68
+    }
+   },
+   "spawns": [
+    {
+     "name": "VERTEX",
+     "accepted": false,
+     "kind": "saddle",
+     "kL": 0.24476110541271742
+    },
+    {
+     "name": "FRONTAL",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.15949917933998684
+    },
+    {
+     "name": "PARIETAL",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.07737233180325429
+    },
+    {
+     "name": "OCCIPITAL",
+     "accepted": false,
+     "kind": "concave",
+     "kL": 0.07216392793338419
+    }
+   ],
+   "seconds": 170,
+   "ridden": 579.4442658966657,
+   "meanSpeed": 3.408495681745092,
+   "heldFraction": 0,
+   "rejectionsPerSecond": 0.052941176470588235,
+   "contactImmobileFraction": 0,
+   "immobileEpisodes": 0,
+   "recovered": 0,
+   "support": 0.9988480392156863,
+   "closureFraction": 0.0000108065032433099,
+   "cpuMsPerSimSecond": 338.55239757647024,
+   "bodyClipFraction": 0,
+   "deepestClipM": 0.034937519274155324
+  },
+  {
+   "scale": 6,
+   "admitted": false,
+   "fails": [
+    "energy",
+    "support"
+   ],
+   "survey": {
+    "probes": 301,
+    "rideableFraction": 0.9833887043189369,
+    "kL50": 0.0879086747606735,
+    "kL90": 0.3270658136474956,
+    "kinds": {
+     "convex": 60,
+     "saddle": 87,
+     "concave": 74,
+     "flat": 75
+    }
+   },
+   "spawns": [
+    {
+     "name": "VERTEX",
+     "accepted": false,
+     "kind": "saddle",
+     "kL": 0.20808402040871996
+    },
+    {
+     "name": "FRONTAL",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.14167474920047932
+    },
+    {
+     "name": "PARIETAL",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.06921285446882701
+    },
+    {
+     "name": "OCCIPITAL",
+     "accepted": false,
+     "kind": "concave",
+     "kL": 0.06296434270166715
+    }
+   ],
+   "seconds": 170,
+   "ridden": 562.4853769781797,
+   "meanSpeed": 3.3087375116363513,
+   "heldFraction": 0,
+   "rejectionsPerSecond": 44.54705882352941,
+   "contactImmobileFraction": 0.03235294117647059,
+   "immobileEpisodes": 1,
+   "recovered": 1,
+   "support": 0.9658578431372549,
+   "closureFraction": 0.00346393642408967,
+   "cpuMsPerSimSecond": 204.40489471176474,
+   "bodyClipFraction": 0.029411764705882353,
+   "deepestClipM": -0.0164422073613478
+  },
+  {
+   "scale": 8,
+   "admitted": true,
+   "fails": [],
+   "survey": {
+    "probes": 300,
+    "rideableFraction": 0.9866666666666667,
+    "kL50": 0.07265228635874608,
+    "kL90": 0.27002549693671757,
+    "kinds": {
+     "convex": 57,
+     "saddle": 67,
+     "flat": 102,
+     "concave": 70
+    }
+   },
+   "spawns": [
+    {
+     "name": "VERTEX",
+     "accepted": false,
+     "kind": "saddle",
+     "kL": 0.17384373252395866
+    },
+    {
+     "name": "FRONTAL",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.1164323428506228
+    },
+    {
+     "name": "PARIETAL",
+     "accepted": false,
+     "kind": "convex",
+     "kL": 0.061258948713087555
+    },
+    {
+     "name": "OCCIPITAL",
+     "accepted": false,
+     "kind": "concave",
+     "kL": 0.05380609281971082
+    }
+   ],
+   "seconds": 170,
+   "ridden": 581.5331259071792,
+   "meanSpeed": 3.420783093571642,
+   "heldFraction": 0,
+   "rejectionsPerSecond": 0,
+   "contactImmobileFraction": 0,
+   "immobileEpisodes": 0,
+   "recovered": 0,
+   "support": 1,
+   "closureFraction": 0.000010802302251507483,
+   "cpuMsPerSimSecond": 100.53349234705914,
+   "bodyClipFraction": 0,
+   "deepestClipM": 0.037265410684571794
+  }
+ ]
+}

@@ -1,0 +1,446 @@
+// HOVER BONE / ATLAS — anatomical freestyle and spatial memory.
+// RIDER 002 (REINCARNATION 001, imported unchanged) is the sole locomotion authority on every
+// territory and scale; AFTERBURN is its body; the anatomy is the architecture.
+// Destinations: TERRITORY (anatomy, scale, spawn) · RIDE · IMPRINT (revisit, replay, export).
+import { createRider, STEP, SCALE, SKIN, HOVER } from '../reincarnation/rider.mjs';
+import { createRenderer, frameMatrix } from './renderer.mjs';
+import { linkEnergy, DEG } from '../caster/plant.mjs';
+import { MATERIALS } from '../caster/afterburn.mjs';
+import { afterburnPose, advanceSpin, rigFor } from '../hoverbone-afterburn/afterburn-pose.mjs';
+import { TERRITORIES, loadTerritory, at } from './territory.mjs';
+import { survey, namedSpawns, validateSpawn, vertexNormals } from './terrain-intel.mjs';
+import { createAtlasRecorder, anchorToWorld, SPACING, BREAK } from './spatial.mjs';
+import { createStore } from './store.mjs';
+import { createTrailLayer, fillLayer, ghostPoseAt } from './drawing.mjs';
+import { fidelity } from './lines.mjs';
+import { createImprint } from './imprint.mjs';
+import { createContinuity } from './continuity.mjs';
+import { createWedgeWatch } from './wedge.mjs';
+import { SHOT_LABEL } from './diagnostics.mjs';
+
+const BUILD = 'HOVER BONE / ATLAS 001';
+const $ = (id) => document.getElementById(id);
+const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const status = (t) => { $('loadState').textContent = t; };
+const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
+const fmtScale = (s) => `${s < 1 ? s.toFixed(2) : s.toFixed(s % 1 ? 2 : 1)}×`;
+
+// ---------------- thumbs: the accepted CASTER controls, unchanged ----------------
+const canvas = $('arena');
+let W = innerWidth, H = innerHeight, screen = 'ride';
+addEventListener('resize', () => { W = innerWidth; H = innerHeight; });
+const thumbs = [0, 1].map(() => ({ id: null, ax: 0, ay: 0, y: 0, u: 0, active: false, fade: 0 }));
+const keys = {};
+const travel = () => clamp(H * 0.15, 56, 120);
+let touched = false;
+function firstTouch() { if (touched) return; touched = true; setTimeout(() => $('hint').classList.add('gone'), 2200); }
+canvas.addEventListener('pointerdown', (e) => {
+  if (screen !== 'ride') return;
+  e.preventDefault();
+  const i = e.clientX >= W / 2 ? 0 : 1, t = thumbs[i];
+  if (t.id !== null) return;
+  t.id = e.pointerId; t.ax = e.clientX; t.ay = e.clientY; t.y = e.clientY; t.u = 0; t.active = true; t.fade = 1;
+  try { canvas.setPointerCapture(e.pointerId); } catch {}
+  firstTouch();
+});
+canvas.addEventListener('pointermove', (e) => {
+  for (const t of thumbs) { if (t.id !== e.pointerId) continue; e.preventDefault(); t.y = e.clientY; t.u = clamp((t.ay - t.y) / travel(), -1, 1); }
+});
+const lift = (e) => { for (const t of thumbs) if (t.id === e.pointerId) { t.id = null; t.active = false; t.u = 0; } };
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, lift);
+document.addEventListener('touchmove', (e) => { if (!e.target.closest('.sheet')) e.preventDefault(); }, { passive: false });
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+addEventListener('keydown', (e) => { if (e.target.closest && e.target.closest('input')) return; keys[e.code] = true; if (['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(e.code)) { e.preventDefault(); firstTouch(); } });
+addEventListener('keyup', (e) => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; for (const t of thumbs) { t.id = null; t.active = false; } });
+function readInput() {
+  if (screen !== 'ride') return [{ engaged: false, u: 0 }, { engaged: false, u: 0 }];
+  const kn = (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0), kt = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
+  const n = thumbs[0], t = thumbs[1];
+  return [{ engaged: n.active || !!kn, u: n.active ? n.u : kn }, { engaged: t.active || !!kt, u: -(t.active ? t.u : kt) }];
+}
+
+// ---------------- world state ----------------
+const env = () => ({ VHF: globalThis.BodyVHF, Marrow: globalThis.BodyMarrow, MarrowRide: globalThis.BodyMarrowRide, MarrowSurface: globalThis.BodyMarrowSurface,
+  fetchBytes: async (path) => { const r = await fetch(path, { credentials: 'same-origin' }); if (!r.ok) throw Error(`${path} · HTTP ${r.status}`); return r.arrayBuffer(); } });
+let qualification = null, renderer, rider, rig, continuity, cutaway = 0, rigCut = false, T = null, wedge = createWedgeWatch(), loadedBones = null, spawns = [], spawn = null, presetName = '';
+const body = 'AFTERBURN';   // ATLAS rides AFTERBURN; the VECTOR comparison stays in the AFTERBURN preview
+const cam = { width: W, height: H, frameSpan: 3.25 };
+const camInput = { anchor: 'contact', contactTracking: 'optical', lookahead: true, footprintRest: false, field: false, sync: false, calm: false, fieldManual: false, steering: false, x: 0, y: 0 };
+const CAMERAS = [{ label: 'CINEMA', mode: 'STEADY', anchor: 'contact' }, { label: 'CHASE', mode: 'CHASE', anchor: 'contact' }, { label: 'IMMERSIVE', mode: 'IMMERSIVE', anchor: '' }];
+let cameraIndex = 0;
+function applyCamera() { const c = CAMERAS[cameraIndex]; camInput.anchor = c.anchor; rig.setMode(c.mode); $('camBtn').textContent = c.label; }
+const PORTRAIT_LIFT = 0.085;
+// ?shot=a | ?shot=b chooses the presentation for a comparison; otherwise the last choice, B by default.
+let shotMode = (() => { const q = new URLSearchParams(location.search).get('shot'); if (q && /^[ab]$/i.test(q)) return q.toUpperCase(); const st = store('atlas.shot'); return st === 'A' ? 'A' : 'B'; })();
+
+const storeReady = createStore();
+const recorder = createAtlasRecorder({
+  getConfig: () => ({ preset: 'rider002', label: 'RIDER 002', hz: 240, dt: STEP, params: { ...rider.m.p }, body, terrain: T ? `${T.def.name} / ${T.def.feature}` : '', names: { [T.def.part]: T.def.name }, build: BUILD, spawn: { name: spawn ? spawn.name : '' } }),
+  getTerritory: () => T,
+  onCheckpoint: (rec) => { storeReady.then((st) => st.putRide(rec)).catch(() => {}); },
+  onEnd: (rec) => { storeReady.then((st) => st.putRide(rec)).then(() => imprint && imprint.refresh()).catch(() => {}); },
+});
+
+// live drawing of this session (both casters, whole session, bounded rendering)
+let drawing = null, drawState = [{ last: null, seg: 0 }, { last: null, seg: 0 }], sessionTime = 0;
+const ORANGE = [0.98, 0.45, 0.11], ORCHID = [0.95, 0.12, 0.54], IVORY = [0.94, 0.9, 0.84], INK = [0, 0, 0];
+function resetDrawing() {
+  if (drawing) drawing.forEach((l) => l.clear());
+  drawing = [createTrailLayer(renderer, { color: ORANGE, alpha: 0.42 }), createTrailLayer(renderer, { color: ORCHID, alpha: 0.42 })];
+  drawState = [{ last: null, seg: 0 }, { last: null, seg: 0 }]; sessionTime = 0;
+}
+function feedDrawing() {
+  rider.regions().forEach((g, i) => {
+    const s = drawState[i];
+    if (!g.supported) { if (s.last) { s.last = null; s.seg++; } return; }
+    if (s.last) { const d = Math.hypot(...sub(g.point, s.last)); if (d > BREAK * SPACING) s.seg++; else if (d < SPACING) return; }
+    drawing[i].add(g.point, g.normal, sessionTime, s.seg); s.last = g.point;
+  });
+}
+
+// ---------------- territory ----------------
+const boneModel = (s) => new Float32Array([s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, 0, 0, 0, 1]);
+async function enterTerritory(id, scale, spawnName = null, explicitSpawn = null) {
+  const veil = $('loader'); veil.classList.remove('done'); veil.classList.add('veil');
+  try {
+    if (rider) recorder.end(rider, T && T.id !== id ? 'territory change' : 'scale change');
+    status(`Loading ${TERRITORIES[id].name}`);
+    const t = await loadTerritory(id, { ...env(), onProgress: status });
+    T = at(t, scale);
+    if (loadedBones !== id) {
+      status('Shading anatomy');
+      renderer.clearBones();
+      for (const p of t.parts) renderer.addBone(p, vertexNormals(p));
+      loadedBones = id;
+    }
+    status('Finding spawns in the anatomy');
+    spawns = namedSpawns(T, survey(T, 160));
+    if (!spawns.length) throw Error(`No validated spawn on ${TERRITORIES[id].name} at ${fmtScale(scale)}`);
+    let chosen = explicitSpawn && validateSpawn(T, explicitSpawn).ok ? { name: explicitSpawn.name || 'LINE START', spawn: explicitSpawn } : null;
+    if (!chosen) chosen = spawns.find((s) => s.name === spawnName) || spawns[0];
+    spawn = { ...chosen.spawn, name: chosen.name };
+    store('atlas.territory', JSON.stringify({ id, scale, spawn: chosen.name }));
+    reset();
+    if (ghost) rebuildGhost();
+    veil.classList.add('done'); veil.classList.remove('veil');
+    syncWhere();
+    return T;
+  } catch (e) { status('Unavailable · ' + e.message); console.error(e); setTimeout(() => { veil.classList.add('done'); veil.classList.remove('veil'); }, 2600); throw e; }
+}
+function syncWhere() {
+  const q = qualification?.territories?.[T.id];
+  presetName = q ? (Object.entries(q.presets).find(([, v]) => Math.abs(v - T.scale) < 1e-9)?.[0] || 'CUSTOM') : '';
+  $('where2').textContent = `${T.def.name} / ${T.def.feature} · ${presetName} ${fmtScale(T.scale)} · ${spawn.name} · ${body}`;
+  $('terrain').textContent = `${T.def.name} · ${fmtScale(T.scale)}`;
+}
+
+function reset() {
+  rider = createRider({ world: T.world, surface: T.surface, spawn });
+  rig = globalThis.BodyMarrowSurface.rig(rider.visual(), T.world);
+  continuity = createContinuity(T.world, { coupled: shotMode === 'B' ? 1 : 0 });
+  wedge.reset(); document.body.classList.remove('wedged'); cutaway = 0;
+  applyCamera();
+  lastRejected = 0; flashUntil = 0; spin = [0, 0]; shade = null;
+  resetDrawing();
+}
+
+// ---------------- ghost (read-only playback) ----------------
+let ghost = null;   // { label, sp, fid, t, playing, articulated, layers }
+function setGhost(src, label) {
+  const sp = src.spatial;
+  if (!sp) { flash('This recording has no spatial record'); return; }
+  ghost = { label, sp, src, t: 0, playing: true, articulated: true, layers: null, fid: null };
+  rebuildGhost();
+  $('ghostbar').classList.add('on');
+}
+function rebuildGhost() {
+  if (!ghost) return;
+  if (ghost.layers) ghost.layers.forEach((l) => l.clear());
+  ghost.fid = fidelity(ghost.sp.identity, T);
+  ghost.layers = [createTrailLayer(renderer, { color: ORANGE, alpha: 0.7, width: 0.0005 }), createTrailLayer(renderer, { color: ORCHID, alpha: 0.7, width: 0.0005 })];
+  if (ghost.fid.remap) ghost.sp.contacts.forEach((c, i) => fillLayer(ghost.layers[i], c, { T, part: T.def.part, remap: !ghost.fid.exact }));
+  ghost.duration = ghost.sp.pose.t[ghost.sp.pose.t.length - 1] || 0;
+  const tag = ghost.fid.exact ? '<b>EXACT</b>' : ghost.fid.remap ? '<b style="color:var(--orchid)">REMAPPED</b>' : '<b style="color:var(--dim)">ELSEWHERE</b>';
+  $('ghostLabel').innerHTML = `GHOST · ${ghost.label} · ${tag}`;
+  $('ghostMode').disabled = !ghost.fid.exact;
+  $('ghostMode').textContent = ghost.fid.exact && ghost.articulated ? 'BODY' : 'TRAIL';
+}
+function clearGhost() { if (ghost && ghost.layers) ghost.layers.forEach((l) => l.clear()); ghost = null; $('ghostbar').classList.remove('on'); }
+$('ghostPlay').onclick = () => { if (!ghost) return; if (ghost.t >= ghost.duration) ghost.t = 0; ghost.playing = !ghost.playing; };
+$('ghostRestart').onclick = () => { if (ghost) { ghost.t = 0; ghost.playing = true; } };
+$('ghostScrub').oninput = (e) => { if (ghost) { ghost.t = (e.target.value / 1000) * ghost.duration; ghost.playing = false; } };
+$('ghostMode').onclick = () => { if (ghost && ghost.fid.exact) { ghost.articulated = !ghost.articulated; $('ghostMode').textContent = ghost.articulated ? 'BODY' : 'TRAIL'; } };
+$('ghostClose').onclick = clearGhost;
+
+// ---------------- boot ----------------
+let imprint = null;
+async function boot() {
+  try {
+    renderer = createRenderer(canvas);
+    renderer.setAfterburn(rigFor((await import('../caster/plant.mjs')).presetParams('rider002')), MATERIALS);
+    status('Reading territory qualification');
+    qualification = await (await fetch('./qualification.json', { cache: 'no-store' })).json();
+    const saved = (() => { try { return JSON.parse(store('atlas.territory') || 'null'); } catch { return null; } })();
+    const ok = saved && qualification.territories[saved.id]?.admitted && saved.scale >= qualification.territories[saved.id].min && saved.scale <= qualification.territories[saved.id].max;
+    await enterTerritory(ok ? saved.id : 'femur', ok ? saved.scale : 1, ok ? saved.spawn : null);
+    imprint = createImprint({ app, renderer, storeReady });
+    buildTerritorySheet();
+    $('loader').classList.add('done');
+    requestAnimationFrame(frame);
+  } catch (e) { status('Unavailable · ' + e.message); console.error(e); }
+}
+// ---------------- loop ----------------
+let last = performance.now(), acc = 0, lastRejected = 0, flashUntil = 0, physMs = 0, spin = [0, 0], shade = null;
+function frame(now) {
+  // rAF timestamps can predate performance.now() taken after a long task (territory loads):
+  // a negative frame delta is clamped to zero so the fixed-step accumulator never stalls.
+  const realMs = Math.max(0, now - last), real = Math.min(0.05, realMs / 1000);
+  last = now;
+  if (screen === 'imprint') { imprint.frame(real); requestAnimationFrame(frame); return; }
+  if (screen === 'ride') acc += real;
+  const inp = readInput();
+  const t0 = performance.now();
+  let n = 0;
+  const view = { dt: STEP, cam, camMode: cameraIndex, spin, body };
+  while (acc >= STEP && n < 24) {
+    const before = { held: rider.stats.held, pinned: rider.stats.pinned, rejected: rider.stats.rejected };
+    rider.step(inp, STEP);
+    advanceSpin(spin, rider.m, STEP);
+    recorder.tick(rider, inp, view, before);
+    sessionTime += STEP; feedDrawing();
+    acc -= STEP; n++;
+  }
+  const capped = n >= 24;
+  if (capped) acc = 0;
+  const cost = performance.now() - t0;
+  physMs = physMs * 0.9 + cost * 0.1;
+  if (!rider.m.v.every(Number.isFinite)) { recorder.end(rider, 'reset'); reset(); }
+  if (ghost && ghost.playing && screen === 'ride') { ghost.t = Math.min(ghost.duration, ghost.t + real); if (ghost.t >= ghost.duration) ghost.playing = false; $('ghostScrub').value = String(Math.round((ghost.t / Math.max(ghost.duration, 1e-9)) * 1000)); $('ghostPlay').textContent = ghost.playing ? '❚❚' : '▶'; }
+  cam.width = W; cam.height = H;
+  camInput.steering = inp[0].engaged || inp[1].engaged;
+  const shot = rider.visual();
+  const cut = rig.step(shot, camInput, real, null, cam);   // presentation only
+  const bd = rider.board();
+  const swing = continuity.apply(cam, cut, shot, real, [bd.gimbal, ...bd.decks.map((d) => d.pod)]);   // presentation only: rotation-bounded view
+  // Sightline treatment while bone covers the board. A (HOLE, as 33096b8): opens in 80 ms, closes over
+  // 250 ms. B (GHOST): a softer veil, opens in 120 ms, closes over 350 ms.
+  const [open, close] = shotMode === 'B' ? [0.12, 0.35] : [0.08, 0.25];
+  cutaway = continuity.blocked ? Math.min(1, cutaway + real / open) : Math.max(0, cutaway - real / close);
+  rigCut = !!(cut && cut.safetyCut);
+  if (swing && swing.started) recorder.event('camera-swing', { deg: +(swing.started * 180 / Math.PI).toFixed(1), mode: CAMERAS[cameraIndex].label });
+  if (screen === 'ride') {   // read-only: notices a wedged board from the rider's own counters
+    const w = wedge.update(rider.stats, shot.p, inp[0].engaged || inp[1].engaged, real);
+    if (w && w.wedged) { document.body.classList.add('wedged'); recorder.event('wedged', { after: +w.after.toFixed(2), territory: T.id, scale: T.scale }); }
+    if (w && w.cleared) document.body.classList.remove('wedged');
+  }
+  if (H > W) cam.anchorY -= ghost ? 0.035 : PORTRAIT_LIFT;   // the ghost bar takes the upper band in portrait
+  if (screen === 'ride') recorder.camera({ frameMs: realMs, shot: shotMode, camMode: cameraIndex, cam, last: continuity.last, rigCut, cutaway, W, H,
+    points: [bd.gimbal, ...bd.decks.flatMap((d) => [d.hinge, d.pod])] });   // diagnostics: what was presented, as presented
+  recorder.frame(realMs, cost, n, capped);
+  draw(now);
+  hud(now);
+  requestAnimationFrame(frame);
+}
+
+// ---------------- vehicle and overlays ----------------
+const ROOT_Z = 0.0016, POD_CENTER = { front: [0, -0.0043, 0.020], rear: [0, -0.0043, -0.021] };
+const rotate = (v, n, a) => add(add(mul(v, Math.cos(a)), mul(cross(n, v), Math.sin(a))), mul(n, dot(n, v) * (1 - Math.cos(a))));
+function vehicleModels(b) {
+  const models = {}, k = SKIN, Y = b.normal, Z = b.heading, X = cross(Y, Z);
+  models.joint = frameMatrix(mul(X, k), mul(Y, k), mul(Z, k), b.gimbal);
+  b.decks.forEach((d, i) => {
+    const front = i === 0, Zd = front ? d.axis : mul(d.axis, -1), Yd = d.normal, Xd = cross(Yd, Zd), off = [0, 0, front ? -ROOT_Z : ROOT_Z];
+    models[front ? 'front' : 'rear'] = frameMatrix(mul(Xd, k), mul(Yd, k), mul(Zd, k), d.hinge, off);
+    const c = POD_CENTER[front ? 'front' : 'rear'], Wc = add(add(d.hinge, mul(Yd, c[1] * k)), mul(Zd, (c[2] + off[2]) * k));
+    models[front ? 'front_pod' : 'rear_pod'] = frameMatrix(mul(rotate(Xd, Yd, d.steer), k), mul(Yd, k), mul(rotate(Zd, Yd, d.steer), k), Wc, [-c[0], -c[1], -c[2]]);
+  });
+  return models;
+}
+function ring(out, nrm, c, n, r0, r1, seg = 28) {
+  const t = unit(Math.abs(n[0]) < 0.8 ? cross(n, [1, 0, 0]) : cross(n, [0, 0, 1])), bt = cross(n, t);
+  const at = (r, a) => add(c, add(mul(t, r * Math.cos(a)), mul(bt, r * Math.sin(a))));
+  for (let k = 0; k < seg; k++) { const a0 = (k / seg) * Math.PI * 2, a1 = ((k + 1) / seg) * Math.PI * 2, q = [at(r0, a0), at(r1, a0), at(r1, a1), at(r0, a1)]; for (const p of [q[0], q[1], q[2], q[0], q[2], q[3]]) { out.push(...p); nrm.push(...n); } }
+}
+const SHADE_RINGS = [[0, 0.45, 0.2], [0.45, 0.7, 0.14], [0.7, 0.88, 0.08], [0.88, 1, 0.035]], SHADE_SEG = 20;
+function contactShade(b) {
+  const G = sub(b.gimbal, mul(b.normal, HOVER));
+  if (shade && dot(sub(G, shade.at), sub(G, shade.at)) < 1e-8 && dot(b.heading, shade.h) > 0.9999) return shade.tris;
+  const X = b.heading, Z = cross(X, b.normal), ax = (0.2 + 0.12 + 0.07) * SCALE, az = 0.11 * SCALE;
+  const laid = (s, a) => { const p = add(G, add(mul(X, ax * s * Math.cos(a)), mul(Z, az * s * Math.sin(a)))); const hit = T.world.ray(add(p, mul(b.normal, 0.012)), mul(b.normal, -1), 0.05); return hit ? { p: add(hit.point, mul(hit.normal, 0.0003)), n: hit.normal } : null; };
+  const tris = SHADE_RINGS.map(([s0, s1, alpha]) => {
+    const P = [], Nn = [];
+    for (let k = 0; k < SHADE_SEG; k++) { const a0 = (k / SHADE_SEG) * Math.PI * 2, a1 = ((k + 1) / SHADE_SEG) * Math.PI * 2, q = [laid(s0, a0), laid(s1, a0), laid(s1, a1), laid(s0, a1)]; if (q.some((v) => !v)) continue; for (const v of [q[0], q[1], q[2], q[0], q[2], q[3]]) { P.push(...v.p); Nn.push(...v.n); } }
+    return { P, Nn, alpha };
+  });
+  shade = { at: G, h: X, tris };
+  return tris;
+}
+function draw(now) {
+  const b = rider.board(), regions = rider.regions(), afterburn = body === 'AFTERBURN';
+  const gp = [], gn = [], runs = [];
+  const run = (color, alpha, fn) => { const first = gp.length / 3; fn(); runs.push({ color, alpha, first, count: gp.length / 3 - first }); };
+  for (const s of contactShade(b)) run(INK, s.alpha, () => { gp.push(...s.P); gn.push(...s.Nn); });
+  regions.forEach((r, i) => {
+    const col = i ? ORCHID : ORANGE, c = add(r.point, mul(r.normal, 0.0008));
+    run(col, (r.supported ? 0.9 : 0.25) * (afterburn ? 0.75 : 1), () => ring(gp, gn, c, r.normal, 0.0024 * SKIN, 0.0042 * SKIN));
+    run(col, (r.supported ? 0.22 : 0.08) * (afterburn ? 0.6 : 1), () => ring(gp, gn, c, r.normal, 0, 0.0024 * SKIN));
+  });
+  const blockedFlash = now < flashUntil ? (flashUntil - now) / 260 : 0;
+  if (blockedFlash > 0 && rider.blocked()?.at) run(ORCHID, 0.8 * blockedFlash, () => ring(gp, gn, rider.blocked().at, rider.pose().N, 0.001, 0.0035 + 0.006 * (1 - blockedFlash)));
+  renderer.setGlow(new Float32Array(gp), new Float32Array(gn));
+  const metalP = [], metalN = [];
+  renderer.setMetal(new Float32Array(metalP), new Float32Array(metalN));
+  const tension = clamp(linkEnergy(rider.m) / 14, 0, 1);
+  const trails = [...drawing[0].items(), ...drawing[1].items()];
+  let ghostPose = null;
+  if (ghost && ghost.fid.remap) {
+    trails.push(...ghost.layers[0].items(ghost.t, 0.7), ...ghost.layers[1].items(ghost.t, 0.7));
+    if (ghost.fid.exact && ghost.articulated) ghostPose = ghostPoseAt(ghost.sp, ghost.t, rider.m.p);
+  }
+  renderer.frame(cam, { width: W, height: H }, {
+    models: afterburn ? null : vehicleModels(b), afterburnPose: afterburn ? afterburnPose(rider, T.world, spin, tension) : null,
+    ghostPose, tension, glowColorRuns: runs, trails, boneModel: boneModel(T.scale),
+    cut: cutaway > 0 ? { point: rider.visual().p, strength: cutaway, style: shotMode === 'B' ? 'ghost' : 'hole' } : null,
+  });
+  drawThumbs(); drawScope();
+}
+
+// ---------------- HUD (CASTER's thumb rails and phase dial) ----------------
+const overlay = $('overlay'), og = overlay.getContext('2d'), scope = $('scope'), sg = scope.getContext('2d');
+const phaseTrail = [];
+function drawThumbs() {
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  if (overlay.width !== Math.round(W * dpr)) { overlay.width = Math.round(W * dpr); overlay.height = Math.round(H * dpr); }
+  og.setTransform(dpr, 0, 0, dpr, 0, 0); og.clearRect(0, 0, W, H);
+  if (screen !== 'ride') return;
+  const Tt = travel();
+  for (let i = 0; i < 2; i++) {
+    const t = thumbs[i];
+    if (!t.active) { t.fade = Math.max(0, t.fade - 0.06); if (t.fade <= 0) continue; }
+    og.globalAlpha = t.fade; og.strokeStyle = 'rgba(239,231,215,0.3)'; og.lineWidth = 1;
+    og.beginPath(); og.moveTo(t.ax, t.ay - Tt); og.lineTo(t.ax, t.ay + Tt); og.stroke();
+    og.beginPath(); og.moveTo(t.ax - 8, t.ay); og.lineTo(t.ax + 8, t.ay); og.stroke();
+    const ky = t.ay - t.u * Tt;
+    og.beginPath(); og.arc(t.ax, ky, 19, 0, Math.PI * 2); og.fillStyle = i ? 'rgba(241,31,137,0.18)' : 'rgba(249,115,28,0.18)'; og.fill();
+    og.strokeStyle = i ? '#F11F89' : '#F9731C'; og.lineWidth = 1.5; og.stroke();
+    og.font = '500 8.5px ui-monospace,Menlo,monospace'; og.fillStyle = 'rgba(239,231,215,0.8)'; og.textAlign = 'center'; og.shadowColor = 'rgba(8,9,10,0.85)'; og.shadowBlur = 5;
+    og.fillText(i ? 'TAIL' : 'NOSE', t.ax, t.ay - Tt - 10); og.shadowBlur = 0; og.globalAlpha = 1;
+  }
+}
+function drawScope() {
+  const maxA = rider.m.p.maxDeck * DEG;
+  phaseTrail.push([clamp(rider.m.q[3] / maxA, -1.4, 1.4), clamp(-rider.m.q[4] / maxA, -1.4, 1.4)]);
+  if (phaseTrail.length > 100) phaseTrail.shift();
+  const s = 160, c = s / 2, r = 54;
+  sg.clearRect(0, 0, s, s);
+  sg.beginPath(); sg.arc(c, c, r + 18, 0, Math.PI * 2); sg.fillStyle = 'rgba(20,18,16,0.82)'; sg.fill(); sg.strokeStyle = 'rgba(239,231,215,0.16)'; sg.lineWidth = 2; sg.stroke();
+  sg.beginPath(); sg.moveTo(c - r, c); sg.lineTo(c + r, c); sg.moveTo(c, c - r); sg.lineTo(c, c + r); sg.strokeStyle = 'rgba(239,231,215,0.12)'; sg.stroke();
+  for (let k = 1; k < phaseTrail.length; k++) {
+    const a = phaseTrail[k - 1], b = phaseTrail[k], t = k / phaseTrail.length;
+    sg.beginPath(); sg.moveTo(c + a[0] * r, c - a[1] * r); sg.lineTo(c + b[0] * r, c - b[1] * r);
+    sg.strokeStyle = `rgba(${Math.round(241 + 8 * t)},${Math.round(31 + 84 * t)},${Math.round(137 - 109 * t)},${(t * 0.95).toFixed(3)})`; sg.lineWidth = 3.2; sg.lineCap = 'round'; sg.stroke();
+  }
+  sg.font = '600 13px ui-monospace,Menlo,monospace'; sg.textAlign = 'center'; sg.textBaseline = 'middle';
+  sg.fillStyle = 'rgba(249,115,28,0.85)'; sg.fillText('N', c + r + 9, c); sg.fillStyle = 'rgba(241,31,137,0.9)'; sg.fillText('T', c, c - r - 9);
+}
+const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+let hudAt = 0, flashText = '', flashTextUntil = 0;
+function flash(text) { flashText = text; flashTextUntil = performance.now() + 3200; }
+function hud(now) {
+  if (rider.stats.rejected > lastRejected) { flashUntil = now + 260; lastRejected = rider.stats.rejected; }
+  if (now - hudAt < 100) return;
+  hudAt = now;
+  $('tSpeed').innerHTML = `${rider.forwardSpeed().toFixed(2)}<em>m/s</em>`;
+  const ridden = rider.stats.ridden;
+  $('tDist').innerHTML = `${ridden < 100 ? ridden.toFixed(1) : ridden.toFixed(0)}<em>m</em>`;
+  const le = linkEnergy(rider.m);
+  $('tLink').innerHTML = `${le.toFixed(1)}<em>J</em>`; $('tLinkBar').style.width = `${clamp(le / 14, 0, 1) * 100}%`;
+  $('contact').classList.toggle('on', now < flashUntil + 400);
+  const cur = recorder.current, rec = $('rec');
+  rec.classList.toggle('on', !!cur || now < flashTextUntil);
+  rec.textContent = now < flashTextUntil ? flashText : cur ? `● REC · RIDE ${cur.sequence} · ${clock(cur.time)} · ${recorder.distance(rider).toFixed(1)} m` : '';
+  $('perf').textContent = `RIDER 002 · 240 HZ · ${fmtScale(T.scale)} · ${physMs.toFixed(1)} MS${drawing[0].stride > 1 ? ' · TRAIL LOD ' + drawing[0].stride : ''}`;
+}
+
+// ---------------- destinations ----------------
+function go(next) {
+  if (next === screen) return;
+  if (screen === 'ride' && next !== 'ride') { for (const t of thumbs) { t.id = null; t.active = false; } }
+  if (next === 'imprint') { recorder.end(rider, 'imprint'); document.body.classList.add('imprint'); og.setTransform(1, 0, 0, 1, 0, 0); og.clearRect(0, 0, overlay.width, overlay.height); imprint.open(); }
+  else { document.body.classList.remove('imprint'); if (screen === 'imprint') imprint.close(); }
+  $('territory').classList.toggle('open', next === 'territory');
+  screen = next;
+  $('navRide').style.display = next === 'ride' ? 'none' : '';
+  $('navTerritory').classList.toggle('on', next === 'territory'); $('navImprint').classList.toggle('on', next === 'imprint');
+  last = performance.now(); acc = 0;
+}
+$('navTerritory').onclick = () => go(screen === 'territory' ? 'ride' : 'territory');
+$('navImprint').onclick = () => go(screen === 'imprint' ? 'ride' : 'imprint');
+$('navRide').onclick = () => go('ride');
+$('territoryClose').onclick = () => go('ride');
+// Camera presentation A/B: A = rotation-bounded orientation + HOLE (33096b8) · B = coupled shot + GHOST.
+function applyShot() {
+  $('shotBtn').innerHTML = `SHOT <b>${shotMode}</b> · ${shotMode === 'B' ? 'GHOST' : 'HOLE'}`;
+  $('shotBtn').setAttribute('aria-pressed', shotMode === 'B' ? 'true' : 'false');
+  if (continuity) continuity.configure({ coupled: shotMode === 'B' ? 1 : 0 });
+}
+$('shotBtn').onclick = () => { shotMode = shotMode === 'B' ? 'A' : 'B'; store('atlas.shot', shotMode); applyShot(); recorder.event('shot', { shot: shotMode, label: SHOT_LABEL[shotMode] }); flash(`SHOT ${SHOT_LABEL[shotMode]}`); };
+applyShot();
+$('camBtn').onclick = () => { cameraIndex = (cameraIndex + 1) % CAMERAS.length; applyCamera(); recorder.event('camera', { mode: CAMERAS[cameraIndex].label }); };
+$('resetBtn').onclick = () => { recorder.end(rider, 'reset'); reset(); };
+document.addEventListener('visibilitychange', () => { last = performance.now(); acc = 0; if (document.visibilityState === 'hidden' && rider) recorder.checkpoint(rider); });
+addEventListener('pagehide', () => { if (rider) recorder.checkpoint(rider); });
+
+// ---------------- TERRITORY sheet ----------------
+let pick = { id: 'femur', scale: 1, spawn: null };
+const toSlider = (q, s) => Math.round((Math.log(s / q.min) / Math.log(q.max / q.min)) * 1000);
+const fromSlider = (q, v) => { const s = q.min * Math.pow(q.max / q.min, v / 1000); return Math.round(s * 20) / 20; };
+function buildTerritorySheet() {
+  pick = { id: T.id, scale: T.scale, spawn: spawn.name };
+  const cards = $('cards'); cards.innerHTML = '';
+  for (const [id, def] of Object.entries(TERRITORIES)) {
+    const q = qualification.territories[id], b = document.createElement('button');
+    b.className = 'card'; b.dataset.id = id; b.disabled = !q?.admitted;
+    b.innerHTML = `<b>${def.name} <i>/ ${def.feature}</i></b><span>${def.blurb}</span><span>${q?.admitted ? `Qualified ${fmtScale(q.min)} – ${fmtScale(q.max)} · ${q.triangles.toLocaleString()} triangles` : 'Not qualified'}</span>`;
+    b.onclick = () => { pick.id = id; pick.scale = q.presets[q.default]; pick.spawn = null; syncTerritorySheet(); };
+    cards.append(b);
+  }
+  $('scaleSlider').oninput = (e) => { const q = qualification.territories[pick.id]; pick.scale = fromSlider(q, +e.target.value); syncTerritorySheet(false); };
+  $('territoryGo').onclick = async () => { $('territoryStatus').textContent = ''; try { await enterTerritory(pick.id, pick.scale, pick.spawn); go('ride'); syncTerritorySheet(); } catch (e) { $('territoryStatus').textContent = e.message; } };
+  syncTerritorySheet();
+}
+function syncTerritorySheet(moveSlider = true) {
+  const q = qualification.territories[pick.id], def = TERRITORIES[pick.id];
+  for (const c of $('cards').children) c.classList.toggle('on', c.dataset.id === pick.id);
+  const pr = $('presets'); pr.innerHTML = '';
+  for (const [name, s] of Object.entries(q.presets)) { const b = document.createElement('button'); b.textContent = `${name} ${fmtScale(s)}`; b.classList.toggle('on', Math.abs(s - pick.scale) < 1e-9); b.onclick = () => { pick.scale = s; syncTerritorySheet(); }; pr.append(b); }
+  $('scaleMin').textContent = fmtScale(q.min); $('scaleMax').textContent = fmtScale(q.max); $('scaleValue').textContent = fmtScale(pick.scale);
+  if (moveSlider) $('scaleSlider').value = String(toSlider(q, pick.scale));
+  const m = q.measured.find((x) => Math.abs(x.scale - pick.scale) < 1e-9);
+  $('scaleNote').textContent = pick.id === 'femur' && pick.scale === 1 ? 'ACCEPTED RUNWAY' : m ? 'MEASURED' : 'WITHIN QUALIFIED BAND';
+  $('scaleInfo').textContent = m ? `Measured here: ${m.meanSpeed.toFixed(2)} m/s mean, ${(m.support * 100).toFixed(1)}% support, ${m.rejectionsPerSecond.toFixed(1)} rejections/s, ${(m.contactImmobileFraction * 100).toFixed(1)}% contact-immobile. The instrument never changes; the anatomy does.` : `Between measured scales of a contiguous qualified band (${fmtScale(q.min)} – ${fmtScale(q.max)}). The instrument never changes; the anatomy does.`;
+  const sp = $('spawns'); sp.innerHTML = '';
+  const names = pick.id === T.id && Math.abs(pick.scale - T.scale) < 1e-9 ? spawns.map((s) => s.name) : q.spawns;
+  for (const n of names) { const b = document.createElement('button'); b.textContent = n; b.classList.toggle('on', n === (pick.spawn || names[0])); b.onclick = () => { pick.spawn = n; syncTerritorySheet(false); }; sp.append(b); }
+  $('sourceNote').textContent = `${def.name}: ${qualification.territories[pick.id].source}. Spawns are re-validated at the chosen scale on arrival.`;
+}
+
+// ---------------- API for IMPRINT ----------------
+const app = {
+  get T() { return T; }, get rider() { return rider; }, get W() { return W; }, get H() { return H; },
+  enterTerritory, go, setGhost, clearGhost, flash, boneModel, storeReady,
+  rideFromLine(line) {
+    // Spawn at the line's starting configuration (validated), at the line's own scale.
+    const st = line.start.pose, sp = { id: TERRITORIES[line.territory].part, point: [st.gx, st.gy, st.gz], normal: [st.nx, st.ny, st.nz], forward: [st.hx, st.hy, st.hz], name: 'LINE START' };
+    return enterTerritory(line.territory, line.scale, null, sp);
+  },
+};
+window.__atlas = { get loop() { return { acc, last, physMs, screen }; }, get rider() { return rider; }, get T() { return T; }, get screen() { return screen; }, get ghost() { return ghost; }, get drawing() { return drawing; }, recorder, storeReady, thumbs, readInput, app, get imprint() { return imprint; }, get continuity() { return continuity; }, get cam() { return cam; }, get wedge() { return wedge; } };
+boot();
