@@ -199,6 +199,23 @@ In the pinned rig, distance snaps to the clearance behind the camera and snaps b
 
 The one B frame is the board itself turning end-on. In the 48-case stress sweep (`evidence/camera-sweep.json`), B keeps distance changes to ≤2% per frame (A: up to 194%) with rotation still ≤2.67° per frame, and the board never leaves the frame. Because B no longer dives in front of bone, bone covers the board in about 9% more frames, and those frames are veiled by GHOST.
 
+**Phone check of B** (cranium 3×, IMMERSIVE, 159 s, 7e4a7d9).
+- **What held:**
+  - rotation never above 2.80 rad/s;
+  - zoom and distance moved at most 0.041 per frame on the log scale (the rig: 0.454);
+  - rig flips of up to 124° were absorbed into swings;
+  - the vehicle never left the screen.
+- **What failed:** after a 124° flip, the presented view **stood still for 0.7 s** (129.97–130.63 s) while bone covered the board, about 100° from the rig's view. A lean target the camera had already reached kept winning on a small persistence bonus. Reached targets are no longer candidates, and persistence does not apply while covered.
+- **Results:**
+
+  | | Before | After |
+  |---|---|---|
+  | Stress sweep: frames stalled while covered | 167 | 0 |
+  | Stress sweep: longest covered stretch | 155 frames | 54 frames |
+  | Phone's own episode (`evidence/iphone-cranium3x-20261204-immersive.json`): longest covered | 1.07 s | 0.45 s |
+
+- **Frame rate:** the ride ran at about 41 fps (24.5 ms median). CONTINUITY and the diagnostics row add about 0.1 ms per frame, so they are not the cause. RIDER 002, unchanged, also ran about 1.6× slower per step than on earlier rides, which points to the device's state (thermal or Low Power Mode).
+
 **Camera diagnostics.** Every presented frame of a ride is kept with it, and IMPRINT exports them as **CAMERA .CSV** (`diagnostics.mjs`; the ride CSV keeps AFTERBURN's format). Columns:
 - presented and desired full basis;
 - presented and desired distance, zoom, anchor and target, plus the eye position;
@@ -237,7 +254,7 @@ Nothing is freed, moved or steered automatically.
 - `node experiments/hoverbone-atlas/evidence.mjs assemble` computes the bands and presets and writes `qualification.json`, which the page reads.
 - `node experiments/hoverbone-atlas/evidence.mjs memory` measures preservation, spatial memory, sculpture and a 10-minute session.
 - `node experiments/hoverbone-atlas/evidence.mjs report` writes `evidence/EVIDENCE.md`.
-- `node --test experiments/hoverbone-atlas/atlas.test.mjs` runs the 14 assertions, including the iPhone camera, shot and wedge checks.
+- `node --test experiments/hoverbone-atlas/atlas.test.mjs` runs the 15 assertions, including the iPhone camera, shot, stall and wedge checks.
 
 ## Honest limits
 

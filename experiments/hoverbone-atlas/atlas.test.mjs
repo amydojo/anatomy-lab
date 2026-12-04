@@ -244,3 +244,27 @@ test('SHOT: the iPhone zoom (158.15 s) and distance (189.30 s) pops are held to 
     assert.ok(resize[1] < 1.08, `B camera-caused board resize per frame ×${resize[1].toFixed(3)}`);
   }
 });
+
+test('CONTINUITY: never holds a covered view — the iPhone IMMERSIVE stall (130.0–130.6 s, shot B) moves on and clears sooner', async () => {
+  const { createContinuity } = await import('./continuity.mjs');
+  const fx = JSON.parse(readFileSync(new URL('./evidence/iphone-cranium3x-20261204-immersive.json', import.meta.url), 'utf8'));
+  const T = at(await loadTerritory('cranium', envNode()), 3);
+  const C = fx.camera.rows.map((r) => Object.fromEntries(fx.camera.columns.map((c, k) => [c, r[k]]))), P = fx.pose.rows.map((r) => Object.fromEntries(fx.pose.columns.map((c, k) => [c, r[k]])));
+  // The phone's own record: the presented view stood still for ≥ 0.5 s while covered and far from the rig.
+  let held = 0, heldMax = 0; for (const r of C) { if (r.blocked && r.turnDeg === 0 && r.lagDeg > 20) { held += 1; heldMax = Math.max(heldMax, held); } else held = 0; }
+  assert.ok(heldMax >= 15, `phone stall ${heldMax} frames`);
+  const unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); }, mix = (a, b, f) => a.map((x, k) => x + (b[k] - x) * f), V = (r, a, b, c) => [r[a], r[b], r[c]];
+  const pose = (t) => { let k = 0; while (k < P.length - 2 && P[k + 1].t <= t) k++; const a = P[k], b = P[k + 1], f = Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t))), fw = unit(mix(V(a, 'fx', 'fy', 'fz'), V(b, 'fx', 'fy', 'fz'), f)); return { p: mix(V(a, 'wx', 'wy', 'wz'), V(b, 'wx', 'wy', 'wz'), f), n: unit(mix(V(a, 'nx', 'ny', 'nz'), V(b, 'nx', 'ny', 'nz'), f)), f: fw, v: mix(V(a, 'vx', 'vy', 'vz'), V(b, 'vx', 'vy', 'vz'), f) }; };
+  const c = createContinuity(T.world); let prevT = null, run = 0, longest = 0, stalled = 0;
+  for (const r of C) {
+    const dt = prevT === null ? 1 / 60 : r.t - prevT; prevT = r.t;
+    const cam = { width: 390, height: 844, frameSpan: 3.25, marrowBasis: [r.drx, r.dry, r.drz, r.dux, r.duy, r.duz, r.dbx, r.dby, r.dbz], marrowDistance: r.dDist, zoom: r.dZoom, anchorX: r.dAnchorX, anchorY: r.dAnchorY, target: { x: r.dTx, y: r.dTy, z: r.dTz } };
+    const s = pose(r.t), marks = [s.p, s.p.map((x, k) => x + s.f[k] * 0.03), s.p.map((x, k) => x - s.f[k] * 0.03)];
+    c.apply(cam, { safetyCut: r.rigCut === 1 }, s, dt, marks);
+    const L = c.last;
+    assert.ok(L.turn <= 2.8 * dt + 1e-9, `rotation bound at ${r.t}`);
+    if (L.blocked) { run += dt; longest = Math.max(longest, run); if (L.swinging && L.turn < 1e-6) stalled++; } else run = 0;
+  }
+  assert.equal(stalled, 0);
+  assert.ok(longest <= 0.6, `longest covered ${longest.toFixed(2)} s`);
+});

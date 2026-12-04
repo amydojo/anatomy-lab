@@ -174,13 +174,16 @@ export function createContinuity(world, opt = {}) {
         const goals = [R];
         for (const a of [0.44, 0.87, Math.PI]) for (const B of [R, shown]) { const l = lean(B, n, a); if (l) goals.push(l); }
         if (goal) goals.push(goal);
+        const coveredNow = !centre(shown, dR);
         for (const X of goals) {
+          // A goal already reached moves nothing: never a candidate (it would hold a covered view).
+          if (X !== R && turnAngle(shown, X) < 0.5 * step) continue;
           const B = X === R ? stepR : toward(X);
           let score = 4 * (centre(B, dR) ? 1 : 0) + 0.5 * visible(B, dR);
           for (const t of P.ahead) score += 0.8 * (centre(B, dR, t) ? 1 : 0);
           if (closes(B)) score -= 1.5;
           score -= 1.2 * (turnAngle(B, R) / Math.PI);
-          if (X === goal) score += 0.15;                   // hold a chosen course rather than dither
+          if (X === goal && !coveredNow) score += 0.15;    // hold a chosen course rather than dither (not while covered)
           if (!best || score > best.score) best = { score, B, X };
         }
       }
