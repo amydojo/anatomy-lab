@@ -43,7 +43,11 @@ button.on{border-color:rgba(249,115,28,.7);color:var(--ivory);background:rgba(24
 button.orchid.on{border-color:rgba(241,31,137,.7);background:rgba(241,31,137,.16)}
 button:disabled{opacity:.38}
 .hint{left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 112px);text-align:center;font:500 9.5px/1.7 var(--mono);letter-spacing:.16em;color:rgba(239,231,215,.78);transition:opacity .6s ease}
-.wedge{top:calc(env(safe-area-inset-top) + 62px);right:calc(env(safe-area-inset-right) + 16px);text-align:right;font:600 10.5px/1.7 var(--mono);letter-spacing:.18em;color:var(--orchid);opacity:0;transition:opacity .3s}
+.shotchip{top:calc(env(safe-area-inset-top) + 58px);right:calc(env(safe-area-inset-right) + 12px);pointer-events:auto}
+.shotchip button{font:600 9.5px/1 var(--mono);letter-spacing:.14em;padding:7px 10px;border-radius:999px;border:1px solid rgba(239,231,215,.28);background:rgba(20,18,16,.72);color:var(--ivory)}
+.shotchip button b{color:var(--orange);font-weight:700}
+@media (orientation:portrait){.shotchip{top:calc(env(safe-area-inset-top) + 14px)}}
+.wedge{top:calc(env(safe-area-inset-top) + 96px);right:calc(env(safe-area-inset-right) + 16px);text-align:right;font:600 10.5px/1.7 var(--mono);letter-spacing:.18em;color:var(--orchid);opacity:0;transition:opacity .3s}
 .wedge small{display:block;font-weight:500;font-size:8.5px;color:rgba(239,231,215,.78)}
 body.wedged .wedge{opacity:1}
 @media (orientation:portrait){.wedge{top:auto;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 200px);text-align:center}}
@@ -137,6 +141,7 @@ body.imprint .sheet#imprint{transform:none}
   <button id="ghostMode" aria-label="Articulated or trail-only ghost">BODY</button>
   <button id="ghostClose" aria-label="Remove the ghost">✕</button>
 </div>
+<div class="hud shotchip ridehud"><button id="shotBtn" aria-label="Switch camera presentation: A is rotation-bounded orientation with the hard cutaway (33096b8), B is the coupled shot with ghost translucency">SHOT <b>B</b> · GHOST</button></div>
 <div class="hud wedge ridehud" id="wedge" role="status" aria-live="polite">WEDGED IN A CREASE<small>TAP RESPAWN TO RIDE ON</small></div>
 <div class="hud hint ridehud" id="hint"><u>LEFT THUMB · TAIL</u>&nbsp;&nbsp;&nbsp;<b>RIGHT THUMB · NOSE</b><br>DRAG UP AND DOWN · LET GO TO COAST</div>
 <canvas class="hud ridehud" id="scope" width="160" height="160" aria-hidden="true"></canvas>
@@ -174,7 +179,7 @@ body.imprint .sheet#imprint{transform:none}
   <div class="toggles" style="margin-top:6px">
     <button id="sDual" class="on">DUAL TRACE</button><button id="sKinetic">KINETIC</button><button id="sOsteo">OSTEOLOGY</button><button id="iGlb">EXPORT .GLB</button>
   </div>
-  <div class="toggles" style="margin-top:6px"><button id="iRideJson">RIDE .JSON</button><button id="iCsv">DIAGNOSTICS .CSV</button><span class="io" id="ioStatus" role="status"></span></div>
+  <div class="toggles" style="margin-top:6px"><button id="iRideJson">RIDE .JSON</button><button id="iCsv">DIAGNOSTICS .CSV</button><button id="iCamCsv">CAMERA .CSV</button><span class="io" id="ioStatus" role="status"></span></div>
   <p class="note" id="iInfo">Select a ride or a line.</p>
   <h3>LINES</h3>
   <div class="list" id="lines"></div>

@@ -34,7 +34,7 @@ export async function createStore() {
       if (!db) { memory.rides.set(rec.summary.id, rec); return; }
       const tx = db.transaction(['rides', 'samples'], 'readwrite');
       tx.objectStore('rides').put(rec.summary);
-      tx.objectStore('samples').put({ id: rec.summary.id, columns: rec.columns, spatial: rec.spatial, format: rec.format, version: rec.version });
+      tx.objectStore('samples').put({ id: rec.summary.id, columns: rec.columns, spatial: rec.spatial, camera: rec.camera || null, format: rec.format, version: rec.version });
       await done(tx);
     },
     async listRides() {
@@ -47,7 +47,7 @@ export async function createStore() {
       if (!db) return memory.rides.get(id) || null;
       const tx = db.transaction(['rides', 'samples']);
       const [summary, s] = await Promise.all([get(tx.objectStore('rides').get(id)), get(tx.objectStore('samples').get(id))]);
-      return summary && s ? { summary, columns: s.columns, spatial: s.spatial || null, format: s.format, version: s.version || 1 } : null;
+      return summary && s ? { summary, columns: s.columns, spatial: s.spatial || null, camera: s.camera || null, format: s.format, version: s.version || 1 } : null;
     },
     async removeRide(id) {
       if (!db) { memory.rides.delete(id); return; }

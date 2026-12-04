@@ -99,7 +99,7 @@ test('older AFTERBURN recordings load as such, with no invented spatial data', (
 });
 
 test('no propulsion, steering, flight, escape or recovery is introduced, and nothing writes mechanics', () => {
-  for (const f of ['territory.mjs', 'terrain-intel.mjs', 'spatial.mjs', 'drawing.mjs', 'lines.mjs', 'sculpture.mjs', 'imprint.mjs', 'app.mjs', 'store.mjs', 'continuity.mjs', 'wedge.mjs']) {
+  for (const f of ['territory.mjs', 'terrain-intel.mjs', 'spatial.mjs', 'drawing.mjs', 'lines.mjs', 'sculpture.mjs', 'imprint.mjs', 'app.mjs', 'store.mjs', 'continuity.mjs', 'wedge.mjs', 'diagnostics.mjs']) {
     const src = readFileSync(new URL('./' + f, import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');
     for (const banned of ['thrust', 'targetSpeed', 'targetVelocity', 'boost', 'autopilot', 'assist', 'RHYTHM', 'steerToward', 'createImpulse', 'recover\\(', 'escape\\(', 'gravity', 'm\\.v\\[\\d\\]\\s*=[^=]', 'm\\.q\\[\\d\\]\\s*=[^=]', 'stats\\.\\w+\\s*=[^=]', 'm\\.p\\.\\w+\\s*=[^=]']) {
       assert.ok(!new RegExp(banned).test(src), `${f} matches ${banned}`);
@@ -201,5 +201,46 @@ test('WEDGE WATCH: the iPhone occipital pocket (cranium 2.5×) is noticed after 
     const { namedSpawns } = await import('./terrain-intel.mjs');
     const sp = namedSpawns(T)[0].spawn;
     assert.equal(ride(T, sp, 20, null, createWedgeWatch()).fired, null, `${id} ${scale}×`);
+  }
+});
+
+test('SHOT: the iPhone zoom (158.15 s) and distance (189.30 s) pops are held to perceptual bounds in B; A reproduces 33096b8', async () => {
+  const { createContinuity, project, CONTINUITY } = await import('./continuity.mjs');
+  const fx = JSON.parse(readFileSync(new URL('./evidence/iphone-cranium3x-20261204-shot.json', import.meta.url), 'utf8'));
+  const T = at(await loadTerritory('cranium', envNode()), 3), W = 390, H = 844;
+  const unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  for (const win of fx.windows) {
+    const rows = win.map((r) => Object.fromEntries(fx.columns.map((c, k) => [c, r[k] ?? NaN])));
+    // 60 Hz between the 50 ms rows: pose, orientation, anchor and target interpolate; zoom and distance are held (they are the rig's own steps).
+    const at60 = (t) => { let k = 0; while (k < rows.length - 2 && rows[k + 1].t <= t + 1e-9) k++; const a = rows[k], b = rows[k + 1], f = Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t))); return Object.fromEntries(Object.keys(a).map((c) => [c, ['camDist', 'camZoom'].includes(c) ? a[c] : a[c] + (b[c] - a[c]) * f])); };
+    const resize = {};
+    for (const coupled of [0, 1]) {
+      const cnt = createContinuity(T.world, { coupled }); let prev = null, worst = 0, lzMax = 0, ldMax = 0, axMax = 0, exact = 0, frames = 0;
+      for (let t = rows[0].t; t <= rows[rows.length - 1].t; t += 1 / 60) {
+        const r = at60(t), back = unit([r.camBx, r.camBy, r.camBz]), right = unit(cross([0, 1, 0], back)), up = cross(back, right);
+        const cam = { width: W, height: H, frameSpan: 3.25, marrowBasis: [...right, ...up, ...back], marrowDistance: r.camDist, zoom: r.camZoom, anchorX: r.camAx, anchorY: r.camAy, target: { x: r.camTx, y: r.camTy, z: r.camTz } };
+        const s = { p: [r.wx, r.wy, r.wz], n: [r.nx, r.ny, r.nz], f: [r.fx, r.fy, r.fz], v: [r.vx, r.vy, r.vz] };
+        const desired = { z: cam.zoom, d: cam.marrowDistance };
+        cnt.apply(cam, { safetyCut: false }, s, 1 / 60, [s.p]);
+        if (cnt.last.shotFraction === 1) { exact++; assert.equal(cam.zoom, desired.z); assert.equal(cam.marrowDistance, desired.d); }
+        frames++;
+        // The camera's own effect on the board on screen: the same board pose through this and the previous frame's camera.
+        const n = s.n, x = unit(cross(n, s.f)), pts = []; for (const a of [-0.018, 0.018]) for (const e of [-0.009, 0.012]) for (const g of [-0.038, 0.038]) pts.push(s.p.map((v, k) => v + x[k] * a + n[k] * e + s.f[k] * g));
+        const size = (c) => { const pr = pts.map((q) => project(c, q, W, H)); return Math.hypot((Math.max(...pr.map((q) => q[0])) - Math.min(...pr.map((q) => q[0]))) * W, (Math.max(...pr.map((q) => q[1])) - Math.min(...pr.map((q) => q[1]))) * H); };
+        if (prev) {
+          worst = Math.max(worst, Math.abs(Math.log(size(cam) / size(prev))));
+          lzMax = Math.max(lzMax, Math.abs(Math.log(cam.zoom / prev.zoom))); ldMax = Math.max(ldMax, Math.abs(Math.log(cam.marrowDistance / prev.marrowDistance))); axMax = Math.max(axMax, Math.abs(cam.anchorX - prev.anchorX));
+        }
+        prev = { ...cam, marrowBasis: cam.marrowBasis.slice(), target: { ...cam.target } };
+      }
+      resize[coupled] = Math.exp(worst);
+      if (coupled) {
+        assert.ok(lzMax <= CONTINUITY.scale / 60 + 1e-6 && ldMax <= CONTINUITY.dolly / 60 + 1e-6, `B per frame: Δln zoom ${lzMax}, Δln distance ${ldMax}`);
+        assert.ok(axMax <= CONTINUITY.frame / 60 + 1e-6, `B anchor per frame ${axMax}`);
+        assert.ok(exact / frames > 0.3, `B passes the steady rig through exactly (${exact}/${frames} frames)`);
+      }
+    }
+    assert.ok(resize[0] > 2, `A reproduces the recorded pop (×${resize[0].toFixed(2)})`);
+    assert.ok(resize[1] < 1.08, `B camera-caused board resize per frame ×${resize[1].toFixed(3)}`);
   }
 });

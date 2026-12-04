@@ -16,6 +16,7 @@ import { fidelity } from './lines.mjs';
 import { createImprint } from './imprint.mjs';
 import { createContinuity } from './continuity.mjs';
 import { createWedgeWatch } from './wedge.mjs';
+import { SHOT_LABEL } from './diagnostics.mjs';
 
 const BUILD = 'HOVER BONE / ATLAS 001';
 const $ = (id) => document.getElementById(id);
@@ -68,7 +69,7 @@ function readInput() {
 // ---------------- world state ----------------
 const env = () => ({ VHF: globalThis.BodyVHF, Marrow: globalThis.BodyMarrow, MarrowRide: globalThis.BodyMarrowRide, MarrowSurface: globalThis.BodyMarrowSurface,
   fetchBytes: async (path) => { const r = await fetch(path, { credentials: 'same-origin' }); if (!r.ok) throw Error(`${path} · HTTP ${r.status}`); return r.arrayBuffer(); } });
-let qualification = null, renderer, rider, rig, continuity, cutaway = 0, T = null, wedge = createWedgeWatch(), loadedBones = null, spawns = [], spawn = null, presetName = '';
+let qualification = null, renderer, rider, rig, continuity, cutaway = 0, rigCut = false, T = null, wedge = createWedgeWatch(), loadedBones = null, spawns = [], spawn = null, presetName = '';
 const body = 'AFTERBURN';   // ATLAS rides AFTERBURN; the VECTOR comparison stays in the AFTERBURN preview
 const cam = { width: W, height: H, frameSpan: 3.25 };
 const camInput = { anchor: 'contact', contactTracking: 'optical', lookahead: true, footprintRest: false, field: false, sync: false, calm: false, fieldManual: false, steering: false, x: 0, y: 0 };
@@ -76,6 +77,8 @@ const CAMERAS = [{ label: 'CINEMA', mode: 'STEADY', anchor: 'contact' }, { label
 let cameraIndex = 0;
 function applyCamera() { const c = CAMERAS[cameraIndex]; camInput.anchor = c.anchor; rig.setMode(c.mode); $('camBtn').textContent = c.label; }
 const PORTRAIT_LIFT = 0.085;
+// ?shot=a | ?shot=b chooses the presentation for a comparison; otherwise the last choice, B by default.
+let shotMode = (() => { const q = new URLSearchParams(location.search).get('shot'); if (q && /^[ab]$/i.test(q)) return q.toUpperCase(); const st = store('atlas.shot'); return st === 'A' ? 'A' : 'B'; })();
 
 const storeReady = createStore();
 const recorder = createAtlasRecorder({
@@ -141,7 +144,7 @@ function syncWhere() {
 function reset() {
   rider = createRider({ world: T.world, surface: T.surface, spawn });
   rig = globalThis.BodyMarrowSurface.rig(rider.visual(), T.world);
-  continuity = createContinuity(T.world);
+  continuity = createContinuity(T.world, { coupled: shotMode === 'B' ? 1 : 0 });
   wedge.reset(); document.body.classList.remove('wedged'); cutaway = 0;
   applyCamera();
   lastRejected = 0; flashUntil = 0; spin = [0, 0]; shade = null;
@@ -226,8 +229,11 @@ function frame(now) {
   const cut = rig.step(shot, camInput, real, null, cam);   // presentation only
   const bd = rider.board();
   const swing = continuity.apply(cam, cut, shot, real, [bd.gimbal, ...bd.decks.map((d) => d.pod)]);   // presentation only: rotation-bounded view
-  // Sightline cutaway: opens in ~80 ms while bone covers the board, closes over ~250 ms once clear.
-  cutaway = continuity.blocked ? Math.min(1, cutaway + real / 0.08) : Math.max(0, cutaway - real / 0.25);
+  // Sightline treatment while bone covers the board. A (HOLE, as 33096b8): opens in 80 ms, closes over
+  // 250 ms. B (GHOST): a softer veil, opens in 120 ms, closes over 350 ms.
+  const [open, close] = shotMode === 'B' ? [0.12, 0.35] : [0.08, 0.25];
+  cutaway = continuity.blocked ? Math.min(1, cutaway + real / open) : Math.max(0, cutaway - real / close);
+  rigCut = !!(cut && cut.safetyCut);
   if (swing && swing.started) recorder.event('camera-swing', { deg: +(swing.started * 180 / Math.PI).toFixed(1), mode: CAMERAS[cameraIndex].label });
   if (screen === 'ride') {   // read-only: notices a wedged board from the rider's own counters
     const w = wedge.update(rider.stats, shot.p, inp[0].engaged || inp[1].engaged, real);
@@ -235,6 +241,8 @@ function frame(now) {
     if (w && w.cleared) document.body.classList.remove('wedged');
   }
   if (H > W) cam.anchorY -= ghost ? 0.035 : PORTRAIT_LIFT;   // the ghost bar takes the upper band in portrait
+  if (screen === 'ride') recorder.camera({ frameMs: realMs, shot: shotMode, camMode: cameraIndex, cam, last: continuity.last, rigCut, cutaway, W, H,
+    points: [bd.gimbal, ...bd.decks.flatMap((d) => [d.hinge, d.pod])] });   // diagnostics: what was presented, as presented
   recorder.frame(realMs, cost, n, capped);
   draw(now);
   hud(now);
@@ -299,7 +307,7 @@ function draw(now) {
   renderer.frame(cam, { width: W, height: H }, {
     models: afterburn ? null : vehicleModels(b), afterburnPose: afterburn ? afterburnPose(rider, T.world, spin, tension) : null,
     ghostPose, tension, glowColorRuns: runs, trails, boneModel: boneModel(T.scale),
-    cut: cutaway > 0 ? { point: rider.visual().p, strength: cutaway } : null,
+    cut: cutaway > 0 ? { point: rider.visual().p, strength: cutaway, style: shotMode === 'B' ? 'ghost' : 'hole' } : null,
   });
   drawThumbs(); drawScope();
 }
@@ -377,6 +385,14 @@ $('navTerritory').onclick = () => go(screen === 'territory' ? 'ride' : 'territor
 $('navImprint').onclick = () => go(screen === 'imprint' ? 'ride' : 'imprint');
 $('navRide').onclick = () => go('ride');
 $('territoryClose').onclick = () => go('ride');
+// Camera presentation A/B: A = rotation-bounded orientation + HOLE (33096b8) · B = coupled shot + GHOST.
+function applyShot() {
+  $('shotBtn').innerHTML = `SHOT <b>${shotMode}</b> · ${shotMode === 'B' ? 'GHOST' : 'HOLE'}`;
+  $('shotBtn').setAttribute('aria-pressed', shotMode === 'B' ? 'true' : 'false');
+  if (continuity) continuity.configure({ coupled: shotMode === 'B' ? 1 : 0 });
+}
+$('shotBtn').onclick = () => { shotMode = shotMode === 'B' ? 'A' : 'B'; store('atlas.shot', shotMode); applyShot(); recorder.event('shot', { shot: shotMode, label: SHOT_LABEL[shotMode] }); flash(`SHOT ${SHOT_LABEL[shotMode]}`); };
+applyShot();
 $('camBtn').onclick = () => { cameraIndex = (cameraIndex + 1) % CAMERAS.length; applyCamera(); recorder.event('camera', { mode: CAMERAS[cameraIndex].label }); };
 $('resetBtn').onclick = () => { recorder.end(rider, 'reset'); reset(); };
 document.addEventListener('visibilitychange', () => { last = performance.now(); acc = 0; if (document.visibilityState === 'hidden' && rider) recorder.checkpoint(rider); });

@@ -21,6 +21,14 @@ export const CONTINUITY = Object.freeze({
   settle: 7,          // 1/s — ease toward the chosen view
   ahead: [0.15, 0.3], // s — sightlines are also checked along the board's travel at these lead times
   closing: 0.09,      // au — bone this close below the board's plane on a sightline: that view is closing
+  // Shot continuity (coupled): the rig's distance, screen scale (zoom), composition (anchor) and
+  // target offset follow it under perceptual bounds, all by one shared progress fraction, so a shot
+  // change arrives as a single move. 0 disables (orientation-only, as in 33096b8).
+  coupled: 1,
+  scale: 1.2,         // 1/s — screen scale (ln zoom): a doubling takes ≥ 0.58 s
+  dolly: 1.2,         // 1/s — camera distance (ln d)
+  frame: 0.5,         // screen fractions/s — composition anchor (the rig's own screen-shift bound)
+  shift: 0.2,         // au/s — target offset from the board
 })
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -66,17 +74,53 @@ function lean(B, n, angle) {
 
 export function createContinuity(world, opt = {}) {
   const P = { ...CONTINUITY, ...opt };
-  let shown = null, diverged = false, goal = null, blocked = false;
+  let shown = null, diverged = false, goal = null, blocked = false, shot = null, last = null;
   // Is the sightline from body point q to the eye clear?
   const sees = (q, eye) => { const d = sub(eye, q), L = Math.hypot(d[0], d[1], d[2]); return L < 1e-6 || !world.ray(q, mul(d, 1 / L), Math.max(0, L - 0.002)); };
   return {
     get swinging() { return diverged; },
     get blocked() { return blocked; },
-    reset() { shown = null; diverged = false; goal = null; blocked = false; },
+    get last() { return last; },     // diagnostics: desired vs presented shot of the latest frame
+    get coupled() { return !!P.coupled; },
+    configure(opt) { Object.assign(P, opt); if (!P.coupled) shot = null; },
+    reset() { shown = null; diverged = false; goal = null; blocked = false; shot = null; last = null; },
     // cam: the camera the rig just wrote · report: the rig's step report · s: the visual state the rig
     // was given (p, n, v) · dt: the step handed to the rig · marks: body points to keep in sight
     // (gimbal and both pods; the board point alone when absent).
     apply(cam, report, s, dt, marks = null) {
+      const pts = marks && marks.length ? marks : [s.p];
+      const desired = { basis: cam.marrowBasis.slice(), distance: cam.marrowDistance, zoom: cam.zoom, anchorX: cam.anchorX, anchorY: cam.anchorY, target: [cam.target.x, cam.target.y, cam.target.z] };
+      const before = shown, g0 = before ? turnAngle(before, rows(desired.basis)) : 0;
+      const out = this.orientStep(cam, report, s, dt, marks);
+      const g1 = turnAngle(shown, rows(desired.basis));
+      // Shot continuity: distance, screen scale, composition and target offset follow the rig by one
+      // shared fraction, bounded by the slowest of them and, mid-swing, by the rotation's progress.
+      const want = { lz: Math.log(desired.zoom), ld: Math.log(desired.distance), ax: desired.anchorX, ay: desired.anchorY, off: sub(desired.target, s.p) };
+      let f = 1;
+      if (P.coupled && shot && dt > 0) {
+        const need = Math.max(Math.abs(want.lz - shot.lz) / P.scale, Math.abs(want.ld - shot.ld) / P.dolly,
+          Math.abs(want.ax - shot.ax) / P.frame, Math.abs(want.ay - shot.ay) / P.frame,
+          Math.hypot(...sub(want.off, shot.off)) / P.shift);
+        f = need <= dt ? 1 : dt / need;
+        if (diverged && goal === null && g0 > 1e-6) f = Math.min(f, Math.max(clamp((g0 - g1) / g0, 0, 1), dt / 2));
+      }
+      if (!P.coupled || !shot || f >= 1) shot = { ...want, off: want.off.slice() };
+      else shot = { lz: shot.lz + (want.lz - shot.lz) * f, ld: shot.ld + (want.ld - shot.ld) * f, ax: shot.ax + (want.ax - shot.ax) * f, ay: shot.ay + (want.ay - shot.ay) * f, off: shot.off.map((x, k) => x + (want.off[k] - x) * f) };
+      if (P.coupled && f < 1) {
+        const t = add(s.p, shot.off);
+        cam.zoom = Math.exp(shot.lz); cam.marrowDistance = Math.exp(shot.ld);
+        cam.anchorX = shot.ax; cam.anchorY = shot.ay; cam.target = { x: t[0], y: t[1], z: t[2] };
+      }
+      // Visibility from the presented eye: what the screen actually shows.
+      const eye = add([cam.target.x, cam.target.y, cam.target.z], mul(shown[2], cam.marrowDistance));
+      const seen = pts.map((q) => sees(q, eye)), visibility = seen.filter(Boolean).length / seen.length;
+      blocked = !seen[0] || (seen.length > 2 && !seen[1] && !seen[2]);
+      last = { desired, presented: { basis: cam.marrowBasis.slice(), distance: cam.marrowDistance, zoom: cam.zoom, anchorX: cam.anchorX, anchorY: cam.anchorY, target: [cam.target.x, cam.target.y, cam.target.z] },
+        turn: before ? turnAngle(before, shown) : 0, lag: g1, shotFraction: f, seen, visibility, blocked, swinging: diverged };
+      if (out) out.blocked = blocked;
+      return out || (blocked ? { blocked } : null);
+    },
+    orientStep(cam, report, s, dt, marks = null) {
       const R = rows(cam.marrowBasis), dR = cam.marrowDistance;
       const target = [cam.target.x, cam.target.y, cam.target.z];
       const pts = marks && marks.length ? marks : [s.p];
@@ -149,4 +193,13 @@ export function createContinuity(world, opt = {}) {
       return { started, done: false, blocked, gap: turnAngle(shown, R) };
     },
   };
+}
+
+// Screen position of world point q under camera cam (the renderer's projection): [x, y] as fractions
+// of the viewport from the top-left, and depth in front of the eye (≤ 0: behind it).
+export function project(cam, q, width, height) {
+  const B = cam.marrowBasis, p = [q[0] - cam.target.x, q[1] - cam.target.y, q[2] - cam.target.z];
+  const x = p[0] * B[0] + p[1] * B[1] + p[2] * B[2], y = p[0] * B[3] + p[1] * B[4] + p[2] * B[5], z = p[0] * B[6] + p[1] * B[7] + p[2] * B[8];
+  const D = cam.marrowDistance, depth = D - z, scale = Math.min(width / 3.25, height / cam.frameSpan) * cam.zoom, k = (scale * D) / Math.max(1e-6, depth);
+  return [cam.anchorX + (x * k) / width, cam.anchorY - (y * k) / height, depth];
 }

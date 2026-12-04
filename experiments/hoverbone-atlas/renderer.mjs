@@ -32,7 +32,8 @@ in vec3 vViewNormal; in highp vec3 vView; in highp vec2 vUV;
 uniform int uMode; uniform vec3 uColor; uniform float uAlpha; uniform highp float uDistance;
 uniform sampler2D uBase, uORM, uNormalMap, uEmission;
 uniform vec3 uBaseFactor, uEmissionFactor; uniform vec4 uFactors; uniform vec3 uUp; uniform float uFog;
-uniform highp vec4 uCut;   // sightline cutaway: xyz = board point in view space, w = opening 0..1
+uniform highp vec4 uCut;   // sightline treatment: xyz = board point in view space, w = strength 0..1
+uniform int uCutPass;      // 0 off · 1 HOLE (hard cutaway) · 2 GHOST opaque pass · 3 GHOST translucent pass
 out vec4 outColor;
 const float PI = 3.14159265;
 // AFTERBURN's Cook-Torrance term (experiments/caster/afterburn.mjs), unchanged.
@@ -45,15 +46,24 @@ vec3 afterburnLight(vec3 n, vec3 v, vec3 l, vec3 radiance, vec3 C, float metal, 
 }
 void main(){
   if (uMode == 0) {  // anatomy · atlas cinema shading, bone material
-    float lip = 0.;
-    if (uCut.w > 0.) {
-      // Sightline cutaway: bone inside a capsule from the board to the eye is not drawn, so the
-      // board stays visible on the few frames a bounded camera needs to clear bone.
+    float lip = 0., veil = 0.;
+    if (uCutPass > 0 && uCut.w > 0.) {
       highp vec3 S = uCut.xyz, E = vec3(0., 0., uDistance), d = E - S;
       highp float L = max(length(d), 1e-5), t = clamp(dot(vView - S, d) / (L * L), 0., 1.);
-      highp float along = t * L, r = mix(.034, .014, t) * uCut.w, q = distance(vView, S + d * t);
-      if (along > .006 && q < r) discard;
-      lip = (along > .006 && q < r * 1.1) ? 1. : 0.;
+      highp float along = t * L, q = distance(vView, S + d * t);
+      if (uCutPass == 1) {
+        // HOLE: bone inside a hard capsule from the board to the eye is not drawn.
+        highp float r = mix(.034, .014, t) * uCut.w;
+        if (along > .006 && q < r) discard;
+        lip = (along > .006 && q < r * 1.1) ? 1. : 0.;
+      } else {
+        // GHOST: bone in a soft capsule from the board to the eye turns translucent; the anatomy
+        // stays legible and the board shows through. Pass 2 keeps the rest opaque, pass 3 veils.
+        highp float r = mix(.05, .03, t);
+        veil = uCut.w * (1. - smoothstep(r * .45, r, q)) * smoothstep(.004, .016, along);
+        if (uCutPass == 2 && veil > .002) discard;
+        if (uCutPass == 3 && veil <= .002) discard;
+      }
     }
     vec3 n = normalize(vViewNormal); if (n.z < 0.) n = -n;
     float key = max(0., dot(n, vec3(-.48, .64, .60))), fill = max(0., dot(n, vec3(.75, .12, .65))), rim = 1. - abs(n.z);
@@ -62,7 +72,11 @@ void main(){
     vec3 color = base * shade + vec3(.90, .85, .76) * (edge + .025 * key * key * key);
     float fog = smoothstep(.9, 3.2, uDistance - vView.z) * uFog;
     color = mix(color, vec3(.97, .91, .80), lip * .28);
-    outColor = vec4(mix(clamp(color, 0., 1.), vec3(.055, .06, .07), fog * .55) * uAlpha, uAlpha);
+    // GHOST veil: glass-like, as the replay GHOST: faces turned to the eye clear to ~14%, contours
+    // (grazing angles) stay lit and nearly opaque, so the anatomy keeps its shape around the board.
+    float a = uAlpha;
+    if (uCutPass == 3) { a *= mix(1., .14 + .7 * rim * rim, veil); color = mix(color, vec3(.94, .89, .80) * (.62 + .38 * rim), veil * .45); }
+    outColor = vec4(mix(clamp(color, 0., 1.), vec3(.055, .06, .07), fog * .55) * a, a);
     return;
   }
   if (uMode == 5) {  // AFTERBURN ghost: fresnel glass, premultiplied
@@ -128,7 +142,7 @@ export function createRenderer(canvas) {
   gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(prog));
   const U = {};
-  for (const n of ['uViewport', 'uAnchorX', 'uAnchorY', 'uZoom', 'uFrameSpan', 'uDistance', 'uBasis', 'uTarget', 'uModel', 'uMode', 'uColor', 'uAlpha', 'uBase', 'uORM', 'uNormalMap', 'uEmission', 'uBaseFactor', 'uEmissionFactor', 'uFactors', 'uUp', 'uFog', 'uCut']) U[n] = gl.getUniformLocation(prog, n);
+  for (const n of ['uViewport', 'uAnchorX', 'uAnchorY', 'uZoom', 'uFrameSpan', 'uDistance', 'uBasis', 'uTarget', 'uModel', 'uMode', 'uColor', 'uAlpha', 'uBase', 'uORM', 'uNormalMap', 'uEmission', 'uBaseFactor', 'uEmissionFactor', 'uFactors', 'uUp', 'uFog', 'uCut', 'uCutPass']) U[n] = gl.getUniformLocation(prog, n);
 
   function mesh(positions, normals, indices, uv = null) {
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
@@ -217,6 +231,8 @@ export function createRenderer(canvas) {
         const B = cam.marrowBasis, q = [cut.point[0] - cam.target.x, cut.point[1] - cam.target.y, cut.point[2] - cam.target.z];
         gl.uniform4f(U.uCut, q[0] * B[0] + q[1] * B[1] + q[2] * B[2], q[0] * B[3] + q[1] * B[4] + q[2] * B[5], q[0] * B[6] + q[1] * B[7] + q[2] * B[8], Math.min(1, cut.strength));
       } else gl.uniform4f(U.uCut, 0, 0, 0, 0);
+      const ghostCut = !!(cut && cut.strength > 0 && cut.style === 'ghost');
+      gl.uniform1i(U.uCutPass, cut && cut.strength > 0 ? (ghostCut ? 2 : 1) : 0);
       // anatomy (opaque), through the territory's scale matrix
       const drawBones = () => { gl.uniformMatrix4fv(U.uModel, false, boneModel); gl.uniform1i(U.uMode, 0); gl.uniform1f(U.uAlpha, boneAlpha); for (const b of bones) { gl.uniform3fv(U.uColor, b.color); gl.bindVertexArray(b.m.vao); gl.drawElements(gl.TRIANGLES, b.m.count, b.m.type, 0); } };
       if (boneAlpha >= 1) drawBones();
@@ -264,6 +280,9 @@ export function createRenderer(canvas) {
         gl.uniform1i(U.uMode, 5); gl.uniform3f(U.uColor, .98, .45, .11); gl.uniform1f(U.uAlpha, ghostAlpha);
         afterburn.forEach((a, i) => { gl.uniformMatrix4fv(U.uModel, false, ghostPose.matrices[i]); gl.bindVertexArray(a.vao); for (const r of a.runs) gl.drawArrays(gl.TRIANGLES, r.first, r.count); });
       }
+      // GHOST sightline: the veiled bone, translucent over the board (no depth writes)
+      if (ghostCut && boneAlpha >= 1) { gl.uniform1i(U.uCutPass, 3); drawBones(); }
+      gl.uniform1i(U.uCutPass, 0);
       // translucent anatomy over everything else (IMPRINT inspection)
       if (boneAlpha > 0 && boneAlpha < 1) drawBones();
       gl.depthMask(true); gl.disable(gl.BLEND);

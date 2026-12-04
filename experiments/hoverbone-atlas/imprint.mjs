@@ -9,6 +9,7 @@ import { makeLine, lineToJson, lineFromJson, fidelity } from './lines.mjs';
 import { buildSculpture, writeGLB, validateGLB, STYLES, AU_TO_METRES } from './sculpture.mjs';
 import { vertexNormals } from './terrain-intel.mjs';
 import { toCsv } from '../hoverbone-afterburn/ride-telemetry.mjs';
+import { cameraCsv } from './diagnostics.mjs';
 import { TERRITORIES } from './territory.mjs';
 import { presetParams } from '../caster/plant.mjs';
 
@@ -192,6 +193,7 @@ export function createImprint({ app, renderer, storeReady }) {
   };
   $('iRideJson').onclick = () => { if (!sel) return; if (sel.line) download(`${slug(sel.line.title)}.hoverbone-line.json`, lineToJson(sel.line), 'application/json'); else download(`hoverbone-atlas-ride-${fileStamp(sel.rec.summary.startedAt)}.json`, rideToJson(sel.rec), 'application/json'); };
   $('iCsv').onclick = () => { if (!sel?.rec) return io('Diagnostics are per ride', true); download(`hoverbone-atlas-${fileStamp(sel.rec.summary.startedAt)}.csv`, toCsv(sel.rec), 'text/csv'); };
+  $('iCamCsv').onclick = () => { if (!sel?.rec) return io('Camera diagnostics are per ride', true); const csv = cameraCsv(sel.rec); if (!csv) return io('This ride has no camera diagnostics (recorded before 2026-12-03 evening)', true); download(`hoverbone-atlas-${fileStamp(sel.rec.summary.startedAt)}-camera.csv`, csv, 'text/csv'); io('Camera diagnostics exported'); };
   $('iImport').onclick = () => $('importFile').click();
   $('importFile').onchange = async (e) => {
     const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;

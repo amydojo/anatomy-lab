@@ -157,6 +157,59 @@ Lines save locally and export or import as files: no accounts and no backend. A 
   Per case: `evidence/camera-sweep.json`.
 - **Acceptance tests** include both QA failures and the iPhone window.
 
+## SHOT and GHOST — continuity across the whole shot (comparison build)
+
+**What the phone showed** (cranium 3×, 33096b8). Rotation was bounded, but the rest of the shot still jumped, because CONTINUITY passed the rig's distance, zoom and composition straight through:
+- **158.15 s:** zoom went 26.8 → 54.3 → 21.4 in two samples, so the board doubled on screen, then shrank.
+- **189.30 s:** distance went 0.27 → 0.10 → 0.27 au.
+
+In the pinned rig, distance snaps to the clearance behind the camera and snaps back out once the board is framed better farther away. The lens drops instantly and recovers over about 1.5 s. The hard cutaway also opened as a conspicuous porthole onto the dark inside of the skull.
+
+**The shot is one coupled state.** `continuity.mjs` keeps the 2.8 rad/s rotation bound, unchanged, as the comparison baseline, and adds:
+- **The other components:** distance, screen scale (zoom), composition (anchor) and target offset follow the rig's desired shot by **one shared progress fraction** each frame. The fraction is set by whichever component is most constrained, and mid-swing by the rotation's progress, so a shot change arrives as one move.
+
+  | Component | Bound |
+  |---|---|
+  | Screen scale (ln zoom) | 1.2/s |
+  | Distance (ln d) | 1.2/s |
+  | Anchor | 0.5 screen per s |
+  | Target offset | 0.2 au/s |
+
+- **Pass-through:** when the rig is steady, the fraction is 1 and the presented shot is the rig's, value for value.
+- **Visibility:** measured from the presented eye.
+
+**GHOST replaces HOLE in B.** Bone in a soft capsule from the board to the eye is drawn in a second, translucent pass, glass-like as the replay GHOST: faces turned to the eye clear to about 14%, contours stay lit. The anatomy keeps its shape and the board stays visible, with no ring and no porthole. It opens over 120 ms and closes over 350 ms.
+
+**A/B comparison.**
+- **The toggle:** **SHOT A · HOLE / SHOT B · GHOST**, top right during a ride. Or open the page with `?shot=a` or `?shot=b`.
+- **A** is 33096b8's presentation: rotation-bounded orientation only, with the hard HOLE.
+- **B** is the coupled shot with GHOST.
+- The choice is remembered, and each switch is logged as a `shot` event.
+
+**Results on the phone's own recorded shot**, run through both presentations at 60 Hz (`evidence/shot-comparison.json`). Resize is the camera-caused board resize per frame:
+
+| | A | B |
+|---|---|---|
+| 158.15 s resize | ×2.62 | ×1.06 |
+| 158.15 s zoom range | 21–54 | 23–28 |
+| 189.30 s resize | ×2.66 | ×1.05 |
+| 189.30 s distance range | 0.10–0.27 | 0.235–0.27 au |
+| Whole ride: worst resize | ×2.80 | ×1.08 |
+| Whole ride: frames where the board resizes by >25% | 22 | 1 |
+
+The one B frame is the board itself turning end-on. In the 48-case stress sweep (`evidence/camera-sweep.json`), B keeps distance changes to ≤2% per frame (A: up to 194%) with rotation still ≤2.67° per frame, and the board never leaves the frame. Because B no longer dives in front of bone, bone covers the board in about 9% more frames, and those frames are veiled by GHOST.
+
+**Camera diagnostics.** Every presented frame of a ride is kept with it, and IMPRINT exports them as **CAMERA .CSV** (`diagnostics.mjs`; the ride CSV keeps AFTERBURN's format). Columns:
+- presented and desired full basis;
+- presented and desired distance, zoom, anchor and target, plus the eye position;
+- per-frame presented and desired rotation, and the lag between them;
+- the shot fraction;
+- swing and rig-cut flags;
+- the vehicle's screen-space bounds, size and nearest depth;
+- the sightline treatment strength;
+- visibility of the gimbal and each pod, and the blocked flag;
+- which shot was active.
+
 ## WEDGE WATCH — knowing you're stuck
 
 **The problem.** On the 3 December iPhone ride (cranium TECHNICAL 2.5×, OCCIPITAL spawn), the board wedged twice in one crease of the occipital bone:
@@ -184,7 +237,7 @@ Nothing is freed, moved or steered automatically.
 - `node experiments/hoverbone-atlas/evidence.mjs assemble` computes the bands and presets and writes `qualification.json`, which the page reads.
 - `node experiments/hoverbone-atlas/evidence.mjs memory` measures preservation, spatial memory, sculpture and a 10-minute session.
 - `node experiments/hoverbone-atlas/evidence.mjs report` writes `evidence/EVIDENCE.md`.
-- `node --test experiments/hoverbone-atlas/atlas.test.mjs` runs the 12 assertions, including the iPhone camera and wedge checks.
+- `node --test experiments/hoverbone-atlas/atlas.test.mjs` runs the 14 assertions, including the iPhone camera, shot and wedge checks.
 
 ## Honest limits
 
