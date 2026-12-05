@@ -17,6 +17,8 @@ import { createImprint } from './imprint.mjs';
 import { createContinuity } from './continuity.mjs';
 import { createWedgeWatch } from './wedge.mjs';
 import { SHOT_LABEL } from './diagnostics.mjs';
+import { metronome, heapMB, METRONOME_EVERY } from './perf.mjs';
+import { QUALITIES, RENDER_LIFT_LOCAL, renderingPart } from './anatomy-lod.mjs';
 
 const BUILD = 'HOVER BONE / ATLAS 001';
 const $ = (id) => document.getElementById(id);
@@ -85,6 +87,7 @@ const recorder = createAtlasRecorder({
   getConfig: () => ({ preset: 'rider002', label: 'RIDER 002', hz: 240, dt: STEP, params: { ...rider.m.p }, body, terrain: T ? `${T.def.name} / ${T.def.feature}` : '', names: { [T.def.part]: T.def.name }, build: BUILD, spawn: { name: spawn ? spawn.name : '' } }),
   getTerritory: () => T,
   onCheckpoint: (rec) => { storeReady.then((st) => st.putRide(rec)).catch(() => {}); },
+  deferCheckpoints: true,
   onEnd: (rec) => { storeReady.then((st) => st.putRide(rec)).then(() => imprint && imprint.refresh()).catch(() => {}); },
 });
 
@@ -93,7 +96,7 @@ let drawing = null, drawState = [{ last: null, seg: 0 }, { last: null, seg: 0 }]
 const ORANGE = [0.98, 0.45, 0.11], ORCHID = [0.95, 0.12, 0.54], IVORY = [0.94, 0.9, 0.84], INK = [0, 0, 0];
 function resetDrawing() {
   if (drawing) drawing.forEach((l) => l.clear());
-  drawing = [createTrailLayer(renderer, { color: ORANGE, alpha: 0.42 }), createTrailLayer(renderer, { color: ORCHID, alpha: 0.42 })];
+  drawing = [createTrailLayer(renderer, { color: ORANGE, alpha: 0.42, lift: trailLift() }), createTrailLayer(renderer, { color: ORCHID, alpha: 0.42, lift: trailLift() })];
   drawState = [{ last: null, seg: 0 }, { last: null, seg: 0 }]; sessionTime = 0;
 }
 function feedDrawing() {
@@ -114,12 +117,9 @@ async function enterTerritory(id, scale, spawnName = null, explicitSpawn = null)
     status(`Loading ${TERRITORIES[id].name}`);
     const t = await loadTerritory(id, { ...env(), onProgress: status });
     T = at(t, scale);
-    if (loadedBones !== id) {
-      status('Shading anatomy');
-      renderer.clearBones();
-      for (const p of t.parts) renderer.addBone(p, vertexNormals(p));
-      loadedBones = id;
-    }
+    if (loadedBones !== id) { renderer.clearBones(); loadedBones = id; }
+    status('Shading anatomy');
+    await applyAnatomy(anatomyPick);
     status('Finding spawns in the anatomy');
     spawns = namedSpawns(T, survey(T, 160));
     if (!spawns.length) throw Error(`No validated spawn on ${TERRITORIES[id].name} at ${fmtScale(scale)}`);
@@ -164,7 +164,7 @@ function rebuildGhost() {
   if (!ghost) return;
   if (ghost.layers) ghost.layers.forEach((l) => l.clear());
   ghost.fid = fidelity(ghost.sp.identity, T);
-  ghost.layers = [createTrailLayer(renderer, { color: ORANGE, alpha: 0.7, width: 0.0005 }), createTrailLayer(renderer, { color: ORCHID, alpha: 0.7, width: 0.0005 })];
+  ghost.layers = [createTrailLayer(renderer, { color: ORANGE, alpha: 0.7, width: 0.0005, lift: trailLift() }), createTrailLayer(renderer, { color: ORCHID, alpha: 0.7, width: 0.0005, lift: trailLift() })];
   if (ghost.fid.remap) ghost.sp.contacts.forEach((c, i) => fillLayer(ghost.layers[i], c, { T, part: T.def.part, remap: !ghost.fid.exact }));
   ghost.duration = ghost.sp.pose.t[ghost.sp.pose.t.length - 1] || 0;
   const tag = ghost.fid.exact ? '<b>EXACT</b>' : ghost.fid.remap ? '<b style="color:var(--orchid)">REMAPPED</b>' : '<b style="color:var(--dim)">ELSEWHERE</b>';
@@ -183,7 +183,7 @@ $('ghostClose').onclick = clearGhost;
 let imprint = null;
 async function boot() {
   try {
-    renderer = createRenderer(canvas);
+    renderer = createRenderer(canvas, { profileGpu: new URLSearchParams(location.search).get('perf') === 'gpu' });
     renderer.setAfterburn(rigFor((await import('../caster/plant.mjs')).presetParams('rider002')), MATERIALS);
     status('Reading territory qualification');
     qualification = await (await fetch('./qualification.json', { cache: 'no-store' })).json();
@@ -197,6 +197,45 @@ async function boot() {
   } catch (e) { status('Unavailable · ' + e.message); console.error(e); }
 }
 // ---------------- loop ----------------
+let metroAt = 0, trailItemsMs = 0, trailDrawCount = 0;
+const perfLog = new URLSearchParams(location.search).has('perf') ? [] : null;   // ?perf: per-frame timings on window.__atlas.perfLog (automation)
+// ---------------- anatomy rendering quality ----------------
+// Perceptual anatomy only: the renderer draws the chosen rendering derivative while collision, contact,
+// anchors, recordings, IMPRINT and sculpture exports keep the authoritative mesh (T.parts). IMPRINT
+// always draws FULL. ?anatomy=full|200k|100k|40k chooses for a comparison; otherwise the last choice.
+const ANATOMY_DEFAULT = '100K';   // lightest derivative that preserves the anatomy (README: SUSTAINED PERFORMANCE)
+let anatomyPick = (() => { const q = (new URLSearchParams(location.search).get('anatomy') || '').toUpperCase(); if (QUALITIES.includes(q)) return q; const st = store('atlas.anatomy'); return QUALITIES.includes(st) ? st : ANATOMY_DEFAULT; })();
+let anatomyQuality = 'FULL', anatomyNote = '';           // what is actually drawn on the ride (after any fallback)
+const fetchBytes = (url) => fetch(url).then((r) => { if (!r.ok) throw Error(`${url}: HTTP ${r.status}`); return r.arrayBuffer(); }).then((b) => new Uint8Array(b));
+const trailLift = () => 0.0007 + (RENDER_LIFT_LOCAL[anatomyQuality] || 0) * (T ? T.scale : 1);
+const ringLift = () => 0.0008 + (RENDER_LIFT_LOCAL[anatomyQuality] || 0) * (T ? T.scale : 1);
+const shadeLift = () => 0.0003 + (RENDER_LIFT_LOCAL[anatomyQuality] || 0) * (T ? T.scale : 1);   // contact shade (laid on the authoritative surface)
+function showFullAnatomy() {
+  const key = `${T.id}:FULL`;
+  if (!renderer.hasBones(key)) { renderer.showBones(key); for (const p of T.parts) renderer.addBone(p, vertexNormals(p)); }
+  renderer.showBones(key);
+}
+async function applyAnatomy(q) {
+  let r = { quality: 'FULL', reason: null };
+  if (q !== 'FULL') {
+    const key = `${T.id}:${q}`;
+    if (renderer.hasBones(key)) r = { quality: q, reason: null };
+    else { r = await renderingPart(T, q, fetchBytes); if (r.quality === q) { renderer.showBones(key); renderer.addBone(r.part, r.normals); } }
+  }
+  shade = null;   // re-lay the contact shade at this quality's lift
+  anatomyQuality = r.quality; anatomyNote = q !== r.quality ? `${q} unavailable: ${r.reason}` : '';
+  if (screen !== 'imprint') { if (anatomyQuality === 'FULL') showFullAnatomy(); else renderer.showBones(`${T.id}:${anatomyQuality}`); }
+  if (drawing) drawing.forEach((l) => l.setLift(trailLift()));
+  if (ghost && ghost.layers) ghost.layers.forEach((l) => l.setLift(trailLift()));
+  syncAnatomyChip();
+  return anatomyQuality;
+}
+function syncAnatomyChip() {
+  const b = $('anatomyBtn'); if (!b) return;
+  const only = T && T.id !== 'cranium';
+  b.innerHTML = `ANATOMY <b>${only ? 'FULL' : anatomyQuality}</b>${only ? ' · ONLY' : ''}`;
+  b.title = anatomyNote || (only ? 'Rendering derivatives exist for the cranium only' : `${renderer.boneTriangles.toLocaleString()} triangles drawn · contact, collision and recording use the full 829,568-triangle mesh`);
+}
 let last = performance.now(), acc = 0, lastRejected = 0, flashUntil = 0, physMs = 0, spin = [0, 0], shade = null;
 function frame(now) {
   // rAF timestamps can predate performance.now() taken after a long task (territory loads):
@@ -207,14 +246,14 @@ function frame(now) {
   if (screen === 'ride') acc += real;
   const inp = readInput();
   const t0 = performance.now();
-  let n = 0;
+  let n = 0, trailFeed = 0;
   const view = { dt: STEP, cam, camMode: cameraIndex, spin, body };
   while (acc >= STEP && n < 24) {
     const before = { held: rider.stats.held, pinned: rider.stats.pinned, rejected: rider.stats.rejected };
     rider.step(inp, STEP);
     advanceSpin(spin, rider.m, STEP);
     recorder.tick(rider, inp, view, before);
-    sessionTime += STEP; feedDrawing();
+    sessionTime += STEP; { const f0 = performance.now(); feedDrawing(); trailFeed += performance.now() - f0; }
     acc -= STEP; n++;
   }
   const capped = n >= 24;
@@ -223,6 +262,7 @@ function frame(now) {
   physMs = physMs * 0.9 + cost * 0.1;
   if (!rider.m.v.every(Number.isFinite)) { recorder.end(rider, 'reset'); reset(); }
   if (ghost && ghost.playing && screen === 'ride') { ghost.t = Math.min(ghost.duration, ghost.t + real); if (ghost.t >= ghost.duration) ghost.playing = false; $('ghostScrub').value = String(Math.round((ghost.t / Math.max(ghost.duration, 1e-9)) * 1000)); $('ghostPlay').textContent = ghost.playing ? '❚❚' : '▶'; }
+  const c0 = performance.now();
   cam.width = W; cam.height = H;
   camInput.steering = inp[0].engaged || inp[1].engaged;
   const shot = rider.visual();
@@ -241,11 +281,21 @@ function frame(now) {
     if (w && w.cleared) document.body.classList.remove('wedged');
   }
   if (H > W) cam.anchorY -= ghost ? 0.035 : PORTRAIT_LIFT;   // the ghost bar takes the upper band in portrait
-  if (screen === 'ride') recorder.camera({ frameMs: realMs, shot: shotMode, camMode: cameraIndex, cam, last: continuity.last, rigCut, cutaway, W, H,
-    points: [bd.gimbal, ...bd.decks.flatMap((d) => [d.hinge, d.pod])] });   // diagnostics: what was presented, as presented
+  const camMs = performance.now() - c0;
   recorder.frame(realMs, cost, n, capped);
-  draw(now);
-  hud(now);
+  const d0 = performance.now(); draw(now); const drawMs = performance.now() - d0;
+  const h0 = performance.now(); hud(now); const hudMs = performance.now() - h0;
+  // Sustained-performance probes: the CPU metronome every few seconds (device speed, independent of the app).
+  let metro = NaN;
+  if (now - metroAt > METRONOME_EVERY * 1000) { metroAt = now; metro = metronome(); }
+  if (screen === 'ride') recorder.camera({ frameMs: realMs, shot: shotMode, camMode: cameraIndex, cam, last: continuity.last, rigCut, cutaway, W, H,
+    points: [bd.gimbal, ...bd.decks.flatMap((d) => [d.hinge, d.pod])],   // diagnostics: what was presented, as presented
+    perf: { physMs: cost - trailFeed, trailFeedMs: trailFeed, steps: n, camMs, trailItemsMs, drawMs: drawMs - trailItemsMs, hudMs,
+      anatomyGpuMs: renderer.profile ? renderer.profile.anatomyMs : NaN, restGpuMs: renderer.profile ? renderer.profile.restMs : NaN,
+      metronomeMs: metro, heapMB: heapMB(), trailPoints: drawing[0].points + drawing[1].points, trailDraws: trailDrawCount, boneTris: renderer.boneTriangles, quality: anatomyQuality } });
+  if (perfLog && screen === 'ride' && perfLog.length < 200000) perfLog.push([now, realMs, cost - trailFeed, trailFeed, camMs, trailItemsMs, drawMs - trailItemsMs, hudMs, renderer.profile ? renderer.profile.anatomyMs : NaN, renderer.profile ? renderer.profile.restMs : NaN, metro, heapMB(), drawing[0].points + drawing[1].points, trailDrawCount, renderer.boneTriangles, rider.stats.ridden]);
+  // A due checkpoint runs after this frame, never inside a physics step (spatial.mjs).
+  if (recorder.checkpointDue) setTimeout(() => { if (!rider) return; const k0 = performance.now(); if (recorder.flushCheckpoint(rider)) recorder.event('checkpoint', { ms: +(performance.now() - k0).toFixed(1) }); }, 0);
   requestAnimationFrame(frame);
 }
 
@@ -273,7 +323,7 @@ function contactShade(b) {
   const G = sub(b.gimbal, mul(b.normal, HOVER));
   if (shade && dot(sub(G, shade.at), sub(G, shade.at)) < 1e-8 && dot(b.heading, shade.h) > 0.9999) return shade.tris;
   const X = b.heading, Z = cross(X, b.normal), ax = (0.2 + 0.12 + 0.07) * SCALE, az = 0.11 * SCALE;
-  const laid = (s, a) => { const p = add(G, add(mul(X, ax * s * Math.cos(a)), mul(Z, az * s * Math.sin(a)))); const hit = T.world.ray(add(p, mul(b.normal, 0.012)), mul(b.normal, -1), 0.05); return hit ? { p: add(hit.point, mul(hit.normal, 0.0003)), n: hit.normal } : null; };
+  const laid = (s, a) => { const p = add(G, add(mul(X, ax * s * Math.cos(a)), mul(Z, az * s * Math.sin(a)))); const hit = T.world.ray(add(p, mul(b.normal, 0.012)), mul(b.normal, -1), 0.05); return hit ? { p: add(hit.point, mul(hit.normal, shadeLift())), n: hit.normal } : null; };
   const tris = SHADE_RINGS.map(([s0, s1, alpha]) => {
     const P = [], Nn = [];
     for (let k = 0; k < SHADE_SEG; k++) { const a0 = (k / SHADE_SEG) * Math.PI * 2, a1 = ((k + 1) / SHADE_SEG) * Math.PI * 2, q = [laid(s0, a0), laid(s1, a0), laid(s1, a1), laid(s0, a1)]; if (q.some((v) => !v)) continue; for (const v of [q[0], q[1], q[2], q[0], q[2], q[3]]) { P.push(...v.p); Nn.push(...v.n); } }
@@ -288,7 +338,7 @@ function draw(now) {
   const run = (color, alpha, fn) => { const first = gp.length / 3; fn(); runs.push({ color, alpha, first, count: gp.length / 3 - first }); };
   for (const s of contactShade(b)) run(INK, s.alpha, () => { gp.push(...s.P); gn.push(...s.Nn); });
   regions.forEach((r, i) => {
-    const col = i ? ORCHID : ORANGE, c = add(r.point, mul(r.normal, 0.0008));
+    const col = i ? ORCHID : ORANGE, c = add(r.point, mul(r.normal, ringLift()));
     run(col, (r.supported ? 0.9 : 0.25) * (afterburn ? 0.75 : 1), () => ring(gp, gn, c, r.normal, 0.0024 * SKIN, 0.0042 * SKIN));
     run(col, (r.supported ? 0.22 : 0.08) * (afterburn ? 0.6 : 1), () => ring(gp, gn, c, r.normal, 0, 0.0024 * SKIN));
   });
@@ -298,7 +348,9 @@ function draw(now) {
   const metalP = [], metalN = [];
   renderer.setMetal(new Float32Array(metalP), new Float32Array(metalN));
   const tension = clamp(linkEnergy(rider.m) / 14, 0, 1);
+  const i0 = performance.now();
   const trails = [...drawing[0].items(), ...drawing[1].items()];
+  trailItemsMs = performance.now() - i0; trailDrawCount = trails.length;
   let ghostPose = null;
   if (ghost && ghost.fid.remap) {
     trails.push(...ghost.layers[0].items(ghost.t, 0.7), ...ghost.layers[1].items(ghost.t, 0.7));
@@ -373,8 +425,8 @@ function hud(now) {
 function go(next) {
   if (next === screen) return;
   if (screen === 'ride' && next !== 'ride') { for (const t of thumbs) { t.id = null; t.active = false; } }
-  if (next === 'imprint') { recorder.end(rider, 'imprint'); document.body.classList.add('imprint'); og.setTransform(1, 0, 0, 1, 0, 0); og.clearRect(0, 0, overlay.width, overlay.height); imprint.open(); }
-  else { document.body.classList.remove('imprint'); if (screen === 'imprint') imprint.close(); }
+  if (next === 'imprint') { recorder.end(rider, 'imprint'); document.body.classList.add('imprint'); og.setTransform(1, 0, 0, 1, 0, 0); og.clearRect(0, 0, overlay.width, overlay.height); showFullAnatomy(); imprint.open(); }
+  else { document.body.classList.remove('imprint'); if (screen === 'imprint') { imprint.close(); renderer.showBones(`${T.id}:${anatomyQuality}`); } }
   $('territory').classList.toggle('open', next === 'territory');
   screen = next;
   $('navRide').style.display = next === 'ride' ? 'none' : '';
@@ -391,6 +443,13 @@ function applyShot() {
   $('shotBtn').setAttribute('aria-pressed', shotMode === 'B' ? 'true' : 'false');
   if (continuity) continuity.configure({ coupled: shotMode === 'B' ? 1 : 0 });
 }
+$('anatomyBtn').onclick = async () => {
+  if (!T || T.id !== 'cranium') { flash('ANATOMY FULL · NO DERIVATIVE HERE'); return; }
+  anatomyPick = QUALITIES[(QUALITIES.indexOf(anatomyQuality) + 1) % QUALITIES.length]; store('atlas.anatomy', anatomyPick);
+  const q = await applyAnatomy(anatomyPick);
+  recorder.event('anatomy', { quality: q, picked: anatomyPick, triangles: renderer.boneTriangles });
+  flash(anatomyNote ? anatomyNote.toUpperCase() : `ANATOMY ${q} · ${Math.round(renderer.boneTriangles / 1000)}K TRIANGLES`);
+};
 $('shotBtn').onclick = () => { shotMode = shotMode === 'B' ? 'A' : 'B'; store('atlas.shot', shotMode); applyShot(); recorder.event('shot', { shot: shotMode, label: SHOT_LABEL[shotMode] }); flash(`SHOT ${SHOT_LABEL[shotMode]}`); };
 applyShot();
 $('camBtn').onclick = () => { cameraIndex = (cameraIndex + 1) % CAMERAS.length; applyCamera(); recorder.event('camera', { mode: CAMERAS[cameraIndex].label }); };
@@ -442,5 +501,5 @@ const app = {
     return enterTerritory(line.territory, line.scale, null, sp);
   },
 };
-window.__atlas = { get loop() { return { acc, last, physMs, screen }; }, get rider() { return rider; }, get T() { return T; }, get screen() { return screen; }, get ghost() { return ghost; }, get drawing() { return drawing; }, recorder, storeReady, thumbs, readInput, app, get imprint() { return imprint; }, get continuity() { return continuity; }, get cam() { return cam; }, get wedge() { return wedge; } };
+window.__atlas = { get loop() { return { acc, last, physMs, screen }; }, get rider() { return rider; }, get T() { return T; }, get screen() { return screen; }, get ghost() { return ghost; }, get drawing() { return drawing; }, recorder, storeReady, thumbs, readInput, app, get imprint() { return imprint; }, get continuity() { return continuity; }, get cam() { return cam; }, get wedge() { return wedge; }, perfLog, get anatomy() { return { quality: anatomyQuality, picked: anatomyPick, note: anatomyNote, triangles: renderer.boneTriangles }; } };
 boot();

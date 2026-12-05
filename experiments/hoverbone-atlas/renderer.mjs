@@ -132,7 +132,8 @@ void main(){
 
 const IDENT = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 
-export function createRenderer(canvas) {
+export function createRenderer(canvas, { profileGpu = false } = {}) {
+  let profile = null;   // { anatomyMs, restMs } when profileGpu: synchronised (gl.finish) timings, diagnostics only
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, depth: true, powerPreference: 'high-performance' });
   if (!gl) throw Error('WebGL2 unavailable');
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s)); return s; };
@@ -178,13 +179,26 @@ export function createRenderer(canvas) {
     return t;
   }
 
-  const bones = [], vector = {}, glow = dynamic(), metal = dynamic(), afterburn = [];
+  const boneSets = new Map(); let bones = [], boneKey = 'default'; boneSets.set(boneKey, bones);
+  const vector = {}, glow = dynamic(), metal = dynamic(), afterburn = [];
   // Static triangle soup (positions + normals) for persistent trail chunks.
   function staticSoup(p, n) {
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const bufs = [];
     for (const [data, loc] of [[p, 0], [n, 1]]) { const b = gl.createBuffer(); bufs.push(b); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0); }
     gl.disableVertexAttribArray(2); gl.vertexAttrib2f(2, 0, 0); gl.bindVertexArray(null);
     return { vao, count: p.length / 3, dispose() { gl.deleteVertexArray(vao); bufs.forEach((b) => gl.deleteBuffer(b)); } };
+  }
+  // Trail pages: preallocated position/normal buffers that ribbon geometry is appended into
+  // (bufferSubData), so a whole trail draws in a few calls and nothing is created or deleted per frame.
+  function trailPage(capacity) {
+    const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const bufs = [];
+    for (const loc of [0, 1]) { const b = gl.createBuffer(); bufs.push(b); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, capacity * 12, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0); }
+    gl.disableVertexAttribArray(2); gl.vertexAttrib2f(2, 0, 0); gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null);
+    return {
+      vao, capacity,
+      write(offset, P, N) { gl.bindBuffer(gl.ARRAY_BUFFER, bufs[0]); gl.bufferSubData(gl.ARRAY_BUFFER, offset * 12, P); gl.bindBuffer(gl.ARRAY_BUFFER, bufs[1]); gl.bufferSubData(gl.ARRAY_BUFFER, offset * 12, N); gl.bindBuffer(gl.ARRAY_BUFFER, null); },
+      dispose() { gl.deleteVertexArray(vao); bufs.forEach((b) => gl.deleteBuffer(b)); },
+    };
   }
   let vectorTextures = null;
 
@@ -200,9 +214,17 @@ export function createRenderer(canvas) {
 
   return {
     gl,
+    get profile() { return profile; },
+    get boneTriangles() { return bones.reduce((n, b) => n + b.m.count / 3, 0); },
     addBone(part, normals) { bones.push({ id: part.id, color: part.color || [.85, .78, .66], m: mesh(part.positions, normals, part.indices) }); },
-    clearBones() { for (const b of bones) gl.deleteVertexArray(b.m.vao); bones.length = 0; },
+    // Bone sets: several renderings of the anatomy can stay resident (e.g. FULL for IMPRINT and a
+    // derivative for riding); showBones switches which one is drawn, addBone fills the shown set.
+    get boneSet() { return boneKey; },
+    hasBones(key) { return boneSets.has(key) && boneSets.get(key).length > 0; },
+    showBones(key) { if (!boneSets.has(key)) boneSets.set(key, []); boneKey = key; bones = boneSets.get(key); },
+    clearBones() { for (const set of boneSets.values()) for (const b of set) gl.deleteVertexArray(b.m.vao); boneSets.clear(); boneKey = 'default'; bones = []; boneSets.set(boneKey, bones); },
     trailChunk(p, n) { return staticSoup(p, n); },
+    trailPage(capacity) { return trailPage(capacity); },
     // Read back the frame just drawn (call right after frame()).
     capture() { const W = canvas.width, H = canvas.height, px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); return { width: W, height: H, pixels: px }; },
     setVector(parts) {
@@ -235,7 +257,10 @@ export function createRenderer(canvas) {
       gl.uniform1i(U.uCutPass, cut && cut.strength > 0 ? (ghostCut ? 2 : 1) : 0);
       // anatomy (opaque), through the territory's scale matrix
       const drawBones = () => { gl.uniformMatrix4fv(U.uModel, false, boneModel); gl.uniform1i(U.uMode, 0); gl.uniform1f(U.uAlpha, boneAlpha); for (const b of bones) { gl.uniform3fv(U.uColor, b.color); gl.bindVertexArray(b.m.vao); gl.drawElements(gl.TRIANGLES, b.m.count, b.m.type, 0); } };
+      let tA = 0;
+      if (profileGpu) { gl.finish(); tA = performance.now(); }
       if (boneAlpha >= 1) drawBones();
+      if (profileGpu) { gl.finish(); profile = { anatomyMs: performance.now() - tA, restMs: 0, t: performance.now() }; }
       // linkage metal
       if (metal.count) {
         gl.uniformMatrix4fv(U.uModel, false, IDENT); gl.uniform1i(U.uMode, 2);
@@ -287,6 +312,7 @@ export function createRenderer(canvas) {
       if (boneAlpha > 0 && boneAlpha < 1) drawBones();
       gl.depthMask(true); gl.disable(gl.BLEND);
       gl.bindVertexArray(null);
+      if (profileGpu && profile) { gl.finish(); profile.restMs = performance.now() - profile.t; }
     },
   };
 }

@@ -120,7 +120,7 @@ export async function memory({ seconds = 30, longSeconds = 600 } = {}) {
       const tr = RR.spatial; if (!tr) return;
       const n = tr.pose.t.length;
       if (n !== lastPose) {    // a pose row was just taken: the live pose must equal its reconstruction
-        lastPose = n; const row = Object.fromEntries(POSE_FIELDS.map((f) => [f, tr.pose[f][n - 1]]));
+        lastPose = n; const row = Object.fromEntries(POSE_FIELDS.map((f) => [f, tr.pose[f].get(n - 1)]));
         const fr = framesFromPose(row, r.m.p), live = afterburnPose(r, T.world, spin, row.tension).frames;
         for (let i = 0; i < fr.length; i++) for (const k of ['o', 'X', 'Y', 'Z']) poseErr = Math.max(poseErr, Math.hypot(...[0, 1, 2].map((j) => fr[i][k][j] - live[i][k][j])));
         poseN++;
@@ -164,17 +164,18 @@ export async function memory({ seconds = 30, longSeconds = 600 } = {}) {
     const t = await loadTerritory('femur', env), T = at(t, 2.5), sp = namedSpawns(T, survey(T, 80))[0];
     const r = createRider({ world: T.world, surface: T.surface, spawn: sp.spawn });
     let rr = null, chunks = 0, live = 0; const RR = createAtlasRecorder({ getConfig: () => ({ dt: STEP }), getTerritory: () => T, onEnd: (x) => { rr = x; } });
-    const fake = { trailChunk: (p) => { chunks++; live += p.length / 3; return { count: p.length / 3, dispose() { live -= p.length / 3; } }; } };
+    const fake = { trailPage: (cap) => { chunks++; let used = 0; return { vao: {}, capacity: cap, write(o, P) { const end = o + P.length / 3; if (end > used) { live += end - used; used = end; } }, dispose() { live -= used; used = 0; } }; } };
     const layer = createTrailLayer(fake, { color: [1, 1, 1] });
-    let maxLive = 0, last = null, seg = 0;
+    let maxLive = 0, last = null, seg = 0, step = 0, maxDraws = 0;
     tickRide(r, steeringRider(7), longSeconds, (inp, before, spin) => {
       RR.tick(r, inp, { dt: STEP, cam: {}, spin, body: 'AFTERBURN' }, before);
       const g = r.regions()[0]; if (g.supported) { if (!last || Math.hypot(g.point[0] - last[0], g.point[1] - last[1], g.point[2] - last[2]) >= SPACING) { layer.add(g.point, g.normal, r.m.time, seg); last = g.point; } } else if (last) { last = null; seg++; }
       maxLive = Math.max(maxLive, live);
+      if (++step % 4 === 0) maxDraws = Math.max(maxDraws, layer.items().length);   // draw calls per frame at 60 Hz
     });
     RR.end(r, 'evidence');
     const json = rideToJson(rr), bin = rr.spatial.contacts.reduce((n, c) => n + Object.values(c).reduce((m, v) => m + v.byteLength, 0), 0) + Object.values(rr.spatial.pose).reduce((m, v) => m + v.byteLength, 0);
-    ev.longSession = { seconds: longSeconds, ridden: r.stats.ridden, drawingPoints: rr.spatial.contacts.map((c) => c.t.length), storedBytes: bin, jsonBytes: json.length, liveLayerPoints: layer.points, liveLayerStride: layer.stride, maxLiveRibbonVertices: maxLive, chunksBaked: chunks };
+    ev.longSession = { seconds: longSeconds, ridden: r.stats.ridden, drawingPoints: rr.spatial.contacts.map((c) => c.t.length), storedBytes: bin, jsonBytes: json.length, liveLayerPoints: layer.points, liveLayerStride: layer.stride, maxLiveRibbonVertices: maxLive, chunksBaked: chunks, pagesAllocated: chunks, maxDrawsPerFrame: maxDraws };
   }
   writeFileSync(new URL('memory.json', EV), JSON.stringify(ev, null, 1));
   return ev;

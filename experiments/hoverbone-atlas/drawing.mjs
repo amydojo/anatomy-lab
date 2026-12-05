@@ -1,8 +1,6 @@
 // HOVER BONE / ATLAS — persistent drawings and ghost playback (presentation only).
-// Trail layers turn contact paths into ribbon chunks on the GPU: finished chunks are baked
-// once, only the open tail is rebuilt per frame, and when a layer outgrows its budget its
-// finished chunks are re-baked at a coarser stride. That bounds rendering work on long rides;
-// it never touches the recording, which keeps every sample.
+// Trail layers turn contact paths into ribbons on the GPU, appended into a few large pages (see
+// createTrailLayer). Rendering work stays bounded on long rides; the recording keeps every sample.
 import { framesFromPose, anchorToWorld } from './spatial.mjs';
 import { modelMatrix } from '../hoverbone-afterburn/afterburn-pose.mjs';
 
@@ -30,41 +28,66 @@ export function ribbonStrip(pts, width, lift = 0.0007) {
   return { P, N, times };
 }
 
-export function createTrailLayer(renderer, { color, alpha = 0.42, width = 0.0006, chunk = 160, budget = 30000 } = {}) {
-  let strips = [], baked = [], tail = null, total = 0, stride = 1, lastSeg = null;
-  const bake = (pts) => { const g = ribbonStrip(pts, width); return { chunk: renderer.trailChunk(new Float32Array(g.P), new Float32Array(g.N)), times: g.times, color, alpha }; };
-  function rebakeAll() {
-    for (const b of baked) b.chunk.dispose(); baked = [];
-    for (const s of strips) for (let i = 0; i + 1 < s.done; i += chunk) {
-      const end = Math.min(s.done, i + chunk + 1), pts = s.pts.slice(i, end).filter((_, j, a) => j % stride === 0 || j === a.length - 1);
-      baked.push(bake(pts));
+// Trail layer: contact paths as ribbons. Finished chunks of the path are appended into a few large
+// GPU pages (one draw call per page), the open tail lives in one persistent buffer rewritten in
+// place, and when a layer outgrows its budget it is re-laid at a coarser stride. Draw calls and live
+// geometry stay bounded on long rides, nothing is created or deleted per frame, and the recording,
+// which keeps every sample, is never touched. Items can be cut at a time (ghost and IMPRINT scrubbing).
+export function createTrailLayer(renderer, { color, alpha = 0.42, width = 0.0006, lift = 0.0007, chunk = 160, budget = 30000, page = 49152 } = {}) {
+  let strips = [], pages = [], tail = null, tailTimes = [], tailCount = 0, total = 0, stride = 1, lastSeg = null;
+  const thin = (pts) => pts.filter((_, j, a) => j % stride === 0 || j === a.length - 1);
+  // Append ribbon geometry (6 vertices per segment) into pages, opening a new page when one is full.
+  function append(g) {
+    const segs = g.times.length; let i = 0;
+    while (i < segs) {
+      let pg = pages[pages.length - 1];
+      if (!pg || pg.count + 6 > page) { pg = { gpu: renderer.trailPage(page), count: 0, times: [], ends: [] }; pages.push(pg); }
+      const n = Math.min(Math.floor((page - pg.count) / 6), segs - i);
+      pg.gpu.write(pg.count, new Float32Array(g.P.slice(i * 18, (i + n) * 18)), new Float32Array(g.N.slice(i * 18, (i + n) * 18)));
+      for (let k = 0; k < n; k++) { pg.count += 6; pg.times.push(g.times[i + k]); pg.ends.push(pg.count); }
+      i += n;
     }
   }
+  function relayAll() {
+    for (const pg of pages) pg.gpu.dispose(); pages = [];
+    for (const s of strips) for (let i = 0; i + 1 < s.done; i += chunk) append(ribbonStrip(thin(s.pts.slice(i, Math.min(s.done, i + chunk + 1))), width, lift));
+  }
+  const cut = (times, ends, count, tLimit) => {
+    if (!times.length || tLimit >= times[times.length - 1]) return count;
+    if (tLimit < times[0]) return 0;
+    let lo = 0, hi = times.length; while (lo < hi) { const m = (lo + hi) >> 1; if (times[m] <= tLimit) lo = m + 1; else hi = m; }
+    return lo ? ends[lo - 1] : 0;
+  };
   return {
-    get points() { return total; }, get stride() { return stride; },
+    get points() { return total; }, get stride() { return stride; }, get pages() { return pages.length; },
+    get lift() { return lift; },
+    // Render-only: lift the ribbons off the contact (world au), e.g. above a coarser rendering derivative.
+    setLift(l) { if (l === lift) return; lift = l; relayAll(); },
+    get vertices() { return pages.reduce((n, pg) => n + pg.count, 0) + tailCount; },
     add(p, n, t, seg) {
       if (seg !== lastSeg || !strips.length) { strips.push({ pts: [], done: 0 }); lastSeg = seg; }
       const s = strips[strips.length - 1];
       s.pts.push({ p, n, t }); total++;
       if (s.pts.length - s.done > chunk) {              // close a chunk (shares its end point)
-        const pts = s.pts.slice(s.done, s.done + chunk + 1).filter((_, j, a) => j % stride === 0 || j === a.length - 1);
-        baked.push(bake(pts)); s.done += chunk;
-        if (total > budget * stride) { stride *= 2; rebakeAll(); }
+        append(ribbonStrip(thin(s.pts.slice(s.done, s.done + chunk + 1)), width, lift)); s.done += chunk;
+        if (total > budget * stride) { stride *= 2; relayAll(); }
       }
     },
-    clear() { for (const b of baked) b.chunk.dispose(); if (tail) tail.chunk.dispose(); baked = []; tail = null; strips = []; total = 0; stride = 1; lastSeg = null; },
+    clear() { for (const pg of pages) pg.gpu.dispose(); if (tail) tail.dispose(); pages = []; tail = null; tailTimes = []; tailCount = 0; strips = []; total = 0; stride = 1; lastSeg = null; },
     // Items for renderer.frame({ trails }), optionally drawn only up to time tLimit.
     items(tLimit = Infinity, a = alpha) {
-      if (tail) { tail.chunk.dispose(); tail = null; }
       const s = strips[strips.length - 1];
-      if (s && s.pts.length - s.done >= 2) tail = bake(s.pts.slice(s.done));
-      const out = [];
-      for (const b of [...baked, ...(tail ? [tail] : [])]) {
-        if (!b.times.length) continue;
-        let n = b.times.length;
-        if (tLimit < b.times[n - 1]) { if (tLimit < b.times[0]) continue; let lo = 0, hi = n; while (lo < hi) { const m = (lo + hi) >> 1; if (b.times[m] <= tLimit) lo = m + 1; else hi = m; } n = lo; }
-        out.push({ chunk: n === b.times.length ? b.chunk : { vao: b.chunk.vao, count: n * 6 }, color: b.color, alpha: a });
+      tailTimes = []; tailCount = 0;
+      if (s && s.pts.length - s.done >= 2) {
+        const g = ribbonStrip(s.pts.slice(s.done), width, lift);
+        if (g.times.length) {
+          if (!tail) tail = renderer.trailPage((chunk + 2) * 6);
+          tail.write(0, new Float32Array(g.P), new Float32Array(g.N)); tailTimes = g.times; tailCount = g.times.length * 6;
+        }
       }
+      const out = [];
+      for (const pg of pages) { const n = cut(pg.times, pg.ends, pg.count, tLimit); if (n) out.push({ chunk: { vao: pg.gpu.vao, count: n }, color, alpha: a }); }
+      if (tailCount) { const n = cut(tailTimes, tailTimes.map((_, k) => (k + 1) * 6), tailCount, tLimit); if (n) out.push({ chunk: { vao: tail.vao, count: n }, color, alpha: a }); }
       return out;
     },
   };

@@ -14,6 +14,7 @@ import { afterburnPose, contactSupport, WHEEL_RADIUS } from '../hoverbone-afterb
 import { linkEnergy } from '../caster/plant.mjs';
 import { SCALE } from '../reincarnation/rider.mjs';
 import { createCameraTrack } from './diagnostics.mjs';
+import { growCol } from './cols.mjs';
 
 export const FORMAT = 'mapo-dofu/hoverbone-atlas-ride', VERSION = 2;
 export const SPACING = 0.0025;      // au of contact travel between drawing samples (≈ 2.9 cm of RIDER 002)
@@ -63,25 +64,31 @@ export function framesFromPose(row, p) {
   return frames;
 }
 
-function columns(fields) { const c = {}; for (const f of fields) c[f] = []; return c; }
+const F64 = new Set(['x', 'y', 'z', 't', 'b1', 'b2']);
+function columns(fields, type = () => Float32Array) { const c = {}; for (const f of fields) c[f] = growCol(type(f)); return c; }
 
 // The ATLAS recorder: AFTERBURN's recorder plus the spatial record, on the same 20 Hz grid.
-export function createAtlasRecorder({ getConfig, getTerritory, onCheckpoint, onEnd, rate = 20 } = {}) {
-  let track = null;
+// Checkpoints are whole-ride snapshots, so each costs more the longer the ride (≈35 ms at 10 min).
+// Their cadence follows the ride: every 10% of its length, between 10 s and 30 s, so the amortized
+// cost stays flat; with deferCheckpoints the app runs a due checkpoint after the frame instead of
+// inside a physics step. The checkpoint content and format are unchanged.
+export const checkpointInterval = (t) => Math.min(30, Math.max(10, 0.1 * t));
+export function createAtlasRecorder({ getConfig, getTerritory, onCheckpoint, onEnd, rate = 20, deferCheckpoints = false } = {}) {
+  let track = null, due = false;
   const period = 1 / rate;
   const cameraTrack = createCameraTrack();   // per presented frame (diagnostics.mjs)
   const merged = (rec) => {
     const T = track.T, sp = {
       version: VERSION, identity: T.identity, spacing: SPACING, rate, spawn: track.spawn,
-      poseFields: POSE_FIELDS, pose: Object.fromEntries(POSE_FIELDS.map((f) => [f, Float32Array.from(track.pose[f])])),
-      anchorFields: ANCHOR_FIELDS, anchors: Object.fromEntries(ANCHOR_FIELDS.map((f) => [f, Float64Array.from(track.anchors[f])])),
-      contactFields: CONTACT_FIELDS, contacts: track.contacts.map((c) => Object.fromEntries(CONTACT_FIELDS.map((f) => [f, (f === 'x' || f === 'y' || f === 'z' || f === 't' || f === 'b1' || f === 'b2') ? Float64Array.from(c.cols[f]) : Float32Array.from(c.cols[f])]))),
+      poseFields: POSE_FIELDS, pose: Object.fromEntries(POSE_FIELDS.map((f) => [f, track.pose[f].typed(Float32Array)])),
+      anchorFields: ANCHOR_FIELDS, anchors: Object.fromEntries(ANCHOR_FIELDS.map((f) => [f, track.anchors[f].typed()])),
+      contactFields: CONTACT_FIELDS, contacts: track.contacts.map((c) => Object.fromEntries(CONTACT_FIELDS.map((f) => [f, c.cols[f].typed()]))),
       discontinuities: track.breaks.slice(), anchorMisses: track.misses.slice(),
     };
     return { format: FORMAT, version: VERSION, summary: { ...rec.summary, format: FORMAT, version: VERSION, territory: T.id, territoryName: `${T.def.name} / ${T.def.feature}`, scale: T.scale, spawnName: track.spawn.name || '', drawingPoints: track.contacts.map((c) => c.cols.t.length) }, columns: rec.columns, spatial: sp, camera: cameraTrack.snapshot() };
   };
   const base = createRecorder({
-    getConfig,
+    getConfig, checkpointEvery: Infinity,
     onCheckpoint: (rec) => { if (track && onCheckpoint) onCheckpoint(merged(rec)); },
     onEnd: (rec) => { const m = track ? merged(rec) : rec; track = null; if (onEnd) onEnd(m); },
   });
@@ -89,7 +96,8 @@ export function createAtlasRecorder({ getConfig, getTerritory, onCheckpoint, onE
   function start(r, spin) {
     const T = getTerritory();
     cameraTrack.reset();
-    track = { T, spin, part: T.def.part, acc: 0, pose: columns(POSE_FIELDS), anchors: columns(ANCHOR_FIELDS), contacts: [0, 1].map(() => ({ cols: columns(CONTACT_FIELDS), last: null, seg: 0 })), breaks: [], misses: [0, 0, 0], spawn: { ...(getConfig().spawn || {}) } };
+    due = false;
+    track = { T, spin, part: T.def.part, acc: 0, lastCheckpoint: 0, pose: columns(POSE_FIELDS, () => Float64Array), anchors: columns(ANCHOR_FIELDS, () => Float64Array), contacts: [0, 1].map(() => ({ cols: columns(CONTACT_FIELDS, (f) => (F64.has(f) ? Float64Array : Float32Array)), last: null, seg: 0 })), breaks: [], misses: [0, 0, 0], spawn: { ...(getConfig().spawn || {}) } };
     samplePose(r, 0);
   }
 
@@ -149,7 +157,13 @@ export function createAtlasRecorder({ getConfig, getTerritory, onCheckpoint, onE
       const was = base.active;
       base.tick(r, input, view, before);
       if (!was && base.active) { start(r, view.spin); sampleContacts(r, 0); }
+      if (track && base.active && onCheckpoint) {
+        const t = base.current.time;
+        if (t - track.lastCheckpoint >= checkpointInterval(t)) { track.lastCheckpoint = t; if (deferCheckpoints) due = true; else base.checkpoint(r); }
+      }
     },
+    get checkpointDue() { return due; },
+    flushCheckpoint(r) { if (!due) return false; due = false; if (track && base.active) base.checkpoint(r); return true; },
     frame: base.frame, event: base.event, distance: base.distance,
     // One presented camera frame (read-only diagnostics), kept with the ride while it records.
     camera(f) { if (track && base.active) cameraTrack.push({ ...f, t: base.current.time }); },

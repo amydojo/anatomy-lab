@@ -248,20 +248,106 @@ Nothing is freed, moved or steered automatically.
 
 **Where wedges are.** `node experiments/hoverbone-atlas/wedge-scan.mjs [points]` seeds RIDER 002 at surveyed surface points × 4 headings at every preset. A pose counts as a wedge when the board is pinned at rest and no thumb pattern moves it within 2 s. Results are in `evidence/wedge-pockets.json`.
 
+## SUSTAINED PERFORMANCE — perceptual anatomy, bounded riding cost
+
+Mechanical anatomy and perceptual anatomy are now separate. The renderer draws a **rendering derivative** of the cranium. Everything else keeps the authoritative 829,568-triangle mesh:
+- support, collision and contact identity;
+- surface anchors, recordings and ghosts;
+- IMPRINT, which always draws FULL;
+- sculpture exports.
+
+Locomotion, the camera architecture and the recording format are unchanged. A deterministic 2-minute ride records byte-identical output before and after (same SHA-256).
+
+**ANATOMY chip (ride HUD) and `?anatomy=full|200k|100k|40k`.** Tap to cycle FULL → 200K → 100K → 40K. The default is **100K**, and the choice persists like SHOT. Derivatives exist for the cranium only; other territories show `FULL · ONLY`.
+
+### Rendering derivatives (`derive-anatomy.mjs`, `anatomy-lod.mjs`, `anatomy/`)
+
+The derivatives are made with meshoptimizer 1.3.0. Simplification never moves a vertex, so every derivative vertex is a vertex of the source and keeps the source's full-resolution normal (normals transferred, no baking needed). Each file carries the source part, digest, SHA-256, counts and frame. The page refuses a derivative that does not match and draws FULL instead, with the reason.
+
+| | triangles | file | method | mean / p95 / max deviation | normal error p95 | silhouette shift | contact error p95 | trail hidden → with render lift |
+|---|---|---|---|---|---|---|---|---|
+| FULL | 829,568 | (15 MB GLB) | — | 0 | 0 | 0 | 0 | 0 |
+| 200K | 200,000 | 4.2 MB | attribute-aware | 0.013 / 0.037 / 0.14 mm | 1.6° | 0.011 mm (0.03%) | 1.7 px | 0.43% → 0.00% |
+| **100K** | 100,000 | 1.5 MB | attribute-aware | 0.023 / 0.062 / 0.18 mm | 2.6° | 0.023 mm (0.06%) | 2.8 px | 2.97% → 0.00% |
+| 40K | 39,998 | 0.6 MB | position-only | 0.042 / 0.105 / 0.31 mm | 8.5° | 0.039 mm (0.10%) | 4.4 px | 9.35% → 0.03% |
+
+Notes on the table:
+- **Deviation** is two-sided, in mm of the source anatomy.
+- **Silhouette** is measured over 14 views.
+- **Contact error** is where the drawn surface sits relative to 15,000 recorded contacts from two iPhone cranium rides, in px at CINEMA zoom (`evidence/anatomy-fidelity.json`).
+- **Method choice:** I compared 12 candidates (2 methods × 2 normal sources × 3 sizes). Attribute-aware wins on shading at 200K and 100K at equal geometry; position-only wins at 40K, where geometry dominates.
+
+**Render lift.** A coarser surface can rise above the true contact and hide trail ribbons, contact rings and the contact shade. Over a derivative, those three are lifted by about the p99.9 of that rise: 3, 4 and 8 × 10⁻⁴ local au × scale (≈0.06, 0.08 and 0.16 mm of anatomy). This is render-only. FULL keeps the accepted lifts exactly, and recordings are never touched.
+
+**In-place comparison** (`evidence/anatomy-compare/`): ride, freeze, then switch quality with the same camera and the same trails. The noise floor (FULL vs FULL) is 0.
+
+| | visibly different pixels, 3× VERTEX | visibly different pixels, 2.5× |
+|---|---|---|
+| 200K | 0.37% | 0.41% |
+| 100K | 0.52% | 0.55% |
+| 40K | 0.73% | 0.77% |
+
+The differences are about one pixel of trail edge (the lift) plus low-frequency shading. 40K shows visible faceting along the suture ridge. 100K is the lightest tier that reads as the same anatomy.
+
+### What degraded over long rides, and why (`sustain-profile.mjs`, `evidence/sustained-node.txt`)
+
+A 10-minute profile at a1a6af9 separated the work and found growth in the app, not the device:
+- **Trail draw calls grew without bound:** 37 → 635 per frame. Stride reduced vertices per chunk, never the chunk count.
+- **Buffer churn:** the open tail of each trail was a new GPU buffer every frame, about 120 creates and deletes per second.
+- **Checkpoints:** every 10 s a checkpoint snapshotted the whole ride inside a physics step, growing to about 35 ms by minute 10.
+
+Physics per step, camera, diagnostics, heap and a fixed CPU **metronome** (2.4–2.6 ms throughout) stayed flat. **Thermal throttling remains a hypothesis.** The metronome is now in the camera CSV every 5 s, so a phone run can tell device slowdown (metronome rises) from app growth (metronome flat while frame time rises).
+
+The fixes, none touching locomotion or the camera:
+- **Paged trails.** Finished ribbon segments append into a few preallocated GPU pages, one draw per page. The open tail is one persistent buffer rewritten in place. A 10-minute ride now draws 4–10 calls per frame and allocates nothing per frame. Ghost and IMPRINT time cuts work as before.
+- **Typed recorder columns.** A checkpoint snapshot is a memcpy instead of re-boxing about 2.6 M camera values. The output is byte-identical.
+- **Adaptive checkpoints.** One every 10% of the ride (10–30 s), run after the frame instead of inside a physics step. The worst physics tick drops to 2–6 ms. A checkpoint at 10 minutes still costs 27–31 ms, about half of it the structured clone that IndexedDB also pays, now once every 30 s off the physics loop. Incremental persistence would remove it (see limits).
+
+### Browser runs (`evidence/sustained-browser.json`)
+
+These are 5-minute rides in headless Chrome on SwiftShader (software WebGL), iPhone 13 emulation, cranium 3×.
+
+| | median frame | fps | heap / metronome over 5 min |
+|---|---|---|---|
+| FULL | ~383 ms | 2.6 | flat |
+| 200K | ~233 ms | 4.3 | flat |
+| 100K | ~90 ms | 10 | flat |
+| 40K | ~95 ms | 10 | flat |
+
+Below 100K the anatomy stops being what limits frames here. Software rendering exaggerates triangle cost, so these are **relative** numbers, not iPhone numbers. `gl.finish` does not block under SwiftShader, so the GPU split (`anatomyGpuMs`) is valid only on the device.
+
+**On the iPhone:** ride 5–10 minutes on each of `?anatomy=full&perf=gpu` and `?anatomy=100k&perf=gpu`, then export CAMERA .CSV. Compare these columns:
+
+| Column | What it separates |
+|---|---|
+| `frameMs` | frame pacing |
+| `physMs` | physics |
+| `camMs` | camera |
+| `trailItemsMs`, `trailDraws` | trail cost |
+| `anatomyGpuMs`, `restGpuMs` | anatomy vs everything else on the GPU |
+| `metronomeMs` | device speed (thermal) |
+| `heapMB` | memory |
+| `boneTris`, `quality` | what was drawn |
+
 ## Evidence
 
 - `node experiments/hoverbone-atlas/evidence.mjs qualify <territory>` measures the riding grid.
 - `node experiments/hoverbone-atlas/evidence.mjs assemble` computes the bands and presets and writes `qualification.json`, which the page reads.
 - `node experiments/hoverbone-atlas/evidence.mjs memory` measures preservation, spatial memory, sculpture and a 10-minute session.
 - `node experiments/hoverbone-atlas/evidence.mjs report` writes `evidence/EVIDENCE.md`.
-- `node --test experiments/hoverbone-atlas/atlas.test.mjs` runs the 15 assertions, including the iPhone camera, shot, stall and wedge checks.
+- `node --test experiments/hoverbone-atlas/atlas.test.mjs` runs 20 assertions, including the iPhone camera, shot, stall and wedge checks and four PERF checks (bounded trails, derivative identity, fidelity bounds, mechanics on the authoritative mesh).
+- `node experiments/hoverbone-atlas/derive-anatomy.mjs [outDir] [--candidates]` rebuilds the derivatives (deterministic: byte-identical output).
+- `node experiments/hoverbone-atlas/anatomy-fidelity.mjs` measures them and writes `evidence/anatomy-fidelity.json`.
+- `node experiments/hoverbone-atlas/sustain-profile.mjs <minutes> <scale> <seed>` profiles a long ride per minute (`DUMP=1` prints the recording hash).
 
 ## Honest limits
 
 - **Two physical iPhone rides so far** (3 December: cranium 3× and cranium 2.5×). The camera cuts are fixed (CONTINUITY, confirmed on the second ride: a 129° rig cut showed as at most 3.4° per sample). The wedge is now noticed (WEDGE WATCH).
 - **Open: a 4.5-second hitch at 2:13 on the first ride.** It is not a wedge: the board was never pinned there, but frames stalled for up to 1.1 s. It is being debugged separately.
 - **Wedges remain possible** in cranium creases (see WEDGE WATCH). ATLAS tells the rider; only a change to RIDER 002's contact rule would remove them.
-- **Remaining device checks.** Rendering cost (829,568 triangles) and load time on the cranium were measured only in emulation (5–7 s there).
+- **Remaining device checks.** The rendering-quality comparison and the sustained runs were measured in Node and in software WebGL, not on the iPhone. The default (100K) rests on fidelity and visual evidence; whether 100K buys anything over 200K on the phone's GPU is the open measurement (columns above). If the phone shows no difference, 200K is the safer default.
+- **Checkpoints are still whole-ride snapshots.** About 30 ms at 10 minutes, once every 30 s, off the physics loop. Appending only the new rows to storage would make them constant-time; that is a store change I have not made.
+- **The derivative is drawn while a FULL copy can stay resident** after IMPRINT is opened (instant swap; about 20 MB of GPU memory).
 - **Qualification is scripted.** Bands come from scripted riders. A human rider can reach places the fixtures did not, and on the cranium in particular those places include rough anatomy outside the qualified behaviour.
 - **AFTERBURN's visual clipping persists.** It comes from the VECTOR-shaped validation envelope. On the cranium at 2.5× and 4×, the rendered body touched bone in 1.8% of sampled poses, up to 54 mm (visual only).
 - **Large exports.** OSTEOLOGY of the cranium is about 22 MB. A 10-minute ride is 11 MB on the device and 32 MB as JSON.
