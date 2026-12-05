@@ -1,6 +1,7 @@
 // ATLAS · camera diagnostics — one row per presented frame, recorded with the ride, exported from
 // IMPRINT as its own CSV (the ride CSV keeps AFTERBURN's accepted format unchanged).
 // Read-only: built from the camera the rig wrote (desired) and the camera actually presented.
+import { growCol } from './cols.mjs';
 import { turnAngle, project } from './continuity.mjs';
 
 export const SHOTS = Object.freeze({ A: 'A', B: 'B' });
@@ -15,6 +16,7 @@ export const CAMERA_FIELDS = Object.freeze([
   'turnDeg', 'desiredTurnDeg', 'lagDeg', 'shotFraction', 'swinging', 'rigCut',
   'boundsMinX', 'boundsMaxX', 'boundsMinY', 'boundsMaxY', 'boundsSizePx', 'nearestDepth',
   'cutaway', 'visibility', 'gimbalSeen', 'noseSeen', 'tailSeen', 'blocked',
+  'physMs', 'trailFeedMs', 'steps', 'camMs', 'trailItemsMs', 'drawMs', 'hudMs', 'anatomyGpuMs', 'restGpuMs', 'metronomeMs', 'heapMB', 'trailPoints', 'trailDraws', 'boneTris', 'quality',
 ]);
 export const CAMERA_UNITS = Object.freeze({
   t: 's ride time', frameMs: 'ms real frame', shot: '0 = A (rotation-only + HOLE) · 1 = B (coupled shot + GHOST)', camMode: '0 CINEMA · 1 CHASE · 2 IMMERSIVE',
@@ -23,20 +25,25 @@ export const CAMERA_UNITS = Object.freeze({
   turnDeg: '° presented rotation since last frame', desiredTurnDeg: '° rig rotation since last frame', lagDeg: '° presented vs rig', shotFraction: '0..1 progress of distance/zoom/anchor/target toward the rig this frame (1 = pass-through)',
   swinging: '0|1 bounded swing active', rigCut: '0|1 rig safety cut this frame', boundsMinX: 'screen fraction, vehicle points (gimbal, hinges, pods)', boundsSizePx: 'px diagonal of the vehicle bounds', nearestDepth: 'au nearest vehicle point in front of the eye',
   cutaway: '0..1 sightline treatment strength', visibility: 'share of gimbal and pods with a clear sightline', blocked: '0|1 bone covers the board',
+  physMs: 'ms rider physics + recording this frame (trail feed excluded)', trailFeedMs: 'ms adding contact points to trails', steps: 'physics steps this frame', camMs: 'ms rig + CONTINUITY + wedge watch', trailItemsMs: 'ms assembling trail draws (incl. open-tail rebake)', drawMs: 'ms render submission (CPU, trail assembly excluded)', hudMs: 'ms HUD',
+  anatomyGpuMs: 'ms anatomy pass, synchronised (only with ?perf=gpu)', restGpuMs: 'ms rest of the frame, synchronised (only with ?perf=gpu)', metronomeMs: 'ms fixed CPU workload, every 5 s (device speed)', heapMB: 'MB JS heap (Chromium only)', trailPoints: 'live trail points (both)', trailDraws: 'trail draw calls this frame', boneTris: 'anatomy triangles drawn', quality: '0 FULL · 1 200K · 2 100K · 3 40K',
 });
 
+const QUALITY_INDEX = { FULL: 0, '200K': 1, '100K': 2, '40K': 3 };
+const PERF_KEYS = ['physMs', 'trailFeedMs', 'steps', 'camMs', 'trailItemsMs', 'drawMs', 'hudMs', 'anatomyGpuMs', 'restGpuMs', 'metronomeMs', 'heapMB', 'trailPoints', 'trailDraws', 'boneTris'];
+const perfRow = (p) => Object.fromEntries([...PERF_KEYS.map((k) => [k, p && Number.isFinite(p[k]) ? p[k] : NaN]), ['quality', p && p.quality in QUALITY_INDEX ? QUALITY_INDEX[p.quality] : NaN]]);
 const LIMIT = 36000;   // ≈ 10 minutes at 60 Hz; older frames roll off
 
 export function createCameraTrack() {
   let cols = null, prevP = null, prevD = null, n = 0;
-  const reset = () => { cols = Object.fromEntries(CAMERA_FIELDS.map((f) => [f, []])); prevP = prevD = null; n = 0; };
+  const reset = () => { cols = Object.fromEntries(CAMERA_FIELDS.map((f) => [f, growCol(Float32Array)])); prevP = prevD = null; n = 0; };
   reset();
   return {
     reset,
     get length() { return n; },
     // t: ride time · frameMs · shot ('A'|'B') · camMode index · cam: presented camera (after CONTINUITY, before
     // the portrait lift) · last: continuity.last · rigCut · points: vehicle points · cutaway · W, H
-    push({ t, frameMs, shot, camMode, cam, last, rigCut, points, cutaway, W, H }) {
+    push({ t, frameMs, shot, camMode, cam, last, rigCut, points, cutaway, W, H, perf = null }) {
       if (!last) return;
       const P = last.presented, D = last.desired, rows = (m) => [m.slice(0, 3), m.slice(3, 6), m.slice(6, 9)];
       const pr = points.map((q) => project(cam, q, W, H)), xs = pr.map((q) => q[0]), ys = pr.map((q) => q[1]);
@@ -50,13 +57,13 @@ export function createCameraTrack() {
         lagDeg: (last.lag * 180) / Math.PI, shotFraction: last.shotFraction, swinging: last.swinging ? 1 : 0, rigCut: rigCut ? 1 : 0,
         boundsMinX: Math.min(...xs), boundsMaxX: Math.max(...xs), boundsMinY: Math.min(...ys), boundsMaxY: Math.max(...ys),
         boundsSizePx: Math.hypot((Math.max(...xs) - Math.min(...xs)) * W, (Math.max(...ys) - Math.min(...ys)) * H), nearestDepth: Math.min(...pr.map((q) => q[2])),
-        cutaway, visibility: last.visibility, gimbalSeen: last.seen[0] ? 1 : 0, noseSeen: last.seen[1] === false ? 0 : 1, tailSeen: last.seen[2] === false ? 0 : 1, blocked: last.blocked ? 1 : 0,
+        ...perfRow(perf), cutaway, visibility: last.visibility, gimbalSeen: last.seen[0] ? 1 : 0, noseSeen: last.seen[1] === false ? 0 : 1, tailSeen: last.seen[2] === false ? 0 : 1, blocked: last.blocked ? 1 : 0,
       };
       for (const f of CAMERA_FIELDS) cols[f].push(row[f]);
-      if (cols.t.length > LIMIT * 1.25) for (const f of CAMERA_FIELDS) cols[f].splice(0, cols[f].length - LIMIT);   // roll off in batches
+      if (cols.t.length > LIMIT * 1.25) for (const f of CAMERA_FIELDS) cols[f].dropFront(cols[f].length - LIMIT);   // roll off in batches
       n = cols.t.length; prevP = P.basis; prevD = D.basis;
     },
-    snapshot() { return { fields: CAMERA_FIELDS.slice(), columns: Object.fromEntries(CAMERA_FIELDS.map((f) => [f, Float32Array.from(cols[f])])) }; },
+    snapshot() { return { fields: CAMERA_FIELDS.slice(), columns: Object.fromEntries(CAMERA_FIELDS.map((f) => [f, cols[f].typed()])) }; },
   };
 }
 

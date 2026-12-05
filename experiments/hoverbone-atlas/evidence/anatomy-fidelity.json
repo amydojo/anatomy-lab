@@ -1,0 +1,236 @@
+{
+ "generated": "2026-12-05T22:51:41.688Z",
+ "authoritative": {
+  "triangles": 829568,
+  "vertices": 414740
+ },
+ "contactsOnAuthoritativeWorldAu": {
+  "mean": 2.398307067546451e-7,
+  "p50": 2.178377253897854e-7,
+  "p95": 5.365649811144534e-7,
+  "p99": 6.393409759771824e-7,
+  "max": 7.548680924319551e-7
+ },
+ "units": {
+  "deviation": "mm of the source anatomy (1 local au = 200 mm)",
+  "contact": "world au at the ride scale and px at CINEMA zoom on a 390 pt portrait screen"
+ },
+ "derivatives": [
+  {
+   "file": "cranium-100k.atld",
+   "quality": "100K",
+   "verified": true,
+   "method": "simplifyWithAttributes (normals, weight 0.5)",
+   "normals": "transferred",
+   "triangles": 100000,
+   "vertices": 49956,
+   "bytes": 1500308,
+   "deviationMm": {
+    "derivativeFromSource": {
+     "mean": 0.023346761726242775,
+     "p50": 0.018540115649861813,
+     "p95": 0.061726951384450605,
+     "p99": 0.08495578103275078,
+     "max": 0.1628380197457497
+    },
+    "sourceFromDerivative": {
+     "mean": 0.023432555839037143,
+     "p50": 0.01860693830629862,
+     "p95": 0.061981438243260585,
+     "p99": 0.08604840190006545,
+     "max": 0.1766459909555146
+    },
+    "hausdorff": 0.1766459909555146
+   },
+   "normalErrorDeg": {
+    "transferred": {
+     "mean": 1.0324340330437107,
+     "p50": 0.829588222593611,
+     "p95": 2.6223160269840826,
+     "p99": 3.858193287667218,
+     "max": 10.726214500166344
+    },
+    "recomputed": {
+     "mean": 1.8482529898657911,
+     "p50": 1.6081634106388092,
+     "p95": 4.07967630666753,
+     "p99": 5.621891245153382,
+     "max": 16.924121304510063
+    }
+   },
+   "silhouette": {
+    "xorShare": 0.000550869581976893,
+    "meanBoundaryShiftMm": 0.022636412899230296,
+    "pixelMm": 0.32552083333333337,
+    "views": 14
+   },
+   "contacts": {
+    "offsetWorldAu": {
+     "mean": 0.00032325402199790743,
+     "p50": 0.0002535744166508472,
+     "p95": 0.000863399138447542,
+     "p99": 0.0012271434429886958,
+     "max": 0.0023364672527431624
+    },
+    "signedMeanWorldAu": -0.00010269879204610563,
+    "offsetPx": {
+     "mean": 1.0395849347452737,
+     "p50": 0.8154953239491246,
+     "p95": 2.776691629247295,
+     "p99": 3.9464933126516457,
+     "max": 7.51407868482201
+    },
+    "trailHiddenShare": 0.029659611173777453,
+    "ringHiddenShare": 0.018114259173246633,
+    "renderLiftLocalAu": 0.0004,
+    "trailHiddenShareLifted": 0,
+    "ringHiddenShareLifted": 0,
+    "points": 30142
+   }
+  },
+  {
+   "file": "cranium-200k.atld",
+   "quality": "200K",
+   "verified": true,
+   "method": "simplifyWithAttributes (normals, weight 0.5)",
+   "normals": "transferred",
+   "triangles": 200000,
+   "vertices": 99956,
+   "bytes": 4200312,
+   "deviationMm": {
+    "derivativeFromSource": {
+     "mean": 0.012919047479707424,
+     "p50": 0.009552940956386586,
+     "p95": 0.03690610554163258,
+     "p99": 0.05369733601607591,
+     "max": 0.13791269793013564
+    },
+    "sourceFromDerivative": {
+     "mean": 0.012824531148000367,
+     "p50": 0.009442884100800242,
+     "p95": 0.03688222030277119,
+     "p99": 0.05373979113288503,
+     "max": 0.10519711769827851
+    },
+    "hausdorff": 0.13791269793013564
+   },
+   "normalErrorDeg": {
+    "transferred": {
+     "mean": 0.601628187252211,
+     "p50": 0.4761729869285325,
+     "p95": 1.5988876715367675,
+     "p99": 2.3673006059496484,
+     "max": 10.040631251912982
+    },
+    "recomputed": {
+     "mean": 1.232836291113611,
+     "p50": 1.0792284832065382,
+     "p95": 2.720559714416886,
+     "p99": 3.771695260060867,
+     "max": 9.293182743135256
+    }
+   },
+   "silhouette": {
+    "xorShare": 0.0002649363101521071,
+    "meanBoundaryShiftMm": 0.010886213837034418,
+    "pixelMm": 0.32552083333333337,
+    "views": 14
+   },
+   "contacts": {
+    "offsetWorldAu": {
+     "mean": 0.00018120250422102912,
+     "p50": 0.0001318625022265429,
+     "p95": 0.0005291840967428104,
+     "p99": 0.0007807118048450779,
+     "max": 0.0014903637149297566
+    },
+    "signedMeanWorldAu": -0.00005774635578311782,
+    "offsetPx": {
+     "mean": 0.5827472535748305,
+     "p50": 0.42406980716056203,
+     "p95": 1.7018560551248783,
+     "p99": 2.5107691643817702,
+     "max": 4.793009707214098
+    },
+    "trailHiddenShare": 0.004312918850773007,
+    "ringHiddenShare": 0.0020901068276823038,
+    "renderLiftLocalAu": 0.0003,
+    "trailHiddenShareLifted": 0,
+    "ringHiddenShareLifted": 0,
+    "points": 30142
+   }
+  },
+  {
+   "file": "cranium-40k.atld",
+   "quality": "40K",
+   "verified": true,
+   "method": "simplify (positions)",
+   "normals": "transferred",
+   "triangles": 39998,
+   "vertices": 19964,
+   "bytes": 600416,
+   "deviationMm": {
+    "derivativeFromSource": {
+     "mean": 0.04169595653537379,
+     "p50": 0.03443724990735118,
+     "p95": 0.10499801877474782,
+     "p99": 0.1443447617225367,
+     "max": 0.3078529363016298
+    },
+    "sourceFromDerivative": {
+     "mean": 0.04181956636820053,
+     "p50": 0.034515148653042574,
+     "p95": 0.10549673500402078,
+     "p99": 0.14554213056867465,
+     "max": 0.28372002568026894
+    },
+    "hausdorff": 0.3078529363016298
+   },
+   "normalErrorDeg": {
+    "transferred": {
+     "mean": 3.2860348423382573,
+     "p50": 2.5501622571875124,
+     "p95": 8.548499455924512,
+     "p99": 12.537308511970021,
+     "max": 87.71220357070104
+    },
+    "recomputed": {
+     "mean": 3.205688879220349,
+     "p50": 2.666252878253336,
+     "p95": 7.505164294730939,
+     "p99": 10.70741085400125,
+     "max": 105.77411673826624
+    }
+   },
+   "silhouette": {
+    "xorShare": 0.0009600762454711731,
+    "meanBoundaryShiftMm": 0.039455325282373416,
+    "pixelMm": 0.32552083333333337,
+    "views": 14
+   },
+   "contacts": {
+    "offsetWorldAu": {
+     "mean": 0.0005513005481913339,
+     "p50": 0.0004608913451245223,
+     "p95": 0.00137534519253241,
+     "p99": 0.0018871076204496524,
+     "max": 0.003276877857824617
+    },
+    "signedMeanWorldAu": -0.00018826131698072393,
+    "offsetPx": {
+     "mean": 1.7729825629833242,
+     "p50": 1.4822265659204636,
+     "p95": 4.423110139184231,
+     "p99": 6.068938107366082,
+     "max": 10.538439190763969
+    },
+    "trailHiddenShare": 0.09345763386636587,
+    "ringHiddenShare": 0.07152810032512773,
+    "renderLiftLocalAu": 0.0008,
+    "trailHiddenShareLifted": 0.00029858668966890054,
+    "ringHiddenShareLifted": 0.00026541039081680047,
+    "points": 30142
+   }
+  }
+ ]
+}

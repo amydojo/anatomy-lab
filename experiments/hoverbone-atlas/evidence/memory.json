@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-03T09:19:37.723Z",
+ "generated": "2026-12-05T23:46:18.071Z",
  "preservation": {
   "archivedFiles": 29,
   "archivedChanged": [],
@@ -319,7 +319,9 @@
   "jsonBytes": 4573777,
   "liveLayerPoints": 8130,
   "liveLayerStride": 1,
-  "maxLiveRibbonVertices": 48000,
-  "chunksBaked": 50
+  "maxLiveRibbonVertices": 48954,
+  "chunksBaked": 2,
+  "pagesAllocated": 2,
+  "maxDrawsPerFrame": 2
  }
 }

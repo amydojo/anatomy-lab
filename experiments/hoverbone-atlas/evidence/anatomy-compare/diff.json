@@ -1,0 +1,49 @@
+{
+ "note": "Same camera, same trails, quality switched in place after the rider settled; FULL2 is FULL again (noise floor). meanAbs: mean per-pixel RGB difference (0-255); visibleShare: pixels differing by more than 24/255.",
+ "result": {
+  "cranium-3x-vertex": {
+   "trailPoints": [
+    132,
+    154
+   ],
+   "200K": {
+    "meanAbs": 0.545,
+    "visibleShare": 0.00365
+   },
+   "100K": {
+    "meanAbs": 0.844,
+    "visibleShare": 0.00518
+   },
+   "40K": {
+    "meanAbs": 2.175,
+    "visibleShare": 0.0073
+   },
+   "FULL2": {
+    "meanAbs": 0,
+    "visibleShare": 0
+   }
+  },
+  "cranium-2.5x": {
+   "trailPoints": [
+    140,
+    152
+   ],
+   "200K": {
+    "meanAbs": 0.526,
+    "visibleShare": 0.00408
+   },
+   "100K": {
+    "meanAbs": 0.866,
+    "visibleShare": 0.00552
+   },
+   "40K": {
+    "meanAbs": 2.279,
+    "visibleShare": 0.00774
+   },
+   "FULL2": {
+    "meanAbs": 0,
+    "visibleShare": 0
+   }
+  }
+ }
+}

@@ -281,3 +281,68 @@ test('SCULPTURE: long rides export (a 600 m ride\'s 8,500-point strip overflowed
     assert.ok(v.ok, `${style}: ${v.error}`);
   }
 });
+
+// ---------------- SUSTAINED PERFORMANCE: perceptual anatomy, bounded trails ----------------
+
+test('PERF: live trails draw in a bounded number of calls and allocate nothing per frame', async () => {
+  const L = ev.longSession;
+  assert.ok(L.maxDrawsPerFrame <= 8, `${L.maxDrawsPerFrame} draws`);
+  assert.ok(L.pagesAllocated <= 12, `${L.pagesAllocated} pages`);
+  const { createTrailLayer } = await import('./drawing.mjs');
+  let made = 0, writes = 0; const fake = { trailPage: (cap) => { made++; return { vao: {}, capacity: cap, write() { writes++; }, dispose() {} }; } };
+  const layer = createTrailLayer(fake, { color: [1, 1, 1], budget: 4000 });
+  for (let i = 0; i < 40000; i++) { const a = i * 0.002; layer.add([Math.cos(a), i * 1e-6, Math.sin(a)], [0, 1, 0], i / 240, Math.floor(i / 9000)); if (i % 4 === 0) layer.items(); }
+  const before = made; for (let k = 0; k < 600; k++) layer.items(); assert.equal(made, before, 'items() must not allocate');
+  assert.ok(layer.items().length <= 4, `${layer.items().length} draws`);
+  // time cuts (ghost and IMPRINT scrubbing): monotone, nothing before the start, everything at the end
+  const n = (t) => layer.items(t).reduce((s, x) => s + x.chunk.count, 0);
+  assert.equal(n(-1), 0); assert.equal(n(Infinity), layer.vertices);
+  let prev = 0; for (let t = 0; t <= 170; t += 7) { const v = n(t); assert.ok(v >= prev); assert.equal(v % 6, 0); prev = v; }
+});
+
+test('PERF: rendering derivatives are verified against the authoritative cranium and never stand in for it', async () => {
+  const { decodeDerivative, verifyDerivative, renderingPart, DERIVATIVE_FILES, RENDER_LIFT_LOCAL } = await import('./anatomy-lod.mjs');
+  const t = await loadTerritory('cranium', envNode()), A = t.parts[0];
+  assert.equal(A.indices.length / 3, 829568);
+  const key = new Map(); for (let i = 0; i < A.positions.length; i += 3) key.set(`${A.positions[i]},${A.positions[i + 1]},${A.positions[i + 2]}`, 1);
+  for (const [q, file] of Object.entries(DERIVATIVE_FILES)) {
+    const d = decodeDerivative(readFileSync(new URL('./anatomy/' + file, import.meta.url)));
+    assert.equal(d.header.quality, q);
+    assert.ok(verifyDerivative(d.header, t).ok, q);
+    assert.ok(Math.abs(d.header.triangles - Number(q.replace('K', '')) * 1000) <= 2, `${q}: ${d.header.triangles}`);
+    // every derivative vertex is a vertex of the authoritative surface (simplification never moves one)
+    for (let i = 0; i < d.positions.length; i += 3 * 97) assert.ok(key.has(`${d.positions[i]},${d.positions[i + 1]},${d.positions[i + 2]}`), `${q} vertex ${i / 3}`);
+    const bad = { ...d.header, source: { ...d.header.source, digest: 'x' } }; assert.equal(verifyDerivative(bad, t).ok, false);
+    assert.ok(RENDER_LIFT_LOCAL[q] > 0);
+  }
+  assert.equal(RENDER_LIFT_LOCAL.FULL, 0);
+  const fem = await loadTerritory('femur', envNode()), r = await renderingPart(fem, '40K', async () => { throw Error('must not fetch'); });
+  assert.equal(r.quality, 'FULL'); assert.equal(r.part, fem.parts[0]);
+  const broken = await renderingPart(t, '100K', async () => new Uint8Array(16)); assert.equal(broken.quality, 'FULL'); assert.ok(broken.reason);
+});
+
+test('PERF: measured fidelity — derivatives stay within bounds and the render lift keeps trails visible', () => {
+  const f = JSON.parse(readFileSync(new URL('./evidence/anatomy-fidelity.json', import.meta.url)));
+  assert.ok(f.contactsOnAuthoritativeWorldAu.max < 1e-5, 'recorded contacts lie on the authoritative surface (float precision)');
+  const by = Object.fromEntries(f.derivatives.map((d) => [d.quality, d]));
+  for (const q of ['200K', '100K', '40K']) {
+    const d = by[q]; assert.ok(d && d.verified, q);
+    assert.ok(d.deviationMm.hausdorff < 0.5, `${q} hausdorff ${d.deviationMm.hausdorff}`);
+    assert.ok(d.silhouette.xorShare < 0.002, `${q} silhouette ${d.silhouette.xorShare}`);
+    assert.ok(d.contacts.trailHiddenShareLifted < 0.001, `${q} trail hidden ${d.contacts.trailHiddenShareLifted}`);
+  }
+  assert.ok(by['200K'].normalErrorDeg.transferred.p95 < 2 && by['100K'].normalErrorDeg.transferred.p95 < 3, 'shading stays within 2° (200K) and 3° (100K, the default) p95');
+  assert.ok(/const ANATOMY_DEFAULT = '100K'/.test(readFileSync(new URL('./app.mjs', import.meta.url), 'utf8')));
+});
+
+test('PERF: only the renderer sees a derivative; mechanics, recordings, IMPRINT and sculpture keep the authoritative mesh', () => {
+  const app = readFileSync(new URL('./app.mjs', import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');
+  const uses = [...app.matchAll(/renderingPart\(/g)].length; assert.equal(uses, 1);
+  const body = app.slice(app.indexOf('async function applyAnatomy'), app.indexOf('function syncAnatomyChip'));
+  assert.ok(/renderer\.addBone\(r\.part, r\.normals\)/.test(body));
+  assert.ok(!/T\.parts\s*=|t\.parts\s*=|\.parts\[0\]\s*=/.test(app), 'nothing replaces the authoritative parts');
+  for (const f of ['territory.mjs', 'spatial.mjs', 'sculpture.mjs', 'imprint.mjs', 'lines.mjs', 'terrain-intel.mjs', '../reincarnation/rider.mjs', '../caster/plant.mjs']) {
+    assert.ok(!/anatomy-lod|\.atld/.test(readFileSync(new URL('./' + f, import.meta.url), 'utf8')), `${f} must not know about derivatives`);
+  }
+  assert.ok(/showFullAnatomy\(\); imprint\.open\(\)/.test(app), 'IMPRINT draws the full anatomy');
+});

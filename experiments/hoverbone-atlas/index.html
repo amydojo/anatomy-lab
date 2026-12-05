@@ -47,6 +47,8 @@ button:disabled{opacity:.38}
 .shotchip button{font:600 9.5px/1 var(--mono);letter-spacing:.14em;padding:7px 10px;border-radius:999px;border:1px solid rgba(239,231,215,.28);background:rgba(20,18,16,.72);color:var(--ivory)}
 .shotchip button b{color:var(--orange);font-weight:700}
 @media (orientation:portrait){.shotchip{top:calc(env(safe-area-inset-top) + 14px)}}
+.anatomychip{top:calc(env(safe-area-inset-top) + 58px);right:calc(env(safe-area-inset-right) + 150px)}
+@media (orientation:portrait){.anatomychip{top:calc(env(safe-area-inset-top) + 78px);right:calc(env(safe-area-inset-right) + 12px)}}
 .wedge{top:calc(env(safe-area-inset-top) + 96px);right:calc(env(safe-area-inset-right) + 16px);text-align:right;font:600 10.5px/1.7 var(--mono);letter-spacing:.18em;color:var(--orchid);opacity:0;transition:opacity .3s}
 .wedge small{display:block;font-weight:500;font-size:8.5px;color:rgba(239,231,215,.78)}
 body.wedged .wedge{opacity:1}
@@ -141,6 +143,7 @@ body.imprint .sheet#imprint{transform:none}
   <button id="ghostMode" aria-label="Articulated or trail-only ghost">BODY</button>
   <button id="ghostClose" aria-label="Remove the ghost">✕</button>
 </div>
+<div class="hud shotchip anatomychip ridehud"><button id="anatomyBtn" aria-label="Switch anatomy rendering quality: FULL, 200K, 100K or 40K triangles. Contact, collision and recordings always use the full mesh">ANATOMY <b>100K</b></button></div>
 <div class="hud shotchip ridehud"><button id="shotBtn" aria-label="Switch camera presentation: A is rotation-bounded orientation with the hard cutaway (33096b8), B is the coupled shot with ghost translucency">SHOT <b>B</b> · GHOST</button></div>
 <div class="hud wedge ridehud" id="wedge" role="status" aria-live="polite">WEDGED IN A CREASE<small>TAP RESPAWN TO RIDE ON</small></div>
 <div class="hud hint ridehud" id="hint"><u>LEFT THUMB · TAIL</u>&nbsp;&nbsp;&nbsp;<b>RIGHT THUMB · NOSE</b><br>DRAG UP AND DOWN · LET GO TO COAST</div>
