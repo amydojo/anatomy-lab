@@ -6,8 +6,11 @@ import { STEP, SCALE, SKIN, HOVER } from '../reincarnation/rider.mjs';
 import {createResonantRider,CAPACITY,MIN_CHARGE} from './resonant-rider.mjs';
 import {createRecoil,cancelRecoil,updateRecoil,liftRecoil} from '../caster-overdrive/recoil.mjs';
 import * as classicVisual from '../caster-overdrive/resonance.mjs';
-import * as regulatedVisual from './regulation.mjs';
-const regulated=new URLSearchParams(location.search).get('visual')!=='classic';
+import * as regulation002 from './regulation.mjs';
+import * as receptivity003 from './receptivity.mjs';
+const visualChoice=new URLSearchParams(location.search).get('visual');
+const regulated=visualChoice!=='classic';
+const regulatedVisual=visualChoice==='regulation'?regulation002:receptivity003;
 const {createResonance,resetResonance,advanceResonance,drawResonance}=regulated?regulatedVisual:classicVisual;
 import { createRenderer, frameMatrix } from './renderer.mjs';
 import { linkEnergy, DEG } from '../caster/plant.mjs';
@@ -26,7 +29,7 @@ import { SHOT_LABEL } from './diagnostics.mjs';
 import { metronome, heapMB, METRONOME_EVERY } from './perf.mjs';
 import { QUALITIES, RENDER_LIFT_LOCAL, renderingPart } from './anatomy-lod.mjs';
 
-const BUILD = 'HOVER BONE / RESONANCE 002';
+const BUILD = visualChoice==='classic'?'HOVER BONE / RESONANCE 001':visualChoice==='regulation'?'HOVER BONE / RESONANCE 002':'HOVER BONE / RESONANCE 003';
 const $ = (id) => document.getElementById(id);
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -414,7 +417,7 @@ function drawThumbs() {
   if(resonanceEnabled){
     const p=rider.board().gimbal,v=rider.worldVelocity(),a=project(cam,p,W,H),b=project(cam,add(p,mul(v,.1)),W,H);
     const valid=a.every(Number.isFinite)&&b.every(Number.isFinite)&&a[2]>1e-6&&a[0]>=0&&a[0]<=1&&a[1]>=0&&a[1]<=1;
-    if(regulated||valid||!resonance.release)drawResonance(og,resonance,thumbs,valid?[a[0]*W,a[1]*H]:regulated?null:[W/2,H/2],valid?[(b[0]-a[0])*W,(b[1]-a[1])*H]:[0,0]);
+    if(regulated||valid||!resonance.release)drawResonance(og,resonance,thumbs,valid?[a[0]*W,a[1]*H]:regulated?null:[W/2,H/2],valid?[(b[0]-a[0])*W,(b[1]-a[1])*H]:[0,0],[W,H]);
     return;
   }
   const Tt = travel();
