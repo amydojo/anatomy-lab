@@ -1,10 +1,10 @@
 import {CAPACITY,MIN_CHARGE} from './mechanics.mjs';
 export function drawCharge(g,m,thumbs,T,gesture,mode='LEGACY'){
  const r=m.overdrive;if(!r.enabled||!thumbs.every(t=>t.active)||r.stored<1)return;
- const a=thumbs.map(t=>[mode==='CLUTCH'?t.px:t.ax+t.x*T,mode==='CLUTCH'?t.y:t.ay-t.u*T]),dx=a[1][0]-a[0][0],dy=a[1][1]-a[0][1],d=Math.hypot(dx,dy);
+ const a=thumbs.map(t=>[mode!=='LEGACY'?t.px:t.ax+t.x*T,mode!=='LEGACY'?t.y:t.ay-t.u*T]),dx=a[1][0]-a[0][0],dy=a[1][1]-a[0][1],d=Math.hypot(dx,dy);
  if(d<65)return;
  const x=(a[0][0]+a[1][0])/2,y=(a[0][1]+a[1][1])/2,charge=r.stored/CAPACITY,rad=12+charge*29;
- const ready=r.stored>=MIN_CHARGE,armed=gesture.armed,boost=r.boost,tension=mode==='CLUTCH'?gesture.tension:0;
+ const ready=r.stored>=MIN_CHARGE,armed=gesture.armed,boost=r.boost,tension=mode!=='LEGACY'?gesture.tension:0;
  g.save();
  const glow=g.createRadialGradient(x,y,0,x,y,rad+(boost?12:0));
  glow.addColorStop(0,'rgba(255,250,255,'+(.15+charge*.6)+')');
