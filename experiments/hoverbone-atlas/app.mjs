@@ -19,6 +19,8 @@ import { createWedgeWatch } from './wedge.mjs';
 import { SHOT_LABEL } from './diagnostics.mjs';
 import { metronome, heapMB, METRONOME_EVERY } from './perf.mjs';
 import { QUALITIES, RENDER_LIFT_LOCAL, renderingPart } from './anatomy-lod.mjs';
+import { touchActuators, keyActuators, createArbiter } from './input.mjs';
+import { createGamepadInput } from './gamepad.mjs';
 
 const BUILD = 'HOVER BONE / ATLAS 001';
 const $ = (id) => document.getElementById(id);
@@ -60,13 +62,45 @@ document.addEventListener('touchmove', (e) => { if (!e.target.closest('.sheet'))
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 addEventListener('keydown', (e) => { if (e.target.closest && e.target.closest('input')) return; keys[e.code] = true; if (['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(e.code)) { e.preventDefault(); firstTouch(); } });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; for (const t of thumbs) { t.id = null; t.active = false; } });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; for (const t of thumbs) { t.id = null; t.active = false; } arbiter.disarm(); });
+// Input sources (input.mjs): touch, else an armed controller stick, else keyboard, per actuator and
+// per frame. Every source arrives as the same normalized [nose, tail] pair; nothing is smoothed.
+const arbiter = createArbiter();
+let padActs = null, padSeen = false, inputOwners = 'none/none';
+const SRC_CODE = { touch: 1, pad: 2, keys: 3 };
 function readInput() {
   if (screen !== 'ride') return [{ engaged: false, u: 0 }, { engaged: false, u: 0 }];
-  const kn = (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0), kt = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
-  const n = thumbs[0], t = thumbs[1];
-  return [{ engaged: n.active || !!kn, u: n.active ? n.u : kn }, { engaged: t.active || !!kt, u: -(t.active ? t.u : kt) }];
+  return arbiter.resolve(touchActuators(thumbs), padActs, keyActuators(keys));
 }
+// ---------------- controller (Gamepad API, DualShock 4 first) ----------------
+const PAD_HINT = '<u>LEFT STICK · TAIL</u>&nbsp;&nbsp;&nbsp;<b>RIGHT STICK · NOSE</b><br>PUSH UP AND DOWN · CENTRE TO COAST';
+const gamepad = createGamepadInput({
+  load: (k) => store(k), save: (k, v) => store(k, v),
+  onEvent: (type, data) => {
+    if (type !== 'calibrating') arbiter.disarm();   // connect, disconnect, calibration end: sticks must re-centre before driving
+    if (type === 'connected') { padSeen = true; flash(`${data.name} CONNECTED`); $('hint').innerHTML = PAD_HINT; }
+    if (type === 'disconnected') flash('CONTROLLER DISCONNECTED · ACTUATORS RELEASED');
+    if (type === 'calibrating') flash('CALIBRATING · HANDS OFF THE STICKS');
+    if (type === 'calibrated') flash(`STICKS CALIBRATED · DEAD ZONE ${Math.round(Math.max(...data.dz) * 100)}%`);
+    if (type === 'calibration-failed') flash(`CALIBRATION SKIPPED · ${String(data.reason).toUpperCase()}`);
+    if (rider) recorder.event('gamepad', { type, ...data });
+    syncPadChip();
+  },
+  onButton: (name) => {
+    if (name === 'r1' || name === 'l1') { if (screen !== 'ride') return; cameraIndex = (cameraIndex + (name === 'r1' ? 1 : CAMERAS.length - 1)) % CAMERAS.length; applyCamera(); recorder.event('camera', { mode: CAMERAS[cameraIndex].label, source: 'pad' }); }
+    else if (name === 'triangle') { if (screen === 'ride') $('resetBtn').onclick(); }
+    else if (name === 'options') go(screen === 'territory' ? 'ride' : 'territory');
+    else if (name === 'touchpad') go(screen === 'imprint' ? 'ride' : 'imprint');
+  },
+});
+function syncPadChip() {
+  const st = gamepad.status, b = $('padBtn'); if (!b) return;
+  document.body.classList.toggle('haspad', padSeen || !!st.unsupported);
+  b.innerHTML = st.connected ? `PAD <b>${st.calibrating ? 'CALIBRATING' : st.name}</b>` : st.unsupported ? 'PAD <b>UNSUPPORTED</b>' : 'PAD <b>OFF</b>';
+  b.title = st.connected ? `${st.id} · ${st.raw ? 'raw HID layout' : 'standard mapping'} · dead zone ${st.calibration.dz.map((v) => Math.round(v * 100) + '%').join(' / ')}${st.calibration.calibrated ? '' : ' (default)'} · tap or hold L3+R3 to recalibrate` : st.unsupported ? `${st.unsupported}: unknown layout, not used` : 'Controller disconnected';
+}
+addEventListener('gamepadconnected', () => syncPadChip());
+addEventListener('gamepaddisconnected', () => syncPadChip());
 
 // ---------------- world state ----------------
 const env = () => ({ VHF: globalThis.BodyVHF, Marrow: globalThis.BodyMarrow, MarrowRide: globalThis.BodyMarrowRide, MarrowSurface: globalThis.BodyMarrowSurface,
@@ -242,9 +276,11 @@ function frame(now) {
   // a negative frame delta is clamped to zero so the fixed-step accumulator never stalls.
   const realMs = Math.max(0, now - last), real = Math.min(0.05, realMs / 1000);
   last = now;
+  { const was = gamepad.status.connected; padActs = gamepad.poll(now); if (was !== gamepad.status.connected) syncPadChip(); }
   if (screen === 'imprint') { imprint.frame(real); requestAnimationFrame(frame); return; }
   if (screen === 'ride') acc += real;
   const inp = readInput();
+  { const o = arbiter.owner.map((x) => x || 'none').join('/'); if (o !== inputOwners) { inputOwners = o; if (o.includes('pad')) firstTouch(); recorder.event('input', { nose: arbiter.owner[0] || 'none', tail: arbiter.owner[1] || 'none' }); } }
   const t0 = performance.now();
   let n = 0, trailFeed = 0;
   const view = { dt: STEP, cam, camMode: cameraIndex, spin, body };
@@ -292,7 +328,7 @@ function frame(now) {
     points: [bd.gimbal, ...bd.decks.flatMap((d) => [d.hinge, d.pod])],   // diagnostics: what was presented, as presented
     perf: { physMs: cost - trailFeed, trailFeedMs: trailFeed, steps: n, camMs, trailItemsMs, drawMs: drawMs - trailItemsMs, hudMs,
       anatomyGpuMs: renderer.profile ? renderer.profile.anatomyMs : NaN, restGpuMs: renderer.profile ? renderer.profile.restMs : NaN,
-      metronomeMs: metro, heapMB: heapMB(), trailPoints: drawing[0].points + drawing[1].points, trailDraws: trailDrawCount, boneTris: renderer.boneTriangles, quality: anatomyQuality } });
+      metronomeMs: metro, heapMB: heapMB(), trailPoints: drawing[0].points + drawing[1].points, trailDraws: trailDrawCount, boneTris: renderer.boneTriangles, quality: anatomyQuality, srcNose: SRC_CODE[arbiter.owner[0]] || 0, srcTail: SRC_CODE[arbiter.owner[1]] || 0 } });
   if (perfLog && screen === 'ride' && perfLog.length < 200000) perfLog.push([now, realMs, cost - trailFeed, trailFeed, camMs, trailItemsMs, drawMs - trailItemsMs, hudMs, renderer.profile ? renderer.profile.anatomyMs : NaN, renderer.profile ? renderer.profile.restMs : NaN, metro, heapMB(), drawing[0].points + drawing[1].points, trailDrawCount, renderer.boneTriangles, rider.stats.ridden]);
   // A due checkpoint runs after this frame, never inside a physics step (spatial.mjs).
   if (recorder.checkpointDue) setTimeout(() => { if (!rider) return; const k0 = performance.now(); if (recorder.flushCheckpoint(rider)) recorder.event('checkpoint', { ms: +(performance.now() - k0).toFixed(1) }); }, 0);
@@ -367,6 +403,7 @@ function draw(now) {
 // ---------------- HUD (CASTER's thumb rails and phase dial) ----------------
 const overlay = $('overlay'), og = overlay.getContext('2d'), scope = $('scope'), sg = scope.getContext('2d');
 const phaseTrail = [];
+const padGauge = [0, 1].map(() => ({ ax: 0, ay: 0, u: 0, active: false, fade: 0 }));
 function drawThumbs() {
   const dpr = Math.min(devicePixelRatio || 1, 2);
   if (overlay.width !== Math.round(W * dpr)) { overlay.width = Math.round(W * dpr); overlay.height = Math.round(H * dpr); }
@@ -374,7 +411,11 @@ function drawThumbs() {
   if (screen !== 'ride') return;
   const Tt = travel();
   for (let i = 0; i < 2; i++) {
-    const t = thumbs[i];
+    let t = thumbs[i];
+    if (!t.active && arbiter.owner[i] === 'pad' && padActs) {   // controller: the same gauge, at the default thumb anchor
+      const u = i === 0 ? padActs[0].u : -padActs[1].u;
+      t = padGauge[i]; t.ax = W * (i ? 0.22 : 0.78); t.ay = H * 0.8; t.u = u; t.fade = 1;
+    } else if (!t.active && padGauge[i].fade > 0) t = padGauge[i];
     if (!t.active) { t.fade = Math.max(0, t.fade - 0.06); if (t.fade <= 0) continue; }
     og.globalAlpha = t.fade; og.strokeStyle = 'rgba(239,231,215,0.3)'; og.lineWidth = 1;
     og.beginPath(); og.moveTo(t.ax, t.ay - Tt); og.lineTo(t.ax, t.ay + Tt); og.stroke();
@@ -425,6 +466,7 @@ function hud(now) {
 function go(next) {
   if (next === screen) return;
   if (screen === 'ride' && next !== 'ride') { for (const t of thumbs) { t.id = null; t.active = false; } }
+  arbiter.disarm();   // a stick held through a screen change must re-centre before it drives
   if (next === 'imprint') { recorder.end(rider, 'imprint'); document.body.classList.add('imprint'); og.setTransform(1, 0, 0, 1, 0, 0); og.clearRect(0, 0, overlay.width, overlay.height); showFullAnatomy(); imprint.open(); }
   else { document.body.classList.remove('imprint'); if (screen === 'imprint') { imprint.close(); renderer.showBones(`${T.id}:${anatomyQuality}`); } }
   $('territory').classList.toggle('open', next === 'territory');
@@ -443,6 +485,7 @@ function applyShot() {
   $('shotBtn').setAttribute('aria-pressed', shotMode === 'B' ? 'true' : 'false');
   if (continuity) continuity.configure({ coupled: shotMode === 'B' ? 1 : 0 });
 }
+$('padBtn').onclick = () => { gamepad.calibrate(performance.now()); };
 $('anatomyBtn').onclick = async () => {
   if (!T || T.id !== 'cranium') { flash('ANATOMY FULL · NO DERIVATIVE HERE'); return; }
   anatomyPick = QUALITIES[(QUALITIES.indexOf(anatomyQuality) + 1) % QUALITIES.length]; store('atlas.anatomy', anatomyPick);
@@ -454,7 +497,7 @@ $('shotBtn').onclick = () => { shotMode = shotMode === 'B' ? 'A' : 'B'; store('a
 applyShot();
 $('camBtn').onclick = () => { cameraIndex = (cameraIndex + 1) % CAMERAS.length; applyCamera(); recorder.event('camera', { mode: CAMERAS[cameraIndex].label }); };
 $('resetBtn').onclick = () => { recorder.end(rider, 'reset'); reset(); };
-document.addEventListener('visibilitychange', () => { last = performance.now(); acc = 0; if (document.visibilityState === 'hidden' && rider) recorder.checkpoint(rider); });
+document.addEventListener('visibilitychange', () => { last = performance.now(); acc = 0; arbiter.disarm(); if (document.visibilityState === 'hidden' && rider) recorder.checkpoint(rider); });
 addEventListener('pagehide', () => { if (rider) recorder.checkpoint(rider); });
 
 // ---------------- TERRITORY sheet ----------------
@@ -501,5 +544,5 @@ const app = {
     return enterTerritory(line.territory, line.scale, null, sp);
   },
 };
-window.__atlas = { get loop() { return { acc, last, physMs, screen }; }, get rider() { return rider; }, get T() { return T; }, get screen() { return screen; }, get ghost() { return ghost; }, get drawing() { return drawing; }, recorder, storeReady, thumbs, readInput, app, get imprint() { return imprint; }, get continuity() { return continuity; }, get cam() { return cam; }, get wedge() { return wedge; }, perfLog, get anatomy() { return { quality: anatomyQuality, picked: anatomyPick, note: anatomyNote, triangles: renderer.boneTriangles }; } };
+window.__atlas = { get loop() { return { acc, last, physMs, screen }; }, get rider() { return rider; }, get T() { return T; }, get screen() { return screen; }, get ghost() { return ghost; }, get drawing() { return drawing; }, recorder, storeReady, thumbs, readInput, app, get imprint() { return imprint; }, get continuity() { return continuity; }, get cam() { return cam; }, get wedge() { return wedge; }, perfLog, gamepad, arbiter, get padActs() { return padActs; }, get anatomy() { return { quality: anatomyQuality, picked: anatomyPick, note: anatomyNote, triangles: renderer.boneTriangles }; } };
 boot();

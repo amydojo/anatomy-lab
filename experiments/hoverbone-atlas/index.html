@@ -43,12 +43,12 @@ button.on{border-color:rgba(249,115,28,.7);color:var(--ivory);background:rgba(24
 button.orchid.on{border-color:rgba(241,31,137,.7);background:rgba(241,31,137,.16)}
 button:disabled{opacity:.38}
 .hint{left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 112px);text-align:center;font:500 9.5px/1.7 var(--mono);letter-spacing:.16em;color:rgba(239,231,215,.78);transition:opacity .6s ease}
-.shotchip{top:calc(env(safe-area-inset-top) + 58px);right:calc(env(safe-area-inset-right) + 12px);pointer-events:auto}
-.shotchip button{font:600 9.5px/1 var(--mono);letter-spacing:.14em;padding:7px 10px;border-radius:999px;border:1px solid rgba(239,231,215,.28);background:rgba(20,18,16,.72);color:var(--ivory)}
-.shotchip button b{color:var(--orange);font-weight:700}
-@media (orientation:portrait){.shotchip{top:calc(env(safe-area-inset-top) + 14px)}}
-.anatomychip{top:calc(env(safe-area-inset-top) + 58px);right:calc(env(safe-area-inset-right) + 150px)}
-@media (orientation:portrait){.anatomychip{top:calc(env(safe-area-inset-top) + 78px);right:calc(env(safe-area-inset-right) + 12px)}}
+.chiprow{top:calc(env(safe-area-inset-top) + 66px);right:calc(env(safe-area-inset-right) + 12px);display:flex;flex-direction:row-reverse;align-items:center;gap:8px;pointer-events:auto}
+.chiprow button{font:600 9.5px/1 var(--mono);letter-spacing:.14em;padding:7px 10px;border-radius:999px;border:1px solid rgba(239,231,215,.28);background:rgba(20,18,16,.72);color:var(--ivory);white-space:nowrap}
+.chiprow button b{color:var(--orange);font-weight:700}
+#padBtn{display:none}
+body.haspad #padBtn{display:block}
+@media (orientation:portrait){.chiprow{top:calc(env(safe-area-inset-top) + 14px);flex-direction:column;align-items:flex-end;gap:6px}.chiprow #anatomyBtn{margin-top:32px}}
 .wedge{top:calc(env(safe-area-inset-top) + 96px);right:calc(env(safe-area-inset-right) + 16px);text-align:right;font:600 10.5px/1.7 var(--mono);letter-spacing:.18em;color:var(--orchid);opacity:0;transition:opacity .3s}
 .wedge small{display:block;font-weight:500;font-size:8.5px;color:rgba(239,231,215,.78)}
 body.wedged .wedge{opacity:1}
@@ -143,8 +143,7 @@ body.imprint .sheet#imprint{transform:none}
   <button id="ghostMode" aria-label="Articulated or trail-only ghost">BODY</button>
   <button id="ghostClose" aria-label="Remove the ghost">✕</button>
 </div>
-<div class="hud shotchip anatomychip ridehud"><button id="anatomyBtn" aria-label="Switch anatomy rendering quality: FULL, 200K, 100K or 40K triangles. Contact, collision and recordings always use the full mesh">ANATOMY <b>100K</b></button></div>
-<div class="hud shotchip ridehud"><button id="shotBtn" aria-label="Switch camera presentation: A is rotation-bounded orientation with the hard cutaway (33096b8), B is the coupled shot with ghost translucency">SHOT <b>B</b> · GHOST</button></div>
+<div class="hud chiprow ridehud"><button id="shotBtn" aria-label="Switch camera presentation: A is rotation-bounded orientation with the hard cutaway (33096b8), B is the coupled shot with ghost translucency">SHOT <b>B</b> · GHOST</button><button id="anatomyBtn" aria-label="Switch anatomy rendering quality: FULL, 200K, 100K or 40K triangles. Contact, collision and recordings always use the full mesh">ANATOMY <b>100K</b></button><button id="padBtn" aria-label="Game controller status. Tap, or hold L3 and R3, to recalibrate the stick dead zones">PAD <b>OFF</b></button></div>
 <div class="hud wedge ridehud" id="wedge" role="status" aria-live="polite">WEDGED IN A CREASE<small>TAP RESPAWN TO RIDE ON</small></div>
 <div class="hud hint ridehud" id="hint"><u>LEFT THUMB · TAIL</u>&nbsp;&nbsp;&nbsp;<b>RIGHT THUMB · NOSE</b><br>DRAG UP AND DOWN · LET GO TO COAST</div>
 <canvas class="hud ridehud" id="scope" width="160" height="160" aria-hidden="true"></canvas>

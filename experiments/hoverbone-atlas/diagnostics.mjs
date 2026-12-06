@@ -16,7 +16,7 @@ export const CAMERA_FIELDS = Object.freeze([
   'turnDeg', 'desiredTurnDeg', 'lagDeg', 'shotFraction', 'swinging', 'rigCut',
   'boundsMinX', 'boundsMaxX', 'boundsMinY', 'boundsMaxY', 'boundsSizePx', 'nearestDepth',
   'cutaway', 'visibility', 'gimbalSeen', 'noseSeen', 'tailSeen', 'blocked',
-  'physMs', 'trailFeedMs', 'steps', 'camMs', 'trailItemsMs', 'drawMs', 'hudMs', 'anatomyGpuMs', 'restGpuMs', 'metronomeMs', 'heapMB', 'trailPoints', 'trailDraws', 'boneTris', 'quality',
+  'physMs', 'trailFeedMs', 'steps', 'camMs', 'trailItemsMs', 'drawMs', 'hudMs', 'anatomyGpuMs', 'restGpuMs', 'metronomeMs', 'heapMB', 'trailPoints', 'trailDraws', 'boneTris', 'quality', 'srcNose', 'srcTail',
 ]);
 export const CAMERA_UNITS = Object.freeze({
   t: 's ride time', frameMs: 'ms real frame', shot: '0 = A (rotation-only + HOLE) · 1 = B (coupled shot + GHOST)', camMode: '0 CINEMA · 1 CHASE · 2 IMMERSIVE',
@@ -26,12 +26,13 @@ export const CAMERA_UNITS = Object.freeze({
   swinging: '0|1 bounded swing active', rigCut: '0|1 rig safety cut this frame', boundsMinX: 'screen fraction, vehicle points (gimbal, hinges, pods)', boundsSizePx: 'px diagonal of the vehicle bounds', nearestDepth: 'au nearest vehicle point in front of the eye',
   cutaway: '0..1 sightline treatment strength', visibility: 'share of gimbal and pods with a clear sightline', blocked: '0|1 bone covers the board',
   physMs: 'ms rider physics + recording this frame (trail feed excluded)', trailFeedMs: 'ms adding contact points to trails', steps: 'physics steps this frame', camMs: 'ms rig + CONTINUITY + wedge watch', trailItemsMs: 'ms assembling trail draws (incl. open-tail rebake)', drawMs: 'ms render submission (CPU, trail assembly excluded)', hudMs: 'ms HUD',
-  anatomyGpuMs: 'ms anatomy pass, synchronised (only with ?perf=gpu)', restGpuMs: 'ms rest of the frame, synchronised (only with ?perf=gpu)', metronomeMs: 'ms fixed CPU workload, every 5 s (device speed)', heapMB: 'MB JS heap (Chromium only)', trailPoints: 'live trail points (both)', trailDraws: 'trail draw calls this frame', boneTris: 'anatomy triangles drawn', quality: '0 FULL · 1 200K · 2 100K · 3 40K',
+  anatomyGpuMs: 'ms anatomy pass, synchronised (only with ?perf=gpu)', restGpuMs: 'ms rest of the frame, synchronised (only with ?perf=gpu)', metronomeMs: 'ms fixed CPU workload, every 5 s (device speed)', heapMB: 'MB JS heap (Chromium only)', trailPoints: 'live trail points (both)', trailDraws: 'trail draw calls this frame', boneTris: 'anatomy triangles drawn', quality: '0 FULL · 1 200K · 2 100K · 3 40K', srcNose: '0 none · 1 touch · 2 controller · 3 keyboard', srcTail: '0 none · 1 touch · 2 controller · 3 keyboard',
 });
 
 const QUALITY_INDEX = { FULL: 0, '200K': 1, '100K': 2, '40K': 3 };
 const PERF_KEYS = ['physMs', 'trailFeedMs', 'steps', 'camMs', 'trailItemsMs', 'drawMs', 'hudMs', 'anatomyGpuMs', 'restGpuMs', 'metronomeMs', 'heapMB', 'trailPoints', 'trailDraws', 'boneTris'];
-const perfRow = (p) => Object.fromEntries([...PERF_KEYS.map((k) => [k, p && Number.isFinite(p[k]) ? p[k] : NaN]), ['quality', p && p.quality in QUALITY_INDEX ? QUALITY_INDEX[p.quality] : NaN]]);
+const SRC_KEYS = ['srcNose', 'srcTail'];   // input source per actuator: 0 none · 1 touch · 2 controller · 3 keyboard
+const perfRow = (p) => Object.fromEntries([...PERF_KEYS.map((k) => [k, p && Number.isFinite(p[k]) ? p[k] : NaN]), ['quality', p && p.quality in QUALITY_INDEX ? QUALITY_INDEX[p.quality] : NaN], ...SRC_KEYS.map((k) => [k, p && Number.isFinite(p[k]) ? p[k] : NaN])]);
 const LIMIT = 36000;   // ≈ 10 minutes at 60 Hz; older frames roll off
 
 export function createCameraTrack() {

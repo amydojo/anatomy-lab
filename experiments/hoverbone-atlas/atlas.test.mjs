@@ -99,7 +99,7 @@ test('older AFTERBURN recordings load as such, with no invented spatial data', (
 });
 
 test('no propulsion, steering, flight, escape or recovery is introduced, and nothing writes mechanics', () => {
-  for (const f of ['territory.mjs', 'terrain-intel.mjs', 'spatial.mjs', 'drawing.mjs', 'lines.mjs', 'sculpture.mjs', 'imprint.mjs', 'app.mjs', 'store.mjs', 'continuity.mjs', 'wedge.mjs', 'diagnostics.mjs']) {
+  for (const f of ['territory.mjs', 'terrain-intel.mjs', 'spatial.mjs', 'drawing.mjs', 'lines.mjs', 'sculpture.mjs', 'imprint.mjs', 'app.mjs', 'store.mjs', 'continuity.mjs', 'wedge.mjs', 'diagnostics.mjs', 'input.mjs', 'gamepad.mjs']) {
     const src = readFileSync(new URL('./' + f, import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');
     for (const banned of ['thrust', 'targetSpeed', 'targetVelocity', 'boost', 'autopilot', 'assist', 'RHYTHM', 'steerToward', 'createImpulse', 'recover\\(', 'escape\\(', 'gravity', 'm\\.v\\[\\d\\]\\s*=[^=]', 'm\\.q\\[\\d\\]\\s*=[^=]', 'stats\\.\\w+\\s*=[^=]', 'm\\.p\\.\\w+\\s*=[^=]']) {
       assert.ok(!new RegExp(banned).test(src), `${f} matches ${banned}`);
@@ -345,4 +345,134 @@ test('PERF: only the renderer sees a derivative; mechanics, recordings, IMPRINT 
     assert.ok(!/anatomy-lod|\.atld/.test(readFileSync(new URL('./' + f, import.meta.url), 'utf8')), `${f} must not know about derivatives`);
   }
   assert.ok(/showFullAnatomy\(\); imprint\.open\(\)/.test(app), 'IMPRINT draws the full anatomy');
+});
+
+// ---------------- CONTROLLER: Gamepad API (DualShock 4) as a CASTER input source ----------------
+// Automated input tests: synthetic Gamepad objects, not a physical DualShock 4.
+const IN = await import('./input.mjs');
+const GP = await import('./gamepad.mjs');
+const idle2 = () => [{ engaged: false, u: 0 }, { engaged: false, u: 0 }];
+const thumbsOf = (nose, tail) => [nose ? { active: true, u: nose } : { active: false, u: 0 }, tail ? { active: true, u: tail } : { active: false, u: 0 }];
+// A DualShock 4 as browsers expose it: standard mapping, 8-bit sticks, rest offset and noise.
+const q8 = (v) => Math.round((Math.max(-1, Math.min(1, v)) + 1) * 127.5) / 127.5 - 1;
+function ds4(axes, pressedIdx = [], { mapping = 'standard', id = 'Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)', nButtons = 18 } = {}) {
+  return { id, index: 0, connected: true, mapping, axes: axes.map(q8), buttons: Array.from({ length: nButtons }, (_, i) => ({ pressed: pressedIdx.includes(i), value: pressedIdx.includes(i) ? 1 : 0 })) };
+}
+function stickTrajectory(seconds, seed) {   // [tailY, noseY] per 60 Hz frame, raw axis units (up = −1)
+  let s = seed >>> 0; const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296 - 0.5);
+  const out = [];
+  for (let f = 0; f < seconds * 60; f++) {
+    const t = f / 60, rest = [0.02 + rnd() * 0.06, -0.015 + rnd() * 0.06];
+    let y;
+    if (t < 1.2) y = rest;                                               // hands off: auto-calibration window
+    else if (t % 9 < 6) { const w = 2 * Math.PI * 1.15 * t; y = [-0.95 * Math.sin(w) + rest[0], -0.95 * Math.sin(w - Math.PI / 2.4) + rest[1]]; }   // rhythmic pumping
+    else if (t % 9 < 7.5) y = rest;                                      // centre both: coast
+    else y = [rest[0], -0.7 * Math.sin(2 * Math.PI * 0.8 * t) + rest[1]];   // nose alone
+    out.push(y);
+  }
+  return out;
+}
+
+test('CONTROLLER: touch-only input is unchanged (normalized pair identical to the accepted readInput)', () => {
+  const old = (th, keys) => { const kn = (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0), kt = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), n = th[0], t = th[1]; return [{ engaged: n.active || !!kn, u: n.active ? n.u : kn }, { engaged: t.active || !!kt, u: -(t.active ? t.u : kt) }]; };
+  const arb = IN.createArbiter(); let s = 7; const r = () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648);
+  for (let k = 0; k < 5000; k++) {
+    const th = [{ active: r() < 0.6, u: r() * 2 - 1 }, { active: r() < 0.6, u: r() * 2 - 1 }], keys = { ArrowUp: r() < 0.1, ArrowDown: r() < 0.1, KeyW: r() < 0.1, KeyS: r() < 0.1 };
+    const a = arb.resolve(IN.touchActuators(th), null, IN.keyActuators(keys)), b = old(th, keys);
+    for (let i = 0; i < 2; i++) { assert.equal(a[i].engaged, b[i].engaged); if (a[i].engaged) assert.ok(Object.is(a[i].u, b[i].u), `${k}/${i}`); }
+  }
+});
+
+test('CONTROLLER: sticks map to the CASTER convention; the dead zone is a lifted thumb; the range is continuous and full', () => {
+  const p = IN.profileFor(ds4([0, 0, 0, 0])), cal = IN.defaultCalibration();
+  assert.equal(p.name, 'DUALSHOCK 4'); assert.equal(p.tailAxis, 1); assert.equal(p.noseAxis, 3);
+  const act = (tailY, noseY) => IN.padActuators({ axes: [0, tailY, 0, noseY] }, p, cal);
+  // left stick up ≡ left thumb up (tail), right stick up ≡ right thumb up (nose): same normalized pair
+  for (const v of [0.3, 0.75, 1]) {
+    const a = act(-v, -v), b = IN.touchActuators(thumbsOf(IN.stickU(-v, 0, cal.dz[1]), IN.stickU(-v, 0, cal.dz[0])));
+    assert.deepEqual(a, b);
+    assert.ok(a[0].u > 0 && a[1].u < 0, 'nose up positive, tail sign-flipped as for thumbs');
+  }
+  // inside the dead zone: disengaged (thumb lifted), on either side, for either stick
+  for (const y of [0, 0.05, -0.11, 0.12]) assert.deepEqual(act(y, y), idle2());
+  // just outside: engaged at ~0 (thumb resting on its anchor); full deflection reaches exactly ±1; monotone
+  const e = act(0, -(cal.dz[1] + 1e-6)); assert.equal(e[0].engaged, true); assert.ok(e[0].u > 0 && e[0].u < 1e-5);
+  assert.equal(act(-1, -1)[0].u, 1); assert.equal(act(1, 1)[0].u, -1); assert.equal(act(-1, 1)[1].u, -1);
+  let prev = -Infinity; for (let y = 1; y >= -1; y -= 0.01) { const u = IN.stickU(y, 0, cal.dz[1]); if (u !== null) { assert.ok(u >= prev); prev = u; } }
+  // X axes never engage anything
+  assert.deepEqual(IN.padActuators({ axes: [1, 0, -1, 0] }, p, cal), idle2());
+});
+
+test('CONTROLLER: identical normalized sequences from controller and touchscreen give identical RIDER 002 mechanics (cranium 3×, 75 s)', async () => {
+  const T = at(await loadTerritory('cranium', envNode()), 3), { namedSpawns, survey } = await import('./terrain-intel.mjs');
+  const sp = namedSpawns(T, survey(T, 160)).find((x) => x.name === 'VERTEX') || namedSpawns(T, survey(T, 160))[0];
+  const traj = stickTrajectory(75, 2026), STEPS_PER_FRAME = Math.round(1 / 60 / STEP);
+  // A: the whole controller path — Gamepad API poll, auto-calibration, dead zone, arbitration
+  let gp = null; const pad = GP.createGamepadInput({ getGamepads: () => [gp] }), arbA = IN.createArbiter(), seqA = [];
+  for (let f = 0; f < traj.length; f++) { gp = ds4([0, traj[f][0], 0, traj[f][1]]); seqA.push(arbA.resolve(IN.touchActuators(thumbsOf(0, 0)), pad.poll(f * 1000 / 60), IN.keyActuators({}))); }
+  assert.ok(pad.status.calibration.calibrated, 'auto-calibrated on connect');
+  // B: the same normalized pair produced by touchscreen thumbs (nose = right thumb, tail = left thumb, sign-flipped)
+  const arbB = IN.createArbiter(), seqB = seqA.map((a) => arbB.resolve(IN.touchActuators([a[0].engaged ? { active: true, u: a[0].u } : { active: false, u: 0 }, a[1].engaged ? { active: true, u: -a[1].u } : { active: false, u: 0 }]), null, IN.keyActuators({})));
+  for (let f = 0; f < seqA.length; f++) for (let i = 0; i < 2; i++) { assert.equal(seqA[f][i].engaged, seqB[f][i].engaged); if (seqA[f][i].engaged) assert.ok(Object.is(seqA[f][i].u, seqB[f][i].u)); }
+  const lifts = seqA.reduce((n, a, f) => n + (f && a.some((x, i) => seqA[f - 1][i].engaged && !x.engaged) ? 1 : 0), 0);
+  assert.ok(lifts >= 20, `dead-zone lifts exercised (${lifts})`);
+  // run the accepted plant on both, frame by frame (one input sample per 60 Hz frame, 240 Hz steps)
+  const ride = (seq) => { const r = createRider({ world: T.world, surface: T.surface, spawn: sp.spawn }), states = [];
+    for (let f = 0; f < seq.length; f++) { for (let k = 0; k < STEPS_PER_FRAME; k++) r.step(seq[f], STEP); if (f % 60 === 0) states.push(JSON.stringify({ q: [...r.m.q], v: [...r.m.v], stats: r.stats })); }
+    return { r, states }; };
+  const a = ride(seqA), b = ride(seqB);
+  assert.deepEqual(a.states, b.states);
+  assert.equal(JSON.stringify({ q: [...a.r.m.q], v: [...a.r.m.v], P: a.r.pose().P, ledger: a.r.m.ledger }), JSON.stringify({ q: [...b.r.m.q], v: [...b.r.m.v], P: b.r.pose().P, ledger: b.r.m.ledger }));
+  assert.ok(a.r.stats.ridden > 20, `rhythmic propulsion from the controller (${a.r.stats.ridden.toFixed(1)} m)`);
+});
+
+test('CONTROLLER: disconnect releases at once; reconnecting, calibrating or losing a touch takeover requires the stick to re-centre', () => {
+  let list = [ds4([0, 0, 0, 0])]; const events = []; const pad = GP.createGamepadInput({ getGamepads: () => list, onEvent: (t) => events.push(t) }), arb = IN.createArbiter();
+  let seen = 0; const frame = (ms, touch = thumbsOf(0, 0)) => { const p = pad.poll(ms); for (; seen < events.length; seen++) if (events[seen] !== 'calibrating') arb.disarm(); return arb.resolve(IN.touchActuators(touch), p, IN.keyActuators({})); };   // as app.mjs onEvent
+  let t = 0; for (; t < 1000; t += 16) frame(t);              // connect + auto-calibrate at rest
+  assert.ok(events.includes('connected') && events.includes('calibrated'));
+  frame(t += 16); list = [ds4([0, -1, 0, -1])]; let o = frame(t += 16); assert.ok(o[0].engaged && o[1].engaged, 'driving');
+  list = [null]; o = frame(t += 16); assert.deepEqual(o, idle2(), 'gone: released on the same frame'); assert.equal(events.at(-1), 'disconnected');
+  list = [{ ...ds4([0, -1, 0, -1]), connected: false }]; assert.deepEqual(frame(t += 16), idle2());
+  list = [ds4([0, -1, 0, -1])]; for (let k = 0; k < 60; k++) assert.deepEqual(frame(t += 16), idle2(), 'reconnected with sticks held: not engaged (and calibration refuses moved sticks)');
+  assert.ok(events.includes('calibration-failed'));
+  list = [ds4([0, 0, 0, 0])]; frame(t += 16); list = [ds4([0, -1, 0, -1])]; assert.ok(frame(t += 16)[0].engaged, 're-centred: drives again');
+  // touch takes over; lifting the thumb does not hand the actuator back to the held stick
+  o = frame(t += 16, thumbsOf(0.4, 0)); assert.equal(arb.owner[0], 'touch'); assert.equal(o[0].u, 0.4);
+  o = frame(t += 16); assert.equal(o[0].engaged, false, 'stick still held off-centre: disarmed'); assert.equal(o[1].engaged, true);
+  list = [ds4([0, -1, 0, 0])]; frame(t += 16); list = [ds4([0, -1, 0, -1])]; assert.ok(frame(t += 16)[0].engaged);
+});
+
+test('CONTROLLER: no smoothing or memory — each frame is a function of that frame (beyond the re-centre arm); calibration sits above rest noise', () => {
+  const p = IN.profileFor(ds4([0, 0, 0, 0])), cal = IN.defaultCalibration(), traj = stickTrajectory(20, 9);
+  const arb = IN.createArbiter(); arb.resolve(IN.touchActuators(thumbsOf(0, 0)), idle2(), IN.keyActuators({}));   // armed
+  for (const [ty, ny] of traj) {
+    const g = ds4([0, ty, 0, ny]), live = arb.resolve(IN.touchActuators(thumbsOf(0, 0)), IN.padActuators(g, p, cal), IN.keyActuators({}));
+    assert.deepEqual(live, IN.padActuators(g, p, cal));
+  }
+  const rest = Array.from({ length: 48 }, (_, k) => [0.03 + 0.05 * Math.sin(k * 1.7), -0.02 + 0.06 * Math.cos(k * 2.3)]);
+  const r = IN.calibrate(rest); assert.ok(r.ok);
+  for (let s = 0; s < 2; s++) { assert.ok(r.cal.dz[s] > r.cal.noise[s] * 1.5 && r.cal.dz[s] >= IN.DEFAULT_DEAD_ZONE && r.cal.dz[s] <= IN.DEAD_ZONE_LIMITS[1]); for (const v of rest) assert.equal(IN.stickU(v[s], r.cal.center[s], r.cal.dz[s]), null, 'rest never engages'); }
+  assert.equal(IN.calibrate(rest.map(([a, b], k) => [a + (k > 30 ? 0.6 : 0), b])).ok, false, 'moving sticks are refused');
+});
+
+test('CONTROLLER: buttons are edges — R1/L1 camera, Triangle respawn, Options territory, touchpad IMPRINT (when exposed), L3+R3 recalibrate; raw and unknown layouts', () => {
+  const B = IN.STANDARD.buttons; let held = [], list = () => [ds4([0, 0, 0, 0], held)]; const got = [], ev = [];
+  const pad = GP.createGamepadInput({ getGamepads: () => list(), onButton: (n) => got.push(n), onEvent: (t) => ev.push(t) });
+  let t = 0; for (; t < 1000; t += 16) pad.poll(t);
+  for (const b of ['r1', 'l1', 'triangle', 'options', 'touchpad']) { held = [B[b]]; for (let k = 0; k < 10; k++) pad.poll(t += 16); held = []; pad.poll(t += 16); }
+  assert.deepEqual(got, ['r1', 'l1', 'triangle', 'options', 'touchpad'], 'one press each, however long it is held');
+  held = [B.l3, B.r3]; for (let k = 0; k < 50; k++) pad.poll(t += 16); assert.equal(ev.filter((e) => e === 'calibrating').length, 2, 'auto on connect + L3/R3 hold');
+  // touchpad not exposed (17 buttons, e.g. Safari): everything else still works, nothing is invented
+  const short = GP.createGamepadInput({ getGamepads: () => [ds4([0, 0, 0, 0], held, { nButtons: 17 })], onButton: (n) => got.push(n) });
+  held = []; for (let k = 0; k <= 60; k++) short.poll(k * 16);   // through auto-calibration (buttons are ignored while it runs)
+  const before = got.length; held = [17]; short.poll(1000); held = [B.r1]; short.poll(1016);
+  assert.deepEqual(got.slice(before), ['r1'], 'no touchpad press reported where the browser does not expose it');
+  // Firefox raw HID DualShock 4: right stick Y on axis 5, touchpad on 13
+  const raw = IN.profileFor({ id: '054c-09cc-Wireless Controller', mapping: '', axes: [0, 0, 0, 0, 0, 0], buttons: [] });
+  assert.equal(raw.noseAxis, 5); assert.equal(raw.buttons.touchpad, 13); assert.equal(raw.raw, true);
+  // an unknown non-standard layout never drives the board
+  assert.equal(IN.profileFor({ id: 'Generic USB Joystick', mapping: '', axes: [0, 0, 0, 0], buttons: [] }), null);
+  const unk = GP.createGamepadInput({ getGamepads: () => [{ id: 'Generic USB Joystick', index: 0, connected: true, mapping: '', axes: [0, -1, 0, -1], buttons: [] }] });
+  assert.equal(unk.poll(0), null); assert.equal(unk.status.unsupported, 'Generic USB Joystick');
 });
