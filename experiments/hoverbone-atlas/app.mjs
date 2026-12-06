@@ -32,12 +32,13 @@ import {createDirector,copyCamera,drawInvitation} from './director.mjs';
 import {createKineticDirector,createScore} from './kinetic-director.mjs';
 import {createKineticDirector as createInvitationDirector} from './invitation-director.mjs';
 import {chooseDeparture} from './invitation.mjs';
+import {createLocalScore} from './local-score.mjs';
 const invitationIntro=!['overture','kinetic','off'].includes(new URLSearchParams(location.search).get('intro'));
 let demoTrace=[],departureEvidence=null,arrivalChanged=false;
 const kineticIntro=new URLSearchParams(location.search).get('intro')!=='overture';
-const score=createScore();let demoSpin=[0,0],demoDrawing=null,demoLast=[null,null],demoSeg=[0,0];
-function clearDemo(){if(demoDrawing)demoDrawing.forEach(x=>x.clear());demoDrawing=null;score.silence();}
-function clearIntro(){document.body.classList.remove('overture');$('introCopy').style.opacity='0';$('introVeil').style.opacity='0';$('introPrompt').style.opacity='0';$('introSound').style.display='none';directorFrame=null;score.silence();}
+const score=createScore(),localScore=createLocalScore();let scoreGate=false,scoreBusy=false;let demoSpin=[0,0],demoDrawing=null,demoLast=[null,null],demoSeg=[0,0];
+function clearDemo(){if(demoDrawing)demoDrawing.forEach(x=>x.clear());demoDrawing=null;score.silence();localScore.silence();}
+function clearIntro(){document.body.classList.remove('overture');$('introCopy').style.opacity='0';$('introVeil').style.opacity='0';$('introPrompt').style.opacity='0';$('introSound').style.display='none';directorFrame=null;score.silence();localScore.silence();scoreGate=false;$('scoreGate').hidden=true;}
 const introRequested=new URLSearchParams(location.search).get('intro')!=='off';
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let director=null,directorFrame=null,introLoading=introRequested&&!reducedMotion;
@@ -72,7 +73,7 @@ const travel = () => clamp(H * 0.15, 56, 120);
 let touched = false;
 function firstTouch() { if (touched) return; touched = true; setTimeout(() => $('hint').classList.add('gone'), 2200); }
 canvas.addEventListener('pointerdown', (e) => {
-  if (screen !== 'ride'||introLoading) return;
+  if (screen !== 'ride'||introLoading||scoreGate) return;
   director?.touch();
   e.preventDefault();
   const i = e.clientX >= W / 2 ? 0 : 1, t = thumbs[i];
@@ -96,7 +97,7 @@ const lift = (e) => {
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, lift);
 document.addEventListener('touchmove', (e) => { if (!e.target.closest('.sheet')) e.preventDefault(); }, { passive: false });
 document.addEventListener('gesturestart', (e) => e.preventDefault());
-addEventListener('keydown', (e) => { if (e.target.closest && e.target.closest('input')) return; keys[e.code] = true; if (['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(e.code)) { director?.touch(); e.preventDefault(); firstTouch(); } });
+addEventListener('keydown', (e) => { if (e.target.closest && e.target.closest('input')) return; if(scoreGate)return; keys[e.code] = true; if (['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(e.code)) { director?.touch(); e.preventDefault(); firstTouch(); } });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 addEventListener('blur', () => {interruptRelease('blur'); for (const k in keys) keys[k] = false; for (const t of thumbs) { t.id = null; t.active = false; } });
 function readInput() {
@@ -262,7 +263,7 @@ async function boot() {
           advanceSpin(demoSpin,a.m,dt);if(k%6!==0)return;
           a.regions().forEach((g,i)=>{if(!g.supported){if(demoLast[i])demoSeg[i]++;demoLast[i]=null;return;}if(demoLast[i]){const d=Math.hypot(...sub(g.point,demoLast[i]));if(d<SPACING)return;if(d>BREAK*SPACING)demoSeg[i]++;}demoDrawing[i].add(g.point,g.normal,a.m.time,demoSeg[i]);if(invitationIntro&&demoTrace.length<12000)demoTrace.push([...g.point]);demoLast[i]=g.point;});
         }});
-        $('introSound').style.display='block';
+        if(invitationIntro){scoreGate=true;$('scoreGate').hidden=false;localScore.restore().then(()=>{if(localScore.ready&&scoreGate&&!scoreBusy){$('scoreStatus').textContent=localScore.name+' · ready to play';$('scoreStart').disabled=false;}});}else $('introSound').style.display='block';
       }else director=createDirector({T,pose:rider.pose(),ride:copyCamera(cam)});
       document.body.classList.add('overture','director-enabled');
       document.body.classList.add('experience');
@@ -322,6 +323,8 @@ function frame(now) {
   // a negative frame delta is clamped to zero so the fixed-step accumulator never stalls.
   const realMs = Math.max(0, now - last), real = Math.min(0.05, realMs / 1000);
   last = now;
+  // Do not run the rig, solver, or director with dt=0 while waiting for audio.
+  if(scoreGate){requestAnimationFrame(frame);return;}
   if (screen === 'imprint') { imprint.frame(real); requestAnimationFrame(frame); return; }
   if(director&&!director.active&&document.body.classList.contains('overture'))clearIntro();
   const watching=director&&(director.mode==='overture'||director.mode==='invitation');
@@ -381,7 +384,7 @@ function frame(now) {
     $('introCopy').textContent=directorFrame.copy;$('introCopy').style.opacity=String(directorFrame.opacity??0);
     $('introVeil').style.opacity=String(directorFrame.veil||0);
     $('introPrompt').style.opacity=directorFrame.invite?'1':'0';
-    score.frame(directorFrame);
+    if(invitationIntro)localScore.frame(directorFrame,director.elapsed);else score.frame(directorFrame);
     if(!director.active)clearIntro();
   }
   const d0 = performance.now(); draw(now); const drawMs = performance.now() - d0;
@@ -557,7 +560,11 @@ function go(next) {
   $('navTerritory').classList.toggle('on', next === 'territory'); $('navImprint').classList.toggle('on', next === 'imprint');
   last = performance.now(); acc = 0;
 }
-$('introSound').onclick=async()=>{try{const on=await score.toggle();$('introSound').textContent=on?'SOUND ON':'SOUND';}catch{$('introSound').textContent='SOUND UNAVAILABLE';}};
+function startCinema(){scoreGate=false;$('scoreGate').hidden=true;last=performance.now();$('introSound').style.display='block';$('introSound').textContent=localScore.playing?'SOUND ON':'SOUND';}
+$('scoreFile').onchange=e=>{const f=e.target.files?.[0];if(!f)return;try{localScore.select(f);$('scoreStatus').textContent=localScore.name+' · ready to play';$('scoreStart').disabled=false;localScore.save();}catch(e){$('scoreStatus').textContent=e.message;}};
+$('scoreStart').onclick=async()=>{if(scoreBusy)return;scoreBusy=true;$('scoreStatus').textContent='Starting audio…';$('scoreStart').disabled=true;let timer;try{const started=await Promise.race([localScore.start(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Audio did not start within 8 seconds')),8000);})]);if(started&&scoreGate)startCinema();}catch(e){localScore.silence();if(scoreGate)$('scoreStatus').textContent=(e.message||'Playback unavailable')+' · Try again or enter silently.';}finally{clearTimeout(timer);scoreBusy=false;$('scoreStart').disabled=!localScore.ready;}};
+$('scoreSilent').onclick=()=>{localScore.silence();startCinema();};
+$('introSound').onclick=async()=>{try{const on=invitationIntro?await localScore.toggle(director?.elapsed||0):await score.toggle();$('introSound').textContent=on?'SOUND ON':'SOUND';}catch{$('introSound').textContent='SOUND UNAVAILABLE';}};
 $('experienceMenu').onclick=()=>document.body.classList.toggle('experience');
 $('navTerritory').onclick = () => go(screen === 'territory' ? 'ride' : 'territory');
 $('navImprint').onclick = () => go(screen === 'imprint' ? 'ride' : 'imprint');
@@ -580,7 +587,7 @@ $('shotBtn').onclick = () => { shotMode = shotMode === 'B' ? 'A' : 'B'; store('a
 applyShot();
 $('camBtn').onclick = () => { cameraIndex = (cameraIndex + 1) % CAMERAS.length; applyCamera(); recorder.event('camera', { mode: CAMERAS[cameraIndex].label }); };
 $('resetBtn').onclick = () => { recorder.end(rider, 'reset'); reset(); };
-document.addEventListener('visibilitychange', () => { last = performance.now(); acc = 0; if (document.visibilityState === 'hidden' && rider) {score.silence();interruptRelease('hidden');for(const t of thumbs){t.id=null;t.active=false;t.u=0;}recorder.checkpoint(rider);} });
+document.addEventListener('visibilitychange', () => { last = performance.now(); acc = 0; if (document.visibilityState === 'hidden' && rider) {score.silence();localScore.silence();if(invitationIntro)$('introSound').textContent='SOUND';interruptRelease('hidden');for(const t of thumbs){t.id=null;t.active=false;t.u=0;}recorder.checkpoint(rider);} });
 addEventListener('pagehide', () => { if (rider) {interruptRelease('pagehide');recorder.checkpoint(rider);} });
 
 // ---------------- TERRITORY sheet ----------------
