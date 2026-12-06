@@ -374,3 +374,6 @@ Default 34s revision, ?intro=kinetic original 002 (with selected RESONANCE prese
 
 ## DIRECTOR 003 / TEMP SCORE — THE FLOOR IS BREATHING V046
 Local-file soundtrack gate for default INVITATION. Import user-supplied original or 34-second edit; first 34 seconds at original pitch, fade final 0.85s, no synth overlay. IndexedDB caches audio locally when supported; no external upload and no audio binary committed. Explicit start for browser audio activation, optional silent entry. Track follows director time (bounded playback-rate drift correction or seek beyond 350ms); pauses on skip/arrival/navigation/hidden. Original KINETIC/O VERTURE comparison paths retain prior audio. No changes to camera composition or rider physics. Native audio playback not verified.
+
+### Local score reliability patch
+File selection enables start synchronously, persistence is best-effort only; no physics/camera loop while awaiting entry. Native file picker, explicit audio gesture, bounded playback start, silent exit remains available during an attempted start. Cache not relied on for playback. Original audio source still user-local, not hosted. Native iPhone confirmation pending.

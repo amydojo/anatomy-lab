@@ -263,7 +263,7 @@ async function boot() {
           advanceSpin(demoSpin,a.m,dt);if(k%6!==0)return;
           a.regions().forEach((g,i)=>{if(!g.supported){if(demoLast[i])demoSeg[i]++;demoLast[i]=null;return;}if(demoLast[i]){const d=Math.hypot(...sub(g.point,demoLast[i]));if(d<SPACING)return;if(d>BREAK*SPACING)demoSeg[i]++;}demoDrawing[i].add(g.point,g.normal,a.m.time,demoSeg[i]);if(invitationIntro&&demoTrace.length<12000)demoTrace.push([...g.point]);demoLast[i]=g.point;});
         }});
-        if(invitationIntro){scoreGate=true;$('scoreGate').hidden=false;localScore.restore().then(()=>{if(localScore.ready){$('scoreStatus').textContent=localScore.name;$('scoreStart').disabled=false;}});}else $('introSound').style.display='block';
+        if(invitationIntro){scoreGate=true;$('scoreGate').hidden=false;localScore.restore().then(()=>{if(localScore.ready&&scoreGate&&!scoreBusy){$('scoreStatus').textContent=localScore.name+' · ready to play';$('scoreStart').disabled=false;}});}else $('introSound').style.display='block';
       }else director=createDirector({T,pose:rider.pose(),ride:copyCamera(cam)});
       document.body.classList.add('overture','director-enabled');
       document.body.classList.add('experience');
@@ -321,8 +321,10 @@ let last = performance.now(), acc = 0, lastRejected = 0, flashUntil = 0, physMs 
 function frame(now) {
   // rAF timestamps can predate performance.now() taken after a long task (territory loads):
   // a negative frame delta is clamped to zero so the fixed-step accumulator never stalls.
-  const realMs = Math.max(0, now - last), real = scoreGate?0:Math.min(0.05, realMs / 1000);
+  const realMs = Math.max(0, now - last), real = Math.min(0.05, realMs / 1000);
   last = now;
+  // Do not run the rig, solver, or director with dt=0 while waiting for audio.
+  if(scoreGate){requestAnimationFrame(frame);return;}
   if (screen === 'imprint') { imprint.frame(real); requestAnimationFrame(frame); return; }
   if(director&&!director.active&&document.body.classList.contains('overture'))clearIntro();
   const watching=director&&(director.mode==='overture'||director.mode==='invitation');
@@ -559,9 +561,9 @@ function go(next) {
   last = performance.now(); acc = 0;
 }
 function startCinema(){scoreGate=false;$('scoreGate').hidden=true;last=performance.now();$('introSound').style.display='block';$('introSound').textContent=localScore.playing?'SOUND ON':'SOUND';}
-$('scoreFile').onchange=async e=>{const f=e.target.files?.[0];if(!f)return;try{$('scoreStatus').textContent='Preparing track';$('scoreStart').disabled=true;const saved=await localScore.select(f);$('scoreStatus').textContent=localScore.name+(saved?' · saved on this device':' · session only');$('scoreStart').disabled=false;}catch(e){$('scoreStatus').textContent=e.message;}};
-$('scoreStart').onclick=async()=>{if(scoreBusy)return;scoreBusy=true;try{await localScore.start();startCinema();}catch(e){$('scoreStatus').textContent='Playback unavailable. Try again or watch silently.';}finally{scoreBusy=false;}};
-$('scoreSilent').onclick=()=>{if(!scoreBusy)startCinema();};
+$('scoreFile').onchange=e=>{const f=e.target.files?.[0];if(!f)return;try{localScore.select(f);$('scoreStatus').textContent=localScore.name+' · ready to play';$('scoreStart').disabled=false;localScore.save();}catch(e){$('scoreStatus').textContent=e.message;}};
+$('scoreStart').onclick=async()=>{if(scoreBusy)return;scoreBusy=true;$('scoreStatus').textContent='Starting audio…';$('scoreStart').disabled=true;let timer;try{const started=await Promise.race([localScore.start(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Audio did not start within 8 seconds')),8000);})]);if(started&&scoreGate)startCinema();}catch(e){localScore.silence();if(scoreGate)$('scoreStatus').textContent=(e.message||'Playback unavailable')+' · Try again or enter silently.';}finally{clearTimeout(timer);scoreBusy=false;$('scoreStart').disabled=!localScore.ready;}};
+$('scoreSilent').onclick=()=>{localScore.silence();startCinema();};
 $('introSound').onclick=async()=>{try{const on=invitationIntro?await localScore.toggle(director?.elapsed||0):await score.toggle();$('introSound').textContent=on?'SOUND ON':'SOUND';}catch{$('introSound').textContent='SOUND UNAVAILABLE';}};
 $('experienceMenu').onclick=()=>document.body.classList.toggle('experience');
 $('navTerritory').onclick = () => go(screen === 'territory' ? 'ride' : 'territory');
