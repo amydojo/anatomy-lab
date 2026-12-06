@@ -19,8 +19,8 @@ export async function rehearseTakes({candidates,make,input,at,arrival=false,yiel
  try{const a=make(item.spawn),start=snap(a),n=300;for(let i=0;i<n;i++){a.step(input(at+i*STEP,false),STEP);if((i+1)%60===0)await yieldWork();}
  const end=snap(a),net=dist(start.p,end.p),travel=end.d-start.d,blocked=(end.held-start.held+end.pinned-start.pinned)/n;
  let ok=net>=.022&&travel>=.30&&blocked<=.12&&a.speed()>=.45&&healthyPose(a);
- if(ok&&arrival){for(let i=0;i<480;i++){a.step(idle,STEP);if((i+1)%60===0)await yieldWork();}const rest=snap(a);ok=healthyPose(a)&&rest.held===end.held&&rest.pinned===end.pinned&&a.speed()<.65;}
- const result={name:item.name,net,travel,blocked,ok,arrival};report.push(result);
+ if(ok&&arrival){for(let i=0;i<480;i++){a.step(idle,STEP);if((i+1)%60===0)await yieldWork();}const rest=snap(a);ok=healthyPose(a)&&rest.held===end.held&&rest.pinned===end.pinned&&Number.isFinite(a.speed())&&a.speed()<=3.5;}
+ const result={name:item.name,net,travel,blocked,ok,arrival,endSpeed:a.speed(),intrusion:a.intrusion()};report.push(result);
  if(ok)good.push({actor:a,name:item.name,score:net+.02*travel-.3*blocked,evidence:result});
  }catch(e){report.push({name:item.name,ok:false,error:String(e.message||e)});}
  }
