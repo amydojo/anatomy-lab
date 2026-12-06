@@ -377,3 +377,6 @@ Local-file soundtrack gate for default INVITATION. Import user-supplied original
 
 ### Local score reliability patch
 File selection enables start synchronously, persistence is best-effort only; no physics/camera loop while awaiting entry. Native file picker, explicit audio gesture, bounded playback start, silent exit remains available during an attempted start. Cache not relied on for playback. Original audio source still user-local, not hosted. Native iPhone confirmation pending.
+
+## TRAILER 001 / THE FLOOR IS BREATHING
+?trailer=1 selects a 48s real-time editorial cut; default INVITATION remains 34s. Actual supplied track analyzed: 120 BPM pulse, fuller arrangement 16s and break 40s; authored cuts on the approximate half-second beat grid, not live beat tracking. 0–8 mechanical sequence, 8–16 held skull recognition, 16–28 dynamic pursuit and actual gated discharge, 28–40 imprint and world scale, 40–44 title card, 44–48 stinger. One cranial territory, real independently simulated rider and contacts; no prerecorded MP4, no guaranteed orbit passage/discharge. Local audio requires full master or 48s edit, separately cached; no audio binary hosted. Original input and physics untouched; native visual and audio acceptance pending.

@@ -133,12 +133,16 @@ body.cinematic-load #loader strong i{display:none}
 #scoreGate button,#scoreGate label{display:block;border:1px solid rgba(239,231,215,.28);border-radius:8px;padding:12px;text-align:center;font:500 11px var(--mono);letter-spacing:.08em;cursor:pointer}
 #scoreGate #scoreStart{background:#e9e1d5;color:#11151b}#scoreGate #scoreStart:disabled{opacity:.4}
 #scoreGate input{display:block;width:100%;font:400 12px var(--sans);color:var(--ivory);padding:10px 0}#scoreGate input::file-selector-button{background:#e9e1d5;color:#11151b;border:0;border-radius:6px;padding:9px;margin-right:8px}
+#trailerTitle{position:absolute;inset:0;z-index:7;pointer-events:none;opacity:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#f3efe8;text-align:center;padding:24px}
+#trailerTitle small{font:500 clamp(9px,1.4vw,14px) var(--mono);letter-spacing:.22em}
+#trailerTitle strong{font:800 clamp(44px,11vw,146px)/.82 var(--sans);letter-spacing:-.07em;max-width:100%}
+#trailerTitle em{font:400 clamp(10px,1.5vw,17px) var(--mono);letter-spacing:.14em;color:#b1a4d0;font-style:normal}
 </style>
 </head>
 <body>
 <canvas id="arena" aria-label="HOVER BONE / ATLAS. Ride anatomy with both thumbs: left half drives the tail deck, right half the nose deck."></canvas>
 <canvas id="overlay" aria-hidden="true"></canvas>
-<div id="introVeil" aria-hidden="true"></div><div id="introCopy" aria-live="off"></div><div id="introPrompt">PLACE YOUR THUMBS</div><button id="introSound" aria-label="Enable original cinematic sound">SOUND</button><button id="experienceMenu" aria-label="Toggle ride controls">☰</button><div id="scoreGate" hidden><div class="scorepanel"><small>MAPO DOFU™ INDUSTRIES / OVERTURE</small><h1>THE FLOOR IS BREATHING</h1><p id="scoreStatus">Choose the supplied track or the 34-second intro edit. Stored only on this device.</p><input aria-label="Select soundtrack" id="scoreFile" type="file" accept=".mp3,.wav,.m4a,audio/*"><button id="scoreStart" disabled>ENTER WITH SOUND</button><button id="scoreSilent">ENTER SILENTLY</button></div></div>
+<div id="introVeil" aria-hidden="true"></div><div id="trailerTitle"><small>MAPO DOFU™ INDUSTRIES</small><strong>HOVER<br>BONE</strong><em>ANATOMICAL FREESTYLE</em></div><div id="introCopy" aria-live="off"></div><div id="introPrompt">PLACE YOUR THUMBS</div><button id="introSound" aria-label="Enable original cinematic sound">SOUND</button><button id="experienceMenu" aria-label="Toggle ride controls">☰</button><div id="scoreGate" hidden><div class="scorepanel"><small>MAPO DOFU™ INDUSTRIES / OVERTURE</small><h1>THE FLOOR IS BREATHING</h1><p id="scoreStatus">Choose the supplied track or the 34-second intro edit. Stored only on this device.</p><input aria-label="Select soundtrack" id="scoreFile" type="file" accept=".mp3,.wav,.m4a,audio/*"><button id="scoreStart" disabled>ENTER WITH SOUND</button><button id="scoreSilent">ENTER SILENTLY</button></div></div>
 <div class="scrim top ridehud"></div><div class="scrim bottom ridehud"></div>
 
 <div class="hud brand">

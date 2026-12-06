@@ -4,18 +4,19 @@ export function trackGain(t,duration=DURATION){return Math.max(0,Math.min(1,(dur
 export function trackCorrection(t,current){const e=t-current;return Math.abs(e)>.35?{seek:t,rate:1}:{seek:null,rate:Math.max(.97,Math.min(1.03,1+e*.1))};}
 const DB='hoverbone-local-score',STORE='tracks',KEY='floor-is-breathing-v046';
 function db(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>r.result.createObjectStore(STORE);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
-async function cached(file){const d=await db();try{return await new Promise((resolve,reject)=>{const tx=d.transaction(STORE,file?'readwrite':'readonly'),s=tx.objectStore(STORE),r=file?s.put(file,KEY):s.get(KEY);tx.oncomplete=()=>resolve(r.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}finally{d.close();}}
-export function createLocalScore(){
+async function cached(file,key=KEY){const d=await db();try{return await new Promise((resolve,reject)=>{const tx=d.transaction(STORE,file?'readwrite':'readonly'),s=tx.objectStore(STORE),r=file?s.put(file,key):s.get(key);tx.oncomplete=()=>resolve(r.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}finally{d.close();}}
+export function createLocalScore(duration=DURATION){
+ const cacheKey=duration===DURATION?KEY:KEY+'-'+duration;
  const audio=new Audio();audio.preload='auto';audio.loop=false;let url=null,file=null,started=false,muted=false,attempt=0;
  const set=f=>{attempt++;started=false;audio.pause();if(url)URL.revokeObjectURL(url);file=f;url=URL.createObjectURL(f);audio.src=url;audio.load();};
  return {
   get ready(){return !!file;},get name(){return file?.name||'Local soundtrack';},get playing(){return started&&!audio.paused;},
-  async restore(){try{const f=await cached();if(f instanceof Blob&&!file)set(f);return !!file;}catch{return false;}},
+  async restore(){try{const f=await cached(undefined,cacheKey);if(f instanceof Blob&&!file)set(f);return !!file;}catch{return false;}},
   select(f){if(!f||!f.size||(!String(f.type||'').startsWith('audio/')&&!/\.(wav|mp3|m4a|aac|ogg|flac)$/i.test(f.name)))throw Error('Choose a nonempty audio file.');set(f);return file;},
-  save(){if(file)cached(file).catch(()=>{});},
-  async start(){if(!file)throw Error('Select the song first.');const id=++attempt;try{if(audio.readyState>0)audio.currentTime=0;}catch{}audio.volume=1;audio.playbackRate=1;muted=false;await audio.play();if(id!==attempt){audio.pause();return false;}started=true;return true;},
-  async toggle(t){if(!file)return false;if(started&&!audio.paused){muted=true;audio.pause();return false;}audio.currentTime=Math.max(0,Math.min(t,audio.duration||DURATION));audio.volume=trackGain(t);audio.playbackRate=1;await audio.play();started=true;muted=false;return true;},
-  frame(f,t){if(!started||muted||audio.paused)return;if(!f||f.mode!=='overture'){this.silence();return;}audio.volume=trackGain(t);const c=trackCorrection(t,audio.currentTime);if(c.seek!==null&&Number.isFinite(audio.duration)&&c.seek<audio.duration){try{audio.currentTime=c.seek;}catch{}}try{audio.playbackRate=c.rate;}catch{}},
+  save(){if(file)cached(file,cacheKey).catch(()=>{});},
+  async start(){if(!file)throw Error('Select the song first.');const id=++attempt;try{if(audio.readyState>0)audio.currentTime=0;}catch{}audio.volume=1;audio.playbackRate=1;muted=false;await audio.play();if(id!==attempt){audio.pause();return false;}if(Number.isFinite(audio.duration)&&audio.duration<duration-.5){audio.pause();throw Error('Soundtrack is too short for this edit; select the full track or '+duration+'-second cut.');}started=true;return true;},
+  async toggle(t){if(!file)return false;if(started&&!audio.paused){muted=true;audio.pause();return false;}audio.currentTime=Math.max(0,Math.min(t,audio.duration||duration));audio.volume=trackGain(t,duration);audio.playbackRate=1;await audio.play();started=true;muted=false;return true;},
+  frame(f,t){if(!started||muted||audio.paused)return;if(!f||f.mode!=='overture'){this.silence();return;}audio.volume=trackGain(t,duration);const c=trackCorrection(t,audio.currentTime);if(c.seek!==null&&Number.isFinite(audio.duration)&&c.seek<audio.duration){try{audio.currentTime=c.seek;}catch{}}try{audio.playbackRate=c.rate;}catch{}},
   silence(){attempt++;audio.pause();started=false;audio.playbackRate=1;},
  };
 }

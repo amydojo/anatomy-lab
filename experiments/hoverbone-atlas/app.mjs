@@ -31,14 +31,16 @@ import { createContinuity,project } from './continuity.mjs';
 import {createDirector,copyCamera,drawInvitation} from './director.mjs';
 import {createKineticDirector,createScore} from './kinetic-director.mjs';
 import {createKineticDirector as createInvitationDirector} from './invitation-director.mjs';
+import {createKineticDirector as createTrailerDirector,DURATION as TRAILER_DURATION} from './trailer-director.mjs';
+const trailerMode=new URLSearchParams(location.search).get('trailer')==='1';
 import {chooseDeparture} from './invitation.mjs';
 import {createLocalScore} from './local-score.mjs';
 const invitationIntro=!['overture','kinetic','off'].includes(new URLSearchParams(location.search).get('intro'));
 let demoTrace=[],departureEvidence=null,arrivalChanged=false;
 const kineticIntro=new URLSearchParams(location.search).get('intro')!=='overture';
-const score=createScore(),localScore=createLocalScore();let scoreGate=false,scoreBusy=false;let demoSpin=[0,0],demoDrawing=null,demoLast=[null,null],demoSeg=[0,0];
+const score=createScore(),localScore=createLocalScore(trailerMode?TRAILER_DURATION:34);let scoreGate=false,scoreBusy=false;let demoSpin=[0,0],demoDrawing=null,demoLast=[null,null],demoSeg=[0,0];
 function clearDemo(){if(demoDrawing)demoDrawing.forEach(x=>x.clear());demoDrawing=null;score.silence();localScore.silence();}
-function clearIntro(){document.body.classList.remove('overture');$('introCopy').style.opacity='0';$('introVeil').style.opacity='0';$('introPrompt').style.opacity='0';$('introSound').style.display='none';directorFrame=null;score.silence();localScore.silence();scoreGate=false;$('scoreGate').hidden=true;}
+function clearIntro(){document.body.classList.remove('overture');$('introCopy').style.opacity='0';$('introVeil').style.opacity='0';$('introPrompt').style.opacity='0';$('introSound').style.display='none';$('trailerTitle').style.opacity='0';directorFrame=null;score.silence();localScore.silence();scoreGate=false;$('scoreGate').hidden=true;}
 const introRequested=new URLSearchParams(location.search).get('intro')!=='off';
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let director=null,directorFrame=null,introLoading=introRequested&&!reducedMotion;
@@ -253,7 +255,7 @@ async function boot() {
         demoTrace=[];departureEvidence=null;
         demoSpin=[0,0];demoLast=[null,null];demoSeg=[0,0];
         demoDrawing=[createTrailLayer(renderer,{color:ORANGE,alpha:.78,width:.0014,lift:trailLift()}),createTrailLayer(renderer,{color:ORCHID,alpha:.78,width:.0014,lift:trailLift()})];
-        director=(invitationIntro?createInvitationDirector:createKineticDirector)({T,actor,ride:copyCamera(cam),onDispose:clearDemo,getTrail:()=>demoTrace,onArrival:()=>{
+        director=(trailerMode?createTrailerDirector:invitationIntro?createInvitationDirector:createKineticDirector)({T,actor,ride:copyCamera(cam),onDispose:clearDemo,getTrail:()=>demoTrace,onArrival:()=>{
           const chosen=chooseDeparture(T,spawns,demoTrace,validateSpawn);departureEvidence=chosen?{name:chosen.spawn.name,target:chosen.target,clearance:chosen.clearance,probedPoints:chosen.probedPoints}:null;
           if(!chosen)return null;
           spawn={...chosen.spawn};reset();syncWhere();acc=0;
@@ -263,7 +265,7 @@ async function boot() {
           advanceSpin(demoSpin,a.m,dt);if(k%6!==0)return;
           a.regions().forEach((g,i)=>{if(!g.supported){if(demoLast[i])demoSeg[i]++;demoLast[i]=null;return;}if(demoLast[i]){const d=Math.hypot(...sub(g.point,demoLast[i]));if(d<SPACING)return;if(d>BREAK*SPACING)demoSeg[i]++;}demoDrawing[i].add(g.point,g.normal,a.m.time,demoSeg[i]);if(invitationIntro&&demoTrace.length<12000)demoTrace.push([...g.point]);demoLast[i]=g.point;});
         }});
-        if(invitationIntro){scoreGate=true;$('scoreGate').hidden=false;localScore.restore().then(()=>{if(localScore.ready&&scoreGate&&!scoreBusy){$('scoreStatus').textContent=localScore.name+' · ready to play';$('scoreStart').disabled=false;}});}else $('introSound').style.display='block';
+        if(invitationIntro){if(trailerMode){$('scoreStatus').textContent='Select the 48-second trailer edit or full original WAV.';$('scoreStart').textContent='PLAY TRAILER';$('scoreSilent').textContent='WATCH SILENTLY';$('scoreGate').querySelector('small').textContent='MAPO DOFU™ INDUSTRIES / TRAILER 001';}scoreGate=true;$('scoreGate').hidden=false;localScore.restore().then(()=>{if(localScore.ready&&scoreGate&&!scoreBusy){$('scoreStatus').textContent=localScore.name+' · ready to play';$('scoreStart').disabled=false;}});}else $('introSound').style.display='block';
       }else director=createDirector({T,pose:rider.pose(),ride:copyCamera(cam)});
       document.body.classList.add('overture','director-enabled');
       document.body.classList.add('experience');
@@ -384,6 +386,7 @@ function frame(now) {
     $('introCopy').textContent=directorFrame.copy;$('introCopy').style.opacity=String(directorFrame.opacity??0);
     $('introVeil').style.opacity=String(directorFrame.veil||0);
     $('introPrompt').style.opacity=directorFrame.invite?'1':'0';
+    $('trailerTitle').style.opacity=String(directorFrame.titleOpacity||0);
     if(invitationIntro)localScore.frame(directorFrame,director.elapsed);else score.frame(directorFrame);
     if(!director.active)clearIntro();
   }
