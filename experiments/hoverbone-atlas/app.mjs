@@ -4,6 +4,9 @@ import {createComposedTitles} from './composed-titles.mjs';
 import {createArtDirectedTitles} from './art-directed-titles.mjs';
 import {createKineticDirector as createArtDirectedTrailer} from './art-directed-trailer.mjs';
 import {createKineticDirector as createKineticScoreTrailer} from './kinetic-score-trailer.mjs';
+import {createKineticDirector as createTakeTrailer} from './take-gated-trailer.mjs';
+import {rehearseTakes} from './take-gate.mjs';
+import {gesture as takeInput} from './kinetic-score.mjs';
 import {createKineticDirector as createComposedTrailer} from './composed-trailer.mjs';
 import {createKineticDirector as createHorizonTrailer} from './horizon-trailer.mjs';
 // HOVER BONE / ATLAS — anatomical freestyle and spatial memory.
@@ -51,6 +54,7 @@ const horizonType=spatialType&&new URLSearchParams(location.search).get('type')!
 const composedType=horizonType&&new URLSearchParams(location.search).get('type')!=='horizon';
 const artDirected=composedType&&new URLSearchParams(location.search).get('type')!=='006';
 const kineticScore=artDirected&&new URLSearchParams(location.search).get('score')==='kinetic';
+const takeSafety=kineticScore&&new URLSearchParams(location.search).get('take')!=='001';
 const spatialTitles=artDirected?createArtDirectedTitles():composedType?createComposedTitles():horizonType?createHorizonTitles():createSpatialTitles();
 const reviewParam=new URLSearchParams(location.search).get('review');
 const reviewAt=composedType&&reviewParam!==null&&Number.isFinite(Number(reviewParam))?Math.max(0,Math.min(95.7,Number(reviewParam))):null;
@@ -59,7 +63,10 @@ const authoredTrailer=trailerMode&&new URLSearchParams(location.search).get('edi
 import {chooseDeparture} from './invitation.mjs';
 import {createLocalScore} from './local-score.mjs';
 const invitationIntro=!['overture','kinetic','off'].includes(new URLSearchParams(location.search).get('intro'));
-let demoTrace=[],departureEvidence=null,arrivalChanged=false,fullScenes={},arrivalTrails=null,arrivalAge=0,portalRig=null,portalContinuity=null,portalCam=null;
+let demoTrace=[],departureEvidence=null,arrivalChanged=false,fullScenes={},arrivalTrails=null,arrivalAge=0,portalRig=null,portalContinuity=null,portalCam=null,portalActor=null;
+const takeBanks={};
+const trialYield=()=>new Promise(r=>setTimeout(r,0));
+async function prepareTakes(world,candidates,at,arrival=false){return rehearseTakes({candidates,make:s=>createResonantRider({world:world.world,surface:world.surface,spawn:s}),input:takeInput,at,arrival,yieldWork:trialYield,limit:arrival?2:3});}
 const kineticIntro=new URLSearchParams(location.search).get('intro')!=='overture';
 const score=createScore(),localScore=createLocalScore(fullTrailer?FULL_TRAILER_DURATION:trailerMode?TRAILER_DURATION:34,document.getElementById('scoreAudio'));let scoreGate=false,scoreBusy=false;let demoSpin=[0,0],demoDrawing=null,demoLast=[null,null],demoSeg=[0,0];
 function clearDemo(adopted=false){if(adopted&&thresholdTrailer){arrivalTrails=demoDrawing;arrivalAge=0;}else if(demoDrawing)demoDrawing.forEach(x=>x.clear());demoDrawing=null;for(const scene of Object.values(fullScenes))scene.layers.forEach(x=>x.clear());fullScenes={};if(fullTrailer&&T)renderer.showBones(T.id+':'+anatomyQuality);score.silence();localScore.silence();}
@@ -275,9 +282,10 @@ async function prepareTrailerScenes(){
    const key=id+':FULL';if(!renderer.hasBones(key)){renderer.showBones(key);for(const p of world.parts)renderer.addBone(p,vertexNormals(p));}
    const layers=[createTrailLayer(renderer,{color:ORANGE,alpha:.78,width:.0014,lift:.0007}),createTrailLayer(renderer,{color:ORCHID,alpha:.78,width:.0014,lift:.0007})];
    const trace=[],spins=[0,0],previous=[null,null],segments=[0,0];
-   scenes[id]={id,T:world,actor,key,layers,spin:spins,getTrail:()=>trace,onStep:(a,dt,k)=>{
+   if(takeSafety){status('Rehearsing '+id.toUpperCase());takeBanks[id]=await prepareTakes(world,candidates.filter(s=>s!==chosen).concat([chosen]),id==='femur'?48:66);}
+   scenes[id]={id,T:world,actor,key,layers,spin:spins,getTrail:()=>trace,onCut:()=>{for(let i=0;i<2;i++){previous[i]=null;segments[i]++;spins[i]=0;}},onStep:(a,dt,k)=>{
     advanceSpin(spins,a.m,dt);if(k%6!==0)return;
-    a.regions().forEach((g,i)=>{if(!g.supported){if(previous[i])segments[i]++;previous[i]=null;return;}if(previous[i]){const d=Math.hypot(...sub(g.point,previous[i]));if(d<SPACING)return;if(d>BREAK*SPACING)segments[i]++;}layers[i].add(g.point,g.normal,a.m.time,segments[i]);if(trace.length<12000)trace.push([...g.point]);previous[i]=g.point;});
+    a.regions().forEach((g,i)=>{if(!g.supported){if(previous[i])segments[i]++;previous[i]=null;return;}if(previous[i]){const d=Math.hypot(...sub(g.point,previous[i]));if(d<SPACING)return;if(d>BREAK*SPACING)segments[i]++;}layers[i].add(g.point,g.normal,takeSafety?k/240:a.m.time,segments[i]);if(trace.length<12000)trace.push([...g.point]);previous[i]=g.point;});
    }};
   }catch(e){console.warn('Trailer scene unavailable',id,e);}
   finally{renderer.showBones(T.id+':'+anatomyQuality);}
@@ -305,10 +313,12 @@ async function boot() {
         demoTrace=[];departureEvidence=null;
         demoSpin=[0,0];demoLast=[null,null];demoSeg=[0,0];
         demoDrawing=[createTrailLayer(renderer,{color:ORANGE,alpha:.78,width:.0014,lift:trailLift()}),createTrailLayer(renderer,{color:ORCHID,alpha:.78,width:.0014,lift:trailLift()})];
+        if(takeSafety){const loader=$('loader');loader.classList.remove('done');loader.classList.add('veil');status('Rehearsing cranial takes');takeBanks.cranium=await prepareTakes(T,spawns.filter(s=>s.spawn!==demoSpawn).concat(spawns.filter(s=>s.spawn===demoSpawn)),4);if(reviewAt===null||reviewAt>=88){status('Qualifying arrival takes');takeBanks.arrival=await prepareTakes(T,spawns.filter(s=>s.name==='VERTEX'||s.name==='PARIETAL').concat(spawns.filter(s=>s.name!=='VERTEX'&&s.name!=='PARIETAL')),84,true);}}
         if(fullTrailer&&(reviewAt===null||reviewAt>=44))fullScenes=await prepareTrailerScenes();
-        director=(kineticScore?createKineticScoreTrailer:artDirected?createArtDirectedTrailer:composedType?createComposedTrailer:horizonType?createHorizonTrailer:thresholdTrailer?createThresholdTrailer:fullTrailer?createFullTrailer:authoredTrailer?createAuthoredTrailer:trailerMode?createTrailerDirector:invitationIntro?createInvitationDirector:createKineticDirector)({T,actor,scenes:fullScenes,ride:copyCamera(cam),onDispose:clearDemo,getTrail:()=>demoTrace,spatialType,
+        director=(takeSafety?createTakeTrailer:kineticScore?createKineticScoreTrailer:artDirected?createArtDirectedTrailer:composedType?createComposedTrailer:horizonType?createHorizonTrailer:thresholdTrailer?createThresholdTrailer:fullTrailer?createFullTrailer:authoredTrailer?createAuthoredTrailer:trailerMode?createTrailerDirector:invitationIntro?createInvitationDirector:createKineticDirector)({T,actor,scenes:fullScenes,ride:copyCamera(cam),onDispose:clearDemo,getTrail:()=>demoTrace,spatialType,takeBanks,getFallbackActor:()=>rider,
+          onTake:(scene,t,take)=>{if(scene.id==='cranium'){demoLast=[null,null];demoSeg=demoSeg.map(x=>x+1);demoSpin=[0,0];portalRig=null;portalActor=null;}else scene.onCut?.();},
           getLiveCamera:(a,dt,live)=>{
-            if(!portalRig){portalRig=globalThis.BodyMarrowSurface.rig(a.visual(),T.world);portalRig.setMode(CAMERAS[cameraIndex].mode);portalContinuity=createContinuity(T.world,{coupled:shotMode==='B'?1:0});portalCam=copyCamera(live);}
+            if(!portalRig||(takeSafety&&portalActor!==a)){portalActor=a;portalRig=globalThis.BodyMarrowSurface.rig(a.visual(),T.world);portalRig.setMode(CAMERAS[cameraIndex].mode);portalContinuity=createContinuity(T.world,{coupled:shotMode==='B'?1:0});portalCam=copyCamera(live);}
             portalCam.width=W;portalCam.height=H;const shot=a.visual(),cut=portalRig.step(shot,{...camInput,steering:false},Math.max(dt,1/240),null,portalCam);
             portalContinuity.apply(portalCam,cut,shot,Math.max(dt,1/240),[a.board().gimbal,...a.board().decks.map(d=>d.pod)]);
             if(H>W)portalCam.anchorY-=PORTRAIT_LIFT;return copyCamera(portalCam);
@@ -326,7 +336,7 @@ async function boot() {
           arrivalChanged=true;return {camera:copyCamera(cam),route:departureEvidence};
         },onStep:(a,dt,k)=>{
           advanceSpin(demoSpin,a.m,dt);if(k%6!==0)return;
-          a.regions().forEach((g,i)=>{if(!g.supported){if(demoLast[i])demoSeg[i]++;demoLast[i]=null;return;}if(demoLast[i]){const d=Math.hypot(...sub(g.point,demoLast[i]));if(d<SPACING)return;if(d>BREAK*SPACING)demoSeg[i]++;}demoDrawing[i].add(g.point,g.normal,a.m.time,demoSeg[i]);if(invitationIntro&&demoTrace.length<12000)demoTrace.push([...g.point]);demoLast[i]=g.point;});
+          a.regions().forEach((g,i)=>{if(!g.supported){if(demoLast[i])demoSeg[i]++;demoLast[i]=null;return;}if(demoLast[i]){const d=Math.hypot(...sub(g.point,demoLast[i]));if(d<SPACING)return;if(d>BREAK*SPACING)demoSeg[i]++;}demoDrawing[i].add(g.point,g.normal,takeSafety?k/240:a.m.time,demoSeg[i]);if(invitationIntro&&demoTrace.length<12000)demoTrace.push([...g.point]);demoLast[i]=g.point;});
         }});
         if(reviewAt!==null){scoreGate=false;$('scoreGate').hidden=true;}else if(invitationIntro){if(trailerMode){$('scoreStatus').textContent=fullTrailer?'Select the 96-second trailer edit or full original WAV.':'Select the 48-second trailer edit or full original WAV.';$('scoreStart').textContent='PLAY TRAILER';$('scoreSilent').textContent='WATCH SILENTLY';$('scoreGate').querySelector('small').textContent=fullTrailer?'MAPO DOFU™ INDUSTRIES / ATLAS REVEAL':'MAPO DOFU™ INDUSTRIES / TRAILER';}scoreGate=true;$('scoreGate').hidden=false;localScore.restore().then(()=>{if(localScore.ready&&scoreGate&&!scoreBusy){$('scoreStatus').textContent=localScore.name+' · preview below, then start';$('scoreAudio').hidden=false;$('scoreStart').disabled=false;}});}else $('introSound').style.display='block';
       }else director=createDirector({T,pose:rider.pose(),ride:copyCamera(cam)});
