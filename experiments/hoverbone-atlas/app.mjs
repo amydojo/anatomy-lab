@@ -1,6 +1,8 @@
 import {createSpatialTitles} from './spatial-titles.mjs';
 import {createHorizonTitles} from './horizon-titles.mjs';
 import {createComposedTitles} from './composed-titles.mjs';
+import {createArtDirectedTitles} from './art-directed-titles.mjs';
+import {createKineticDirector as createArtDirectedTrailer} from './art-directed-trailer.mjs';
 import {createKineticDirector as createComposedTrailer} from './composed-trailer.mjs';
 import {createKineticDirector as createHorizonTrailer} from './horizon-trailer.mjs';
 // HOVER BONE / ATLAS — anatomical freestyle and spatial memory.
@@ -46,7 +48,8 @@ const thresholdTrailer=fullTrailer&&new URLSearchParams(location.search).get('en
 const spatialType=thresholdTrailer&&new URLSearchParams(location.search).get('type')!=='004';
 const horizonType=spatialType&&new URLSearchParams(location.search).get('type')!=='005';
 const composedType=horizonType&&new URLSearchParams(location.search).get('type')!=='horizon';
-const spatialTitles=composedType?createComposedTitles():horizonType?createHorizonTitles():createSpatialTitles();
+const artDirected=composedType&&new URLSearchParams(location.search).get('type')!=='006';
+const spatialTitles=artDirected?createArtDirectedTitles():composedType?createComposedTitles():horizonType?createHorizonTitles():createSpatialTitles();
 const reviewParam=new URLSearchParams(location.search).get('review');
 const reviewAt=composedType&&reviewParam!==null&&Number.isFinite(Number(reviewParam))?Math.max(0,Math.min(95.7,Number(reviewParam))):null;
 const trailerMode=trailerParam==='1'||fullTrailer;
@@ -301,7 +304,7 @@ async function boot() {
         demoSpin=[0,0];demoLast=[null,null];demoSeg=[0,0];
         demoDrawing=[createTrailLayer(renderer,{color:ORANGE,alpha:.78,width:.0014,lift:trailLift()}),createTrailLayer(renderer,{color:ORCHID,alpha:.78,width:.0014,lift:trailLift()})];
         if(fullTrailer&&(reviewAt===null||reviewAt>=44))fullScenes=await prepareTrailerScenes();
-        director=(composedType?createComposedTrailer:horizonType?createHorizonTrailer:thresholdTrailer?createThresholdTrailer:fullTrailer?createFullTrailer:authoredTrailer?createAuthoredTrailer:trailerMode?createTrailerDirector:invitationIntro?createInvitationDirector:createKineticDirector)({T,actor,scenes:fullScenes,ride:copyCamera(cam),onDispose:clearDemo,getTrail:()=>demoTrace,spatialType,
+        director=(artDirected?createArtDirectedTrailer:composedType?createComposedTrailer:horizonType?createHorizonTrailer:thresholdTrailer?createThresholdTrailer:fullTrailer?createFullTrailer:authoredTrailer?createAuthoredTrailer:trailerMode?createTrailerDirector:invitationIntro?createInvitationDirector:createKineticDirector)({T,actor,scenes:fullScenes,ride:copyCamera(cam),onDispose:clearDemo,getTrail:()=>demoTrace,spatialType,
           getLiveCamera:(a,dt,live)=>{
             if(!portalRig){portalRig=globalThis.BodyMarrowSurface.rig(a.visual(),T.world);portalRig.setMode(CAMERAS[cameraIndex].mode);portalContinuity=createContinuity(T.world,{coupled:shotMode==='B'?1:0});portalCam=copyCamera(live);}
             portalCam.width=W;portalCam.height=H;const shot=a.visual(),cut=portalRig.step(shot,{...camInput,steering:false},Math.max(dt,1/240),null,portalCam);
@@ -446,7 +449,7 @@ function frame(now) {
     $('introVeil').style.opacity=String(directorFrame.veil||0);
     $('introPrompt').style.opacity=directorFrame.invite?'1':'0';
     $('trailerTitle').style.opacity=String(spatialType&&!horizonType?0:directorFrame.titleOpacity||0);
-    if(horizonType){const u=Math.max(0,Math.min(1,(director.elapsed-78)/2));$('trailerTitle').classList.add('horizon-identity');$('trailerTitle').style.setProperty('--identity-scale',String(1.12-.22*u));}
+    if(horizonType){const u=Math.max(0,Math.min(1,(director.elapsed-78)/2));$('trailerTitle').classList.add('horizon-identity');if(artDirected)$('trailerTitle').classList.add('art-identity');$('trailerTitle').style.setProperty('--identity-scale',String(1.12-.22*u));}
     if(reviewAt!==null){$('introSound').style.display='none';}else if(invitationIntro){localScore.frame(directorFrame,director.elapsed);if(directorFrame.mode==='overture'){const a=localScore.diagnostics;$('introSound').textContent=localScore.playing?(a.state==='waiting'||a.state==='stalled'?'BUFFERING':'SOUND ON · '+Math.floor(a.time)+'s'):'SOUND';}}else score.frame(directorFrame);
     if(!director.active)clearIntro();
   }
