@@ -505,6 +505,22 @@ function draw() {
     else drawField(g,plant,thumbs,travel(),intentMode);
   }
   drawCharge(g,plant,thumbs,travel(),gesture);
+  // Read-only motion-aligned release wake, visible even when thumbs are lifted.
+  const od=plant.overdrive;
+  if(od.boost&&od.output>0){
+    const a=Math.atan2(plant.v[1],plant.v[0])-cam.h,ux=Math.cos(a),uy=-Math.sin(a);
+    const dx=plant.q[0]-cam.x,dy=plant.q[1]-cam.y;
+    const x=cx+S*(dx*Math.cos(cam.h)+dy*Math.sin(cam.h)),y=cy-S*(-dx*Math.sin(cam.h)+dy*Math.cos(cam.h)),level=clamp(od.output/900,0,1),length=28+64*level;
+    g.save();g.lineCap='round';
+    const grad=g.createLinearGradient(x,y,x-ux*length,y-uy*length);
+    grad.addColorStop(0,'rgba(230,220,255,'+(.26+.24*level)+')');grad.addColorStop(1,'rgba(110,90,255,0)');
+    for(const side of [-1,1]){
+      const sx=x-uy*side*13,sy=y+ux*side*13;
+      g.beginPath();g.moveTo(sx-ux*8,sy-uy*8);g.lineTo(sx-ux*length,sy-uy*length);
+      g.strokeStyle=grad;g.lineWidth=1.6+2*level;g.stroke();
+    }
+    g.restore();
+  }
   drawThumbs();
   drawScope();
   const bias = directionalBias(intentX, intentMode === 'C' ? ADDITIVE_GAIN : undefined);
