@@ -123,12 +123,13 @@ body.overture #experienceMenu{display:none}
 body.cinematic-load #loadState{font-size:0}body.cinematic-load #loadState:after{content:'Preparing the world';font:500 10px var(--mono);letter-spacing:.12em;color:var(--dim)}
 body.cinematic-load #loader strong i{display:none}
 @media(prefers-reduced-motion:reduce){#loader{transition:none}}
+#introSound{display:none;position:absolute;z-index:9;right:calc(env(safe-area-inset-right) + 12px);top:calc(env(safe-area-inset-top) + 12px);border:1px solid rgba(239,231,215,.25);background:rgba(10,12,15,.45);font:500 9px var(--mono);letter-spacing:.12em;padding:8px 12px;color:var(--ivory);border-radius:999px}
 </style>
 </head>
 <body>
 <canvas id="arena" aria-label="HOVER BONE / ATLAS. Ride anatomy with both thumbs: left half drives the tail deck, right half the nose deck."></canvas>
 <canvas id="overlay" aria-hidden="true"></canvas>
-<div id="introVeil" aria-hidden="true"></div><div id="introCopy" aria-live="off"></div><div id="introPrompt">PLACE YOUR THUMBS</div><button id="experienceMenu" aria-label="Toggle ride controls">☰</button>
+<div id="introVeil" aria-hidden="true"></div><div id="introCopy" aria-live="off"></div><div id="introPrompt">PLACE YOUR THUMBS</div><button id="introSound" aria-label="Enable original cinematic sound">SOUND</button><button id="experienceMenu" aria-label="Toggle ride controls">☰</button>
 <div class="scrim top ridehud"></div><div class="scrim bottom ridehud"></div>
 
 <div class="hud brand">

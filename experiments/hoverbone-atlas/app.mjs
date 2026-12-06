@@ -25,6 +25,11 @@ import { fidelity } from './lines.mjs';
 import { createImprint } from './imprint.mjs';
 import { createContinuity,project } from './continuity.mjs';
 import {createDirector,copyCamera,drawInvitation} from './director.mjs';
+import {createKineticDirector,createScore} from './kinetic-director.mjs';
+const kineticIntro=new URLSearchParams(location.search).get('intro')!=='overture';
+const score=createScore();let demoSpin=[0,0],demoDrawing=null,demoLast=[null,null],demoSeg=[0,0];
+function clearDemo(){if(demoDrawing)demoDrawing.forEach(x=>x.clear());demoDrawing=null;score.silence();}
+function clearIntro(){document.body.classList.remove('overture');$('introCopy').style.opacity='0';$('introVeil').style.opacity='0';$('introPrompt').style.opacity='0';$('introSound').style.display='none';directorFrame=null;score.silence();}
 const introRequested=new URLSearchParams(location.search).get('intro')!=='off';
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let director=null,directorFrame=null,introLoading=introRequested&&!reducedMotion;
@@ -233,7 +238,16 @@ async function boot() {
     if(introLoading){
       await enterTerritory('cranium',3,'VERTEX');
       cam.width=W;cam.height=H;const shot=rider.visual();rig.step(shot,camInput,1/60,null,cam);continuity.apply(cam,null,shot,1/60,[rider.board().gimbal]);if(H>W)cam.anchorY-=PORTRAIT_LIFT;
-      director=createDirector({T,pose:rider.pose(),ride:copyCamera(cam)});
+      if(kineticIntro){
+        const actor=createResonantRider({world:T.world,surface:T.surface,spawn});
+        demoSpin=[0,0];demoLast=[null,null];demoSeg=[0,0];
+        demoDrawing=[createTrailLayer(renderer,{color:ORANGE,alpha:.78,width:.0014,lift:trailLift()}),createTrailLayer(renderer,{color:ORCHID,alpha:.78,width:.0014,lift:trailLift()})];
+        director=createKineticDirector({T,actor,ride:copyCamera(cam),onDispose:clearDemo,onStep:(a,dt,k)=>{
+          advanceSpin(demoSpin,a.m,dt);if(k%6!==0)return;
+          a.regions().forEach((g,i)=>{if(!g.supported){if(demoLast[i])demoSeg[i]++;demoLast[i]=null;return;}if(demoLast[i]){const d=Math.hypot(...sub(g.point,demoLast[i]));if(d<SPACING)return;if(d>BREAK*SPACING)demoSeg[i]++;}demoDrawing[i].add(g.point,g.normal,a.m.time,demoSeg[i]);demoLast[i]=g.point;});
+        }});
+        $('introSound').style.display='block';
+      }else director=createDirector({T,pose:rider.pose(),ride:copyCamera(cam)});
       document.body.classList.add('overture','director-enabled');
       document.body.classList.add('experience');
       introLoading=false;
@@ -293,6 +307,7 @@ function frame(now) {
   const realMs = Math.max(0, now - last), real = Math.min(0.05, realMs / 1000);
   last = now;
   if (screen === 'imprint') { imprint.frame(real); requestAnimationFrame(frame); return; }
+  if(director&&!director.active&&document.body.classList.contains('overture'))clearIntro();
   const watching=director&&(director.mode==='overture'||director.mode==='invitation');
   if (screen === 'ride'&&!watching) acc += real;
   else if(watching)acc=0;
@@ -350,7 +365,8 @@ function frame(now) {
     $('introCopy').textContent=directorFrame.copy;$('introCopy').style.opacity=String(directorFrame.opacity??0);
     $('introVeil').style.opacity=String(directorFrame.veil||0);
     $('introPrompt').style.opacity=directorFrame.invite?'1':'0';
-    if(!director.active){document.body.classList.remove('overture');directorFrame=null;}
+    score.frame(directorFrame);
+    if(!director.active)clearIntro();
   }
   const d0 = performance.now(); draw(now); const drawMs = performance.now() - d0;
   if(liveCam)Object.assign(cam,liveCam);
@@ -403,10 +419,11 @@ function contactShade(b) {
   return tris;
 }
 function draw(now) {
-  const b = rider.board(), regions = rider.regions(), afterburn = body === 'AFTERBURN';
+  const actor=directorFrame?.actor||rider,performing=actor!==rider,poseSpin=performing?demoSpin:spin;
+  const b = actor.board(), regions = actor.regions(), afterburn = body === 'AFTERBURN';
   const gp = [], gn = [], runs = [];
   const run = (color, alpha, fn) => { const first = gp.length / 3; fn(); runs.push({ color, alpha, first, count: gp.length / 3 - first }); };
-  for (const s of contactShade(b)) run(INK, s.alpha, () => { gp.push(...s.P); gn.push(...s.Nn); });
+  if(!performing)for (const s of contactShade(b)) run(INK, s.alpha, () => { gp.push(...s.P); gn.push(...s.Nn); });
   regions.forEach((r, i) => {
     const col = i ? ORCHID : ORANGE, c = add(r.point, mul(r.normal, ringLift()));
     run(col, (r.supported ? 0.9 : 0.25) * (afterburn ? 0.75 : 1), () => ring(gp, gn, c, r.normal, 0.0024 * SKIN, 0.0042 * SKIN));
@@ -417,9 +434,10 @@ function draw(now) {
   renderer.setGlow(new Float32Array(gp), new Float32Array(gn));
   const metalP = [], metalN = [];
   renderer.setMetal(new Float32Array(metalP), new Float32Array(metalN));
-  const tension = clamp(linkEnergy(rider.m) / 14, 0, 1);
+  const tension = clamp(linkEnergy(actor.m) / 14, 0, 1);
   const i0 = performance.now();
-  const trails = [...drawing[0].items(), ...drawing[1].items()];
+  const layers=performing?demoDrawing:drawing;
+  const trails = layers?[...layers[0].items(), ...layers[1].items()]:[];
   trailItemsMs = performance.now() - i0; trailDrawCount = trails.length;
   let ghostPose = null;
   if (ghost && ghost.fid.remap) {
@@ -427,10 +445,10 @@ function draw(now) {
     if (ghost.fid.exact && ghost.articulated) ghostPose = ghostPoseAt(ghost.sp, ghost.t, rider.m.p);
   }
   renderer.frame(cam, { width: W, height: H }, {
-    models: afterburn ? null : vehicleModels(b), afterburnPose: afterburn ? afterburnPose(rider, T.world, spin, tension) : null,
+    models: afterburn ? null : vehicleModels(b), afterburnPose: afterburn ? afterburnPose(actor, T.world, poseSpin, tension) : null,
     ghostPose, tension, glowColorRuns: runs, trails, boneModel: boneModel(T.scale),
-    cut: cutaway > 0 && (!directorFrame||directorFrame.invite||directorFrame.mode==='handoff') ? { point: rider.visual().p, strength: cutaway, style: shotMode === 'B' ? 'ghost' : 'hole' } : null,
-    ...(directorFrame&&!directorFrame.invite?{background:[.026,.031,.039],fog:.65}:{}),
+    cut: performing?(directorFrame.cut?{point:actor.visual().p,strength:.9,style:'ghost'}:null):cutaway > 0 && (!directorFrame||directorFrame.invite||directorFrame.mode==='handoff') ? { point: rider.visual().p, strength: cutaway, style: shotMode === 'B' ? 'ghost' : 'hole' } : null,
+    ...(performing?{background:[.026,.031,.039],fog:0}:directorFrame&&!directorFrame.invite?{background:[.026,.031,.039],fog:.65}:{}),
   });
   drawThumbs(); drawScope();
 }
@@ -444,6 +462,11 @@ function drawThumbs() {
   og.setTransform(dpr, 0, 0, dpr, 0, 0); og.clearRect(0, 0, W, H);
   if (screen !== 'ride') return;
   if(directorFrame?.invite&&!thumbs.some(t=>t.active)){drawInvitation(og,W,H,thumbs);return;}
+  if(directorFrame?.actor){
+    const a=directorFrame.actor,od=a.m.overdrive;
+    if(od.boost&&od.output>0){const p=project(cam,a.board().gimbal,W,H),v=project(cam,add(a.board().gimbal,mul(a.worldVelocity(),.1)),W,H);if(p[2]>.004&&p[0]>0&&p[0]<1&&p[1]>0&&p[1]<1){const x=p[0]*W,y=p[1]*H,dx=(v[0]-p[0])*W,dy=(v[1]-p[1])*H,L=Math.hypot(dx,dy)||1,power=clamp(od.output/900,0,1),l=18+75*power;const tx=x-dx/L*l,ty=y-dy/L*l,g=og.createLinearGradient(tx,ty,x,y);g.addColorStop(0,'rgba(159,130,255,0)');g.addColorStop(1,'rgba(255,237,208,.88)');og.beginPath();og.moveTo(tx,ty);og.lineTo(x,y);og.lineWidth=1+3*power;og.strokeStyle=g;og.stroke();}}
+    return;
+  }
   if(resonanceEnabled){
     const p=rider.board().gimbal,v=rider.worldVelocity(),a=project(cam,p,W,H),b=project(cam,add(p,mul(v,.1)),W,H);
     const valid=a.every(Number.isFinite)&&b.every(Number.isFinite)&&a[2]>1e-6&&a[0]>=0&&a[0]<=1&&a[1]>=0&&a[1]<=1;
@@ -506,7 +529,7 @@ function hud(now) {
 // ---------------- destinations ----------------
 function go(next) {
   if (next === screen) return;
-  if(director?.active){director=null;directorFrame=null;document.body.classList.remove('overture');$('introCopy').style.opacity='0';$('introVeil').style.opacity='0';$('introPrompt').style.opacity='0';}
+  if(director?.active){director.close?.();director=null;clearDemo();clearIntro();}
   if (screen === 'ride' && next !== 'ride') { interruptRelease('navigation'); for (const t of thumbs) { t.id = null; t.active = false; } }
   if (next === 'imprint') { recorder.end(rider, 'imprint'); document.body.classList.add('imprint'); og.setTransform(1, 0, 0, 1, 0, 0); og.clearRect(0, 0, overlay.width, overlay.height); showFullAnatomy(); imprint.open(); }
   else { document.body.classList.remove('imprint'); if (screen === 'imprint') { imprint.close(); renderer.showBones(`${T.id}:${anatomyQuality}`); } }
@@ -516,6 +539,7 @@ function go(next) {
   $('navTerritory').classList.toggle('on', next === 'territory'); $('navImprint').classList.toggle('on', next === 'imprint');
   last = performance.now(); acc = 0;
 }
+$('introSound').onclick=async()=>{try{const on=await score.toggle();$('introSound').textContent=on?'SOUND ON':'SOUND';}catch{$('introSound').textContent='SOUND UNAVAILABLE';}};
 $('experienceMenu').onclick=()=>document.body.classList.toggle('experience');
 $('navTerritory').onclick = () => go(screen === 'territory' ? 'ride' : 'territory');
 $('navImprint').onclick = () => go(screen === 'imprint' ? 'ride' : 'imprint');
@@ -538,7 +562,7 @@ $('shotBtn').onclick = () => { shotMode = shotMode === 'B' ? 'A' : 'B'; store('a
 applyShot();
 $('camBtn').onclick = () => { cameraIndex = (cameraIndex + 1) % CAMERAS.length; applyCamera(); recorder.event('camera', { mode: CAMERAS[cameraIndex].label }); };
 $('resetBtn').onclick = () => { recorder.end(rider, 'reset'); reset(); };
-document.addEventListener('visibilitychange', () => { last = performance.now(); acc = 0; if (document.visibilityState === 'hidden' && rider) {interruptRelease('hidden');for(const t of thumbs){t.id=null;t.active=false;t.u=0;}recorder.checkpoint(rider);} });
+document.addEventListener('visibilitychange', () => { last = performance.now(); acc = 0; if (document.visibilityState === 'hidden' && rider) {score.silence();interruptRelease('hidden');for(const t of thumbs){t.id=null;t.active=false;t.u=0;}recorder.checkpoint(rider);} });
 addEventListener('pagehide', () => { if (rider) {interruptRelease('pagehide');recorder.checkpoint(rider);} });
 
 // ---------------- TERRITORY sheet ----------------
