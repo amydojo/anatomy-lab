@@ -2,7 +2,16 @@
 // RIDER 002 (REINCARNATION 001, imported unchanged) is the sole locomotion authority on every
 // territory and scale; AFTERBURN is its body; the anatomy is the architecture.
 // Destinations: TERRITORY (anatomy, scale, spawn) · RIDE · IMPRINT (revisit, replay, export).
-import { createRider, STEP, SCALE, SKIN, HOVER } from '../reincarnation/rider.mjs';
+import { STEP, SCALE, SKIN, HOVER } from '../reincarnation/rider.mjs';
+import {createResonantRider,CAPACITY,MIN_CHARGE} from './resonant-rider.mjs';
+import {createRecoil,cancelRecoil,updateRecoil,liftRecoil} from '../caster-overdrive/recoil.mjs';
+import * as classicVisual from '../caster-overdrive/resonance.mjs';
+import * as regulation002 from './regulation.mjs';
+import * as receptivity003 from './receptivity.mjs';
+const visualChoice=new URLSearchParams(location.search).get('visual');
+const regulated=visualChoice!=='classic';
+const regulatedVisual=visualChoice==='regulation'?regulation002:receptivity003;
+const {createResonance,resetResonance,advanceResonance,drawResonance}=regulated?regulatedVisual:classicVisual;
 import { createRenderer, frameMatrix } from './renderer.mjs';
 import { linkEnergy, DEG } from '../caster/plant.mjs';
 import { MATERIALS } from '../caster/afterburn.mjs';
@@ -14,13 +23,13 @@ import { createStore } from './store.mjs';
 import { createTrailLayer, fillLayer, ghostPoseAt } from './drawing.mjs';
 import { fidelity } from './lines.mjs';
 import { createImprint } from './imprint.mjs';
-import { createContinuity } from './continuity.mjs';
+import { createContinuity,project } from './continuity.mjs';
 import { createWedgeWatch } from './wedge.mjs';
 import { SHOT_LABEL } from './diagnostics.mjs';
 import { metronome, heapMB, METRONOME_EVERY } from './perf.mjs';
 import { QUALITIES, RENDER_LIFT_LOCAL, renderingPart } from './anatomy-lod.mjs';
 
-const BUILD = 'HOVER BONE / ATLAS 001';
+const BUILD = visualChoice==='classic'?'HOVER BONE / RESONANCE 001':visualChoice==='regulation'?'HOVER BONE / RESONANCE 002':'HOVER BONE / RESONANCE 003';
 const $ = (id) => document.getElementById(id);
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -36,8 +45,11 @@ const fmtScale = (s) => `${s < 1 ? s.toFixed(2) : s.toFixed(s % 1 ? 2 : 1)}×`;
 // ---------------- thumbs: the accepted CASTER controls, unchanged ----------------
 const canvas = $('arena');
 let W = innerWidth, H = innerHeight, screen = 'ride';
-addEventListener('resize', () => { W = innerWidth; H = innerHeight; });
-const thumbs = [0, 1].map(() => ({ id: null, ax: 0, ay: 0, y: 0, u: 0, active: false, fade: 0 }));
+const resonanceEnabled=new URLSearchParams(location.search).get('resonance')!=='off';
+const recoil=createRecoil(),resonance=createResonance();let releaseSnapshot=null;
+function clearResonance(){cancelRecoil(recoil);resetResonance(resonance);releaseSnapshot=null;}
+addEventListener('resize', () => { W = innerWidth; H = innerHeight;clearResonance(); });
+const thumbs = [0, 1].map(() => ({ id: null, ax: 0, ay: 0, px: 0, y: 0, u: 0, active: false, fade: 0 }));
 const keys = {};
 const travel = () => clamp(H * 0.15, 56, 120);
 let touched = false;
@@ -47,20 +59,28 @@ canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   const i = e.clientX >= W / 2 ? 0 : 1, t = thumbs[i];
   if (t.id !== null) return;
-  t.id = e.pointerId; t.ax = e.clientX; t.ay = e.clientY; t.y = e.clientY; t.u = 0; t.active = true; t.fade = 1;
+  if(recoil.pending)cancelRecoil(recoil);
+  t.id = e.pointerId; t.ax = e.clientX; t.ay = e.clientY; t.px=e.clientX; t.y = e.clientY; t.u = 0; t.active = true; t.fade = 1;
   try { canvas.setPointerCapture(e.pointerId); } catch {}
   firstTouch();
 });
 canvas.addEventListener('pointermove', (e) => {
-  for (const t of thumbs) { if (t.id !== e.pointerId) continue; e.preventDefault(); t.y = e.clientY; t.u = clamp((t.ay - t.y) / travel(), -1, 1); }
+  for (const t of thumbs) { if (t.id !== e.pointerId) continue; e.preventDefault(); t.px=e.clientX; t.y = e.clientY; t.u = clamp((t.ay - t.y) / travel(), -1, 1); }
 });
-const lift = (e) => { for (const t of thumbs) if (t.id === e.pointerId) { t.id = null; t.active = false; t.u = 0; } };
+const lift = (e) => {
+ const t=thumbs.find(t=>t.active&&t.id===e.pointerId);if(!t)return;
+ if(e.type==='pointerup'&&Number.isFinite(e.clientX)&&Number.isFinite(e.clientY)){t.px=e.clientX;t.y=e.clientY;}
+ const event=resonanceEnabled?liftRecoil(recoil,thumbs,e.pointerId,e.type,Math.min(W,H),canRelease(),performance.now()):null;
+ t.id=null;t.active=false;t.u=0;
+ if(event?.type==='pending')recorder.event('recoil-lift-first',{depth:event.depth});
+ if(event?.type==='release')requestLaunch('recoil-lift',event);
+};
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, lift);
 document.addEventListener('touchmove', (e) => { if (!e.target.closest('.sheet')) e.preventDefault(); }, { passive: false });
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 addEventListener('keydown', (e) => { if (e.target.closest && e.target.closest('input')) return; keys[e.code] = true; if (['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(e.code)) { e.preventDefault(); firstTouch(); } });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; for (const t of thumbs) { t.id = null; t.active = false; } });
+addEventListener('blur', () => {interruptRelease('blur'); for (const k in keys) keys[k] = false; for (const t of thumbs) { t.id = null; t.active = false; } });
 function readInput() {
   if (screen !== 'ride') return [{ engaged: false, u: 0 }, { engaged: false, u: 0 }];
   const kn = (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0), kt = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
@@ -72,6 +92,20 @@ function readInput() {
 const env = () => ({ VHF: globalThis.BodyVHF, Marrow: globalThis.BodyMarrow, MarrowRide: globalThis.BodyMarrowRide, MarrowSurface: globalThis.BodyMarrowSurface,
   fetchBytes: async (path) => { const r = await fetch(path, { credentials: 'same-origin' }); if (!r.ok) throw Error(`${path} · HTTP ${r.status}`); return r.arrayBuffer(); } });
 let qualification = null, renderer, rider, rig, continuity, cutaway = 0, rigCut = false, T = null, wedge = createWedgeWatch(), loadedBones = null, spawns = [], spawn = null, presetName = '';
+function canRelease(){return !!rider&&screen==='ride'&&resonanceEnabled&&rider.m.overdrive.enabled&&!rider.m.overdrive.boost&&rider.m.overdrive.stored>=MIN_CHARGE&&rider.speed()<8;}
+function requestLaunch(source,profile){
+ if(!canRelease()||!rider.launch(profile))return false;
+ cancelRecoil(recoil);
+ const r=rider.m.overdrive;
+ releaseSnapshot=profile?.points?{points:profile.points.map(p=>[...p]),depth:profile.depth}:null;
+ recorder.event('overdrive-launch',{source,stored:r.stored,allocated:r.remaining,powerScale:r.powerScale,depth:profile?.depth??1,liftGap:profile?.liftGap??null,speed:rider.speed(),count:r.launches,territory:T.id,scale:T.scale});
+ return true;
+}
+function interruptRelease(reason){
+ clearResonance();
+ if(rider?.m.overdrive.boost){rider.cancelDischarge();recorder.event('overdrive-interrupt',{reason,stored:rider.m.overdrive.stored});}
+}
+$('chargeBtn').onclick=()=>requestLaunch('tap');
 const body = 'AFTERBURN';   // ATLAS rides AFTERBURN; the VECTOR comparison stays in the AFTERBURN preview
 const cam = { width: W, height: H, frameSpan: 3.25 };
 const camInput = { anchor: 'contact', contactTracking: 'optical', lookahead: true, footprintRest: false, field: false, sync: false, calm: false, fieldManual: false, steering: false, x: 0, y: 0 };
@@ -113,7 +147,7 @@ const boneModel = (s) => new Float32Array([s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, 0
 async function enterTerritory(id, scale, spawnName = null, explicitSpawn = null) {
   const veil = $('loader'); veil.classList.remove('done'); veil.classList.add('veil');
   try {
-    if (rider) recorder.end(rider, T && T.id !== id ? 'territory change' : 'scale change');
+    if (rider) {interruptRelease('territory');recorder.end(rider, T && T.id !== id ? 'territory change' : 'scale change');}
     status(`Loading ${TERRITORIES[id].name}`);
     const t = await loadTerritory(id, { ...env(), onProgress: status });
     T = at(t, scale);
@@ -142,7 +176,8 @@ function syncWhere() {
 }
 
 function reset() {
-  rider = createRider({ world: T.world, surface: T.surface, spawn });
+  clearResonance();
+  rider = createResonantRider({ world: T.world, surface: T.surface, spawn },{enabled:resonanceEnabled});
   rig = globalThis.BodyMarrowSurface.rig(rider.visual(), T.world);
   continuity = createContinuity(T.world, { coupled: shotMode === 'B' ? 1 : 0 });
   wedge.reset(); document.body.classList.remove('wedged'); cutaway = 0;
@@ -245,12 +280,18 @@ function frame(now) {
   if (screen === 'imprint') { imprint.frame(real); requestAnimationFrame(frame); return; }
   if (screen === 'ride') acc += real;
   const inp = readInput();
+  if(resonanceEnabled&&screen==='ride'){
+    const e=updateRecoil(recoil,thumbs,Math.min(W,H),canRelease(),now);
+    if(e?.type==='engage')recorder.event('recoil-engage',{depth:e.depth,stored:rider.m.overdrive.stored});
+  }
   const t0 = performance.now();
   let n = 0, trailFeed = 0;
   const view = { dt: STEP, cam, camMode: cameraIndex, spin, body };
   while (acc >= STEP && n < 24) {
     const before = { held: rider.stats.held, pinned: rider.stats.pinned, rejected: rider.stats.rejected };
+    const od=rider.m.overdrive,wasBoost=od.boost,stops=od.contactStops||0;
     rider.step(inp, STEP);
+    if(wasBoost&&!od.boost)recorder.event('overdrive-end',{stored:od.stored,delivered:od.delivered,speed:rider.speed(),reason:(od.contactStops||0)>stops?'contact':'complete'});
     advanceSpin(spin, rider.m, STEP);
     recorder.tick(rider, inp, view, before);
     sessionTime += STEP; { const f0 = performance.now(); feedDrawing(); trailFeed += performance.now() - f0; }
@@ -283,6 +324,7 @@ function frame(now) {
   if (H > W) cam.anchorY -= ghost ? 0.035 : PORTRAIT_LIFT;   // the ghost bar takes the upper band in portrait
   const camMs = performance.now() - c0;
   recorder.frame(realMs, cost, n, capped);
+  if(resonanceEnabled&&screen==='ride')advanceResonance(resonance,rider.m,thumbs,recoil,releaseSnapshot,real);
   const d0 = performance.now(); draw(now); const drawMs = performance.now() - d0;
   const h0 = performance.now(); hud(now); const hudMs = performance.now() - h0;
   // Sustained-performance probes: the CPU metronome every few seconds (device speed, independent of the app).
@@ -372,6 +414,12 @@ function drawThumbs() {
   if (overlay.width !== Math.round(W * dpr)) { overlay.width = Math.round(W * dpr); overlay.height = Math.round(H * dpr); }
   og.setTransform(dpr, 0, 0, dpr, 0, 0); og.clearRect(0, 0, W, H);
   if (screen !== 'ride') return;
+  if(resonanceEnabled){
+    const p=rider.board().gimbal,v=rider.worldVelocity(),a=project(cam,p,W,H),b=project(cam,add(p,mul(v,.1)),W,H);
+    const valid=a.every(Number.isFinite)&&b.every(Number.isFinite)&&a[2]>1e-6&&a[0]>=0&&a[0]<=1&&a[1]>=0&&a[1]<=1;
+    if(regulated||valid||!resonance.release)drawResonance(og,resonance,thumbs,valid?[a[0]*W,a[1]*H]:regulated?null:[W/2,H/2],valid?[(b[0]-a[0])*W,(b[1]-a[1])*H]:[0,0],[W,H]);
+    return;
+  }
   const Tt = travel();
   for (let i = 0; i < 2; i++) {
     const t = thumbs[i];
@@ -413,7 +461,11 @@ function hud(now) {
   const ridden = rider.stats.ridden;
   $('tDist').innerHTML = `${ridden < 100 ? ridden.toFixed(1) : ridden.toFixed(0)}<em>m</em>`;
   const le = linkEnergy(rider.m);
-  $('tLink').innerHTML = `${le.toFixed(1)}<em>J</em>`; $('tLinkBar').style.width = `${clamp(le / 14, 0, 1) * 100}%`;
+  const od=rider.m.overdrive;
+  $('chargeBtn').textContent=!resonanceEnabled?'LINK':regulated?regulatedVisual.regulationLabel(resonance,od):od.boost?'RELEASE':recoil.pending?'LIFT BOTH':recoil.armed?'LET GO':od.stored>=MIN_CHARGE?'READY':'CHARGE';
+  $('chargeBtn').dataset.phase=regulated&&resonanceEnabled?resonance.phase:'';
+  $('chargeBtn').disabled=!canRelease();
+  $('tLink').innerHTML = `${resonanceEnabled?Math.round(od.stored):le.toFixed(1)}<em>J</em>`; $('tLinkBar').style.width = `${clamp(resonanceEnabled?od.stored/CAPACITY:le/14,0,1)*100}%`;
   $('contact').classList.toggle('on', now < flashUntil + 400);
   const cur = recorder.current, rec = $('rec');
   rec.classList.toggle('on', !!cur || now < flashTextUntil);
@@ -424,7 +476,7 @@ function hud(now) {
 // ---------------- destinations ----------------
 function go(next) {
   if (next === screen) return;
-  if (screen === 'ride' && next !== 'ride') { for (const t of thumbs) { t.id = null; t.active = false; } }
+  if (screen === 'ride' && next !== 'ride') { interruptRelease('navigation'); for (const t of thumbs) { t.id = null; t.active = false; } }
   if (next === 'imprint') { recorder.end(rider, 'imprint'); document.body.classList.add('imprint'); og.setTransform(1, 0, 0, 1, 0, 0); og.clearRect(0, 0, overlay.width, overlay.height); showFullAnatomy(); imprint.open(); }
   else { document.body.classList.remove('imprint'); if (screen === 'imprint') { imprint.close(); renderer.showBones(`${T.id}:${anatomyQuality}`); } }
   $('territory').classList.toggle('open', next === 'territory');
@@ -454,8 +506,8 @@ $('shotBtn').onclick = () => { shotMode = shotMode === 'B' ? 'A' : 'B'; store('a
 applyShot();
 $('camBtn').onclick = () => { cameraIndex = (cameraIndex + 1) % CAMERAS.length; applyCamera(); recorder.event('camera', { mode: CAMERAS[cameraIndex].label }); };
 $('resetBtn').onclick = () => { recorder.end(rider, 'reset'); reset(); };
-document.addEventListener('visibilitychange', () => { last = performance.now(); acc = 0; if (document.visibilityState === 'hidden' && rider) recorder.checkpoint(rider); });
-addEventListener('pagehide', () => { if (rider) recorder.checkpoint(rider); });
+document.addEventListener('visibilitychange', () => { last = performance.now(); acc = 0; if (document.visibilityState === 'hidden' && rider) {interruptRelease('hidden');for(const t of thumbs){t.id=null;t.active=false;t.u=0;}recorder.checkpoint(rider);} });
+addEventListener('pagehide', () => { if (rider) {interruptRelease('pagehide');recorder.checkpoint(rider);} });
 
 // ---------------- TERRITORY sheet ----------------
 let pick = { id: 'femur', scale: 1, spawn: null };
