@@ -13,6 +13,7 @@ import { createRenderer, buildRig, poses, exportGLB, stats } from '../caster/aft
 
 import { modeInput, directionalBias, ADDITIVE_GAIN } from './intent.mjs';
 import { drawField } from './field.mjs';
+import { createFlow, advanceFlow, drawFlow } from './flow.mjs';
 const $ = (id) => document.getElementById(id);
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -64,16 +65,26 @@ const thumbs = [0, 1].map(() => ({ id: null, ax: 0, ay: 0, y: 0, x: 0, u: 0, act
 const keys = {};
 let intentMode = 'A', intentX = 0, lastModeRide = null;
 const intentModes = ['A','B','C'];
-let fieldMode = 'C';
+let fieldMode = 'C', fieldStyle = 'FLOW';
+const flowState = createFlow();
+const showField = () => fieldMode === 'ALL' || (fieldMode === 'C' && intentMode === 'C');
+const resetFlow = () => Object.assign(flowState,createFlow());
+$('flowBtn').onclick = () => {
+  fieldStyle=fieldStyle==='FLOW'?'THREAD':'FLOW';
+  $('flowBtn').textContent=fieldStyle;
+  resetFlow();
+};
 $('fieldBtn').onclick = () => {
   const modes=['C','ALL','OFF'];
   fieldMode=modes[(modes.indexOf(fieldMode)+1)%modes.length];
   $('fieldBtn').textContent='FIELD · '+fieldMode;
+  resetFlow();
 };
 const intentLabels = { A: 'CLASSIC A', B: 'INTENT B', C: 'ADDITIVE C' };
 $('intentBtn').onclick = () => {
   intentMode = intentModes[(intentModes.indexOf(intentMode)+1)%intentModes.length];
   $('intentBtn').textContent = intentLabels[intentMode];
+  resetFlow();
   recorder.event('intent-mode', { mode: intentMode, enabled: intentMode !== 'A' });
 };
 
@@ -164,6 +175,7 @@ function frame(now) {
   if (!Number.isFinite(plant.q[0]) || !Number.isFinite(plant.v[0])) resetRide();
   sample();
   follow(real);
+  advanceFlow(flowState,plant,n*dt,showField() && fieldStyle==='FLOW' && thumbs.every(t=>t.active));
   draw();
   hud(now);
   requestAnimationFrame(frame);
@@ -463,7 +475,10 @@ function draw() {
   drawGround(px); drawTracks(px); if(!drawAfterburn())drawBoard(px);
   if (showForces) drawForces(px);
   g.restore();
-  if (fieldMode === 'ALL' || (fieldMode === 'C' && intentMode === 'C')) drawField(g,plant,thumbs,travel(),intentMode);
+  if (showField()) {
+    if(fieldStyle==='FLOW')drawFlow(g,flowState,plant,thumbs,travel(),intentMode);
+    else drawField(g,plant,thumbs,travel(),intentMode);
+  }
   drawThumbs();
   drawScope();
   const bias = directionalBias(intentX, intentMode === 'C' ? ADDITIVE_GAIN : undefined);
@@ -569,6 +584,7 @@ $('hz120').onclick = () => { setHz(120); persist(); recorder.event('integration'
 $('hz240').onclick = () => { setHz(240); persist(); recorder.event('integration', { hz: 240 }); };
 $('forcesBtn').onclick = () => { showForces = !showForces; $('forcesBtn').classList.toggle('on', showForces); };
 function resetRide() {
+  resetFlow();
   recorder.end(plant, ridden, 'reset');
   plant = createPlant({ ...plant.p });
   resetLedger(plant);
@@ -578,7 +594,7 @@ function resetRide() {
 $('resetRide').onclick = resetRide;
 $('resetParams').onclick = () => applyConfig(resolve({ preset: presetKey, hz: presetRate(presetKey) || hz }));
 document.addEventListener('visibilitychange', () => {
-  last = performance.now(); acc = 0;
+  last = performance.now(); acc = 0; resetFlow();
   if (document.visibilityState === 'hidden') recorder.checkpoint(plant, ridden);
 });
 addEventListener('pagehide', () => recorder.checkpoint(plant, ridden));
@@ -588,6 +604,7 @@ const currentConfig = () => ({ preset: presetKey, params: { ...plant.p }, hz, mo
 const shareUrl = () => location.origin + location.pathname + toQuery(currentConfig());
 
 function applyConfig(cfg) {
+  resetFlow();
   presetKey = cfg.preset;
   applyParams(cfg.params);
   modified = cfg.modified;
