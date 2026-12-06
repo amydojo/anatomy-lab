@@ -5,7 +5,10 @@
 import { STEP, SCALE, SKIN, HOVER } from '../reincarnation/rider.mjs';
 import {createResonantRider,CAPACITY,MIN_CHARGE} from './resonant-rider.mjs';
 import {createRecoil,cancelRecoil,updateRecoil,liftRecoil} from '../caster-overdrive/recoil.mjs';
-import {createResonance,resetResonance,advanceResonance,drawResonance} from '../caster-overdrive/resonance.mjs';
+import * as classicVisual from '../caster-overdrive/resonance.mjs';
+import * as regulatedVisual from './regulation.mjs';
+const regulated=new URLSearchParams(location.search).get('visual')!=='classic';
+const {createResonance,resetResonance,advanceResonance,drawResonance}=regulated?regulatedVisual:classicVisual;
 import { createRenderer, frameMatrix } from './renderer.mjs';
 import { linkEnergy, DEG } from '../caster/plant.mjs';
 import { MATERIALS } from '../caster/afterburn.mjs';
@@ -23,7 +26,7 @@ import { SHOT_LABEL } from './diagnostics.mjs';
 import { metronome, heapMB, METRONOME_EVERY } from './perf.mjs';
 import { QUALITIES, RENDER_LIFT_LOCAL, renderingPart } from './anatomy-lod.mjs';
 
-const BUILD = 'HOVER BONE / RESONANCE 001';
+const BUILD = 'HOVER BONE / RESONANCE 002';
 const $ = (id) => document.getElementById(id);
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -411,7 +414,7 @@ function drawThumbs() {
   if(resonanceEnabled){
     const p=rider.board().gimbal,v=rider.worldVelocity(),a=project(cam,p,W,H),b=project(cam,add(p,mul(v,.1)),W,H);
     const valid=a.every(Number.isFinite)&&b.every(Number.isFinite)&&a[2]>1e-6&&a[0]>=0&&a[0]<=1&&a[1]>=0&&a[1]<=1;
-    if(valid||!resonance.release)drawResonance(og,resonance,thumbs,valid?[a[0]*W,a[1]*H]:[W/2,H/2],valid?[(b[0]-a[0])*W,(b[1]-a[1])*H]:[0,0]);
+    if(regulated||valid||!resonance.release)drawResonance(og,resonance,thumbs,valid?[a[0]*W,a[1]*H]:regulated?null:[W/2,H/2],valid?[(b[0]-a[0])*W,(b[1]-a[1])*H]:[0,0]);
     return;
   }
   const Tt = travel();
@@ -456,7 +459,8 @@ function hud(now) {
   $('tDist').innerHTML = `${ridden < 100 ? ridden.toFixed(1) : ridden.toFixed(0)}<em>m</em>`;
   const le = linkEnergy(rider.m);
   const od=rider.m.overdrive;
-  $('chargeBtn').textContent=!resonanceEnabled?'LINK':od.boost?'RELEASE':recoil.pending?'LIFT BOTH':recoil.armed?'LET GO':od.stored>=MIN_CHARGE?'READY':'CHARGE';
+  $('chargeBtn').textContent=!resonanceEnabled?'LINK':regulated?regulatedVisual.regulationLabel(resonance,od):od.boost?'RELEASE':recoil.pending?'LIFT BOTH':recoil.armed?'LET GO':od.stored>=MIN_CHARGE?'READY':'CHARGE';
+  $('chargeBtn').dataset.phase=regulated&&resonanceEnabled?resonance.phase:'';
   $('chargeBtn').disabled=!canRelease();
   $('tLink').innerHTML = `${resonanceEnabled?Math.round(od.stored):le.toFixed(1)}<em>J</em>`; $('tLinkBar').style.width = `${clamp(resonanceEnabled?od.stored/CAPACITY:le/14,0,1)*100}%`;
   $('contact').classList.toggle('on', now < flashUntil + 400);
