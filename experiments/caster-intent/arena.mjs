@@ -347,13 +347,36 @@ function drawThumbs() {
     if (!t.active) { t.fade = Math.max(0, t.fade - 0.06); if (t.fade <= 0) continue; }
     const col = i ? C.orchid : C.orange;
     g.globalAlpha = t.fade;
-    // C: quiet contact feedback only. No guide rails, crosshair or labels.
+    // C: local kinesthetic cues, read-only. No rails, crosshair or labels.
     if (intentMode === 'C') {
-      const x = t.ax + t.x*T, y = t.ay - t.u*T;
-      g.globalAlpha = t.fade * .65;
-      g.beginPath(); g.arc(x, y, 9, 0, Math.PI*2);
-      g.strokeStyle = col; g.lineWidth = 1; g.stroke();
-      g.globalAlpha = 1;
+      const x = t.ax + t.x*T, y = t.ay - t.u*T, R = 20;
+      g.strokeStyle = col; g.lineCap = 'round';
+      // A quiet ring outside the contact patch. Vertical arc encodes raw stroke.
+      g.globalAlpha = t.fade * .24;
+      g.lineWidth = 1; g.beginPath(); g.arc(x, y, R, 0, Math.PI*2); g.stroke();
+      const magnitude = Math.min(1, Math.abs(t.u));
+      if (magnitude > .03) {
+        const a = t.u > 0 ? -Math.PI/2 : Math.PI/2, spread = .23 + magnitude*.65;
+        g.globalAlpha = t.fade * (.40 + .42*magnitude);
+        g.lineWidth = 2; g.beginPath(); g.arc(x, y, R, a-spread, a+spread); g.stroke();
+      }
+      // Short elastic trace points back toward the original thumb anchor.
+      const dx = t.ax-x, dy = t.ay-y, d = Math.hypot(dx,dy);
+      if (d > R+5) {
+        const end = Math.min(d, R+27), ux = dx/d, uy = dy/d;
+        g.globalAlpha = t.fade * .32; g.lineWidth = 1.25;
+        g.beginPath(); g.moveTo(x+ux*(R+3),y+uy*(R+3)); g.lineTo(x+ux*end,y+uy*end); g.stroke();
+        if (d <= R+27) { g.fillStyle=col; g.beginPath(); g.arc(t.ax,t.ay,2,0,Math.PI*2); g.fill(); }
+      }
+      // Both rings display shared horizontal intent only when the mixer accepts it.
+      // This is an input cue, never a prediction of the actual trajectory.
+      const bias = t.active ? directionalBias(intentX, ADDITIVE_GAIN) : 0;
+      if (bias !== 0) {
+        const side = Math.sign(intentX), a = side > 0 ? 0 : Math.PI;
+        g.globalAlpha = t.fade * (.35 + .55*Math.abs(bias)/ADDITIVE_GAIN);
+        g.lineWidth = 2; g.beginPath(); g.arc(x,y,R+5,a-.32,a+.32); g.stroke();
+      }
+      g.lineCap = 'butt'; g.globalAlpha = 1;
       continue;
     }
     g.strokeStyle = 'rgba(239,231,215,0.22)'; g.lineWidth = 1;
