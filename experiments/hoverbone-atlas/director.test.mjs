@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createDirector,blendCamera,eyeOf,DURATION} from './director.mjs';
+const ride={target:{x:0,y:.45,z:0},marrowBasis:[1,0,0,0,0,-1,0,1,0],marrowDistance:.3,zoom:12,anchorX:.5,anchorY:.5,frameSpan:3.25,width:844,height:390};
+const T={parts:[{min:[-.3,-.4,-.35],max:[.3,.4,.35]}],scale:1,faceSign:1,world:{ray:()=>null}};
+const pose={P:[0,.411,0],N:[0,1,0],E1:[0,0,1]};
+test('full overture ends at exact riding camera and waits for touch',()=>{const d=createDirector({T,pose,ride});assert.ok(d.qualification.safe);const before=JSON.stringify([pose,ride]);let f;for(let i=0;i<900;i++){f=d.frame(1/60,ride);assert.ok(eyeOf(f.camera).every(Number.isFinite));assert.ok(f.camera.zoom>0);}assert.equal(d.mode,'invitation');assert.equal(JSON.stringify(f.camera),JSON.stringify(ride));assert.equal(f.copy,'Now explore it.');assert.equal(JSON.stringify([pose,ride]),before);d.touch();assert.equal(d.mode,'ride');});
+test('early touch interrupts at any phase; exact eventual handoff',()=>{for(const t of [0,1,4,7,10,13]){const d=createDirector({T,pose,ride});for(let i=0;i<t*60;i++)d.frame(1/60,ride);d.touch();let f;for(let i=0;i<100;i++)f=d.frame(1/60,ride);assert.equal(d.mode,'ride');assert.equal(JSON.stringify(f.camera),JSON.stringify(ride));}});
+test('obstructed authored path falls back to live invitation',()=>{const d=createDirector({T:{...T,world:{ray:()=>({distance:.01})}},pose,ride});assert.equal(d.qualification.safe,false);assert.equal(d.mode,'invitation');assert.equal(JSON.stringify(d.frame(.016,ride).camera),JSON.stringify(ride));});
+test('camera basis remains orthonormal and blend endpoints exact',()=>{const a={...ride,marrowBasis:[0,0,1,0,1,0,-1,0,0]};for(let i=0;i<=100;i++){const c=blendCamera(a,ride,i/100),r=c.marrowBasis;for(let k=0;k<3;k++)assert.ok(Math.abs(Math.hypot(...r.slice(k*3,k*3+3))-1)<1e-8);assert.ok(Math.abs(r[0]*r[3]+r[1]*r[4]+r[2]*r[5])<1e-8);}assert.equal(JSON.stringify(blendCamera(a,ride,1)),JSON.stringify(ride));});

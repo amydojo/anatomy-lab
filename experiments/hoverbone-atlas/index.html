@@ -110,11 +110,25 @@ body.imprint .nav{z-index:12}
 @media (min-width:760px),(orientation:landscape) and (min-width:640px){body.imprint .nav{right:calc(env(safe-area-inset-right) + 424px)}}
 body.imprint .sheet#imprint{transform:none}
 @media (orientation:portrait){body.imprint .sheet#imprint{max-height:54%}body.imprint .nav{top:calc(env(safe-area-inset-top) + 12px);max-width:62vw}body.imprint .brand small:last-child{display:none}}
+/* OVERTURE: a presentation shell, not a new app or a new control system. */
+#introCopy,#introPrompt,#introVeil{position:absolute;pointer-events:none;opacity:0}
+#introVeil{inset:0;z-index:6;background:#080a0d}
+#introCopy{z-index:7;left:8%;right:8%;bottom:calc(env(safe-area-inset-bottom) + 18%);text-align:center;color:#f6f1e8;font:400 clamp(21px,4.2vw,40px)/1.18 var(--sans);letter-spacing:-.035em;text-shadow:0 2px 18px #101114}
+#introPrompt{z-index:7;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 8%);text-align:center;font:500 9px var(--mono);letter-spacing:.19em;color:#e9dff3;text-shadow:0 1px 10px #0d1015}
+#experienceMenu{display:none;position:absolute;z-index:8;top:calc(env(safe-area-inset-top) + 12px);right:calc(env(safe-area-inset-right) + 12px);width:40px;height:40px;padding:0;border-radius:50%;background:rgba(12,15,19,.52);border:1px solid rgba(239,231,215,.24);color:#e9e1d8;font-size:20px}
+body.experience:not(.imprint) .hud:not(.wedge),body.experience:not(.imprint) .scrim,body.overture .hud,body.overture .scrim{visibility:hidden}
+body.experience:not(.overture):not(.imprint) #experienceMenu{display:block}
+body.director-enabled:not(.experience):not(.overture):not(.imprint) #experienceMenu{display:block;top:auto;bottom:calc(env(safe-area-inset-bottom) + 12px)}
+body.overture #experienceMenu{display:none}
+body.cinematic-load #loadState{font-size:0}body.cinematic-load #loadState:after{content:'Preparing the world';font:500 10px var(--mono);letter-spacing:.12em;color:var(--dim)}
+body.cinematic-load #loader strong i{display:none}
+@media(prefers-reduced-motion:reduce){#loader{transition:none}}
 </style>
 </head>
 <body>
 <canvas id="arena" aria-label="HOVER BONE / ATLAS. Ride anatomy with both thumbs: left half drives the tail deck, right half the nose deck."></canvas>
 <canvas id="overlay" aria-hidden="true"></canvas>
+<div id="introVeil" aria-hidden="true"></div><div id="introCopy" aria-live="off"></div><div id="introPrompt">PLACE YOUR THUMBS</div><button id="experienceMenu" aria-label="Toggle ride controls">☰</button>
 <div class="scrim top ridehud"></div><div class="scrim bottom ridehud"></div>
 
 <div class="hud brand">
