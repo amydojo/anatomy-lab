@@ -69,6 +69,14 @@ const keys = {};
 let intentMode = 'A', intentX = 0, lastModeRide = null;
 const intentModes = ['A','B','C'];
 const gesture=createGesture();
+function requestLaunch(source){
+ const r=plant.overdrive;
+ if(sheet.classList.contains('open')||!launch(plant))return false;
+ cancelGesture(gesture);
+ recorder.event('overdrive-launch',{source,stored:r.stored,speed:speed(plant),count:r.launches});
+ return true;
+}
+$('chargeStatus').onclick=()=>requestLaunch('tap');
 $('overdriveBtn').onclick=()=>{
  const r=plant.overdrive;r.enabled=!r.enabled;r.boost=false;cancelGesture(gesture);
  $('overdriveBtn').textContent='OVERDRIVE · '+(r.enabled?'ON':'OFF');
@@ -171,9 +179,9 @@ function frame(now) {
   const t0 = performance.now();
   while (acc >= dt && n < 48) {
     const r=plant.overdrive;
-    const event=updateGesture(gesture,thumbs,dt,r.enabled&&!r.boost&&r.stored>=MIN_CHARGE&&speed(plant)>.6&&!sheet.classList.contains('open'));
+    const event=updateGesture(gesture,thumbs,dt,r.enabled&&!r.boost&&r.stored>=MIN_CHARGE&&!sheet.classList.contains('open'));
     if(event==='armed')recorder.event('overdrive-arm',{stored:r.stored});
-    if(event==='fire'&&launch(plant))recorder.event('overdrive-launch',{stored:r.stored,speed:speed(plant),count:r.launches});
+    if(event==='fire')requestLaunch('gesture');
     const wasBoost=r.boost;
     step(plant, inp, dt);
     if(wasBoost&&!r.boost)recorder.event('overdrive-end',{stored:r.stored,delivered:r.delivered,speed:speed(plant)});
@@ -515,7 +523,8 @@ function hud(now) {
   const le = linkEnergy(plant);
   $('tLink').innerHTML = `${le.toFixed(1)}<em>J</em>`;
   const r=plant.overdrive;
-  $('chargeStatus').textContent=!r.enabled?'OVERDRIVE OFF':r.boost?'DISCHARGING · '+Math.round(r.stored)+' J':gesture.armed?'ARMED · SNAP INWARD':r.stored>=MIN_CHARGE?'READY · SPREAD + HOLD · '+Math.round(r.stored)+' J':'CHARGING · '+Math.round(r.stored)+' / '+CAPACITY+' J';
+  $('chargeStatus').textContent=!r.enabled?'OVERDRIVE OFF':r.boost?'DISCHARGING · '+Math.round(r.stored)+' J':gesture.armed?'ARMED · SNAP INWARD':r.stored>=MIN_CHARGE?'LAUNCH · '+Math.round(r.stored)+' J':'CHARGING · '+Math.round(r.stored)+' / '+CAPACITY+' J';
+  $('chargeStatus').disabled=!r.enabled||r.boost||r.stored<MIN_CHARGE||speed(plant)>=8;
   $('chargeStatus').style.color=r.boost||gesture.armed?'#fff4da':r.stored>=MIN_CHARGE?'#c6b5ff':'#a5a3b9';
   $('tLinkBar').style.width = `${clamp(le / 14, 0, 1) * 100}%`;
   const cur = recorder.current, rec = $('rec');

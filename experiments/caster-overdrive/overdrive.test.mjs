@@ -38,3 +38,20 @@ test('disabled observer does not move plant differently and cannot discharge',()
  for(let i=0;i<4800;i++){const u=inp(i/240,1.3);step(m,u,1/240);baseStep(b,u,1/240);}
  assert.equal(JSON.stringify([m.q,m.v,m.ledger]),JSON.stringify([b.q,b.v,b.ledger]));assert.equal(m.overdrive.stored,0);assert.equal(launch(m),false);
 });
+
+test('relaxed gesture accepts shorter spread and asymmetric return during pumping',()=>{
+ const g=createGesture(),t=(x,y,u=0)=>[{active:true,x,u},{active:true,x:y,u:-u}];
+ let ev=[];for(let i=0;i<14;i++)ev.push(updateGesture(g,t(.5,-.5,.45),.01,true));
+ assert.equal(ev.filter(x=>x==='armed').length,1);
+ assert.equal(updateGesture(g,t(.24,-.27,.8),.01,true),'fire');
+});
+test('charged stationary rider can deliberately launch, conserving energy',()=>{
+ const m=createPlant(presetParams('rider002'));
+ for(let i=0;i<2400;i++)step(m,inp(i/240,.9),1/240);
+ for(let i=0;i<2400;i++)step(m,idle,1/240);
+ assert.ok(speed(m)<.6);assert.ok(m.overdrive.stored>=MIN_CHARGE);
+ const old=m.overdrive.stored;assert.ok(launch(m));
+ let peak=0;for(let i=0;i<240;i++){step(m,idle,1/240);peak=Math.max(peak,speed(m));}
+ assert.ok(peak>1);assert.ok(m.overdrive.delivered<=old*EFF+1e-6);
+ assert.ok(Math.abs(audit(m).closure)<.1);
+});

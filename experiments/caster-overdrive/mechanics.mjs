@@ -13,7 +13,7 @@ export function audit(m){
 }
 export function launch(m){
  const r=m.overdrive;
- if(!r.enabled||r.boost||r.stored<MIN_CHARGE||speed(m)<.6||speed(m)>=SPEED_CAP)return false;
+ if(!r.enabled||r.boost||r.stored<MIN_CHARGE||speed(m)>=SPEED_CAP)return false;
  r.boost=true;r.launches++;return true;
 }
 export function step(m,input,dt){
@@ -22,10 +22,11 @@ export function step(m,input,dt){
  if(!r.enabled)return;
  if(r.boost){
   const v=speed(m);
-  if(v<.35||v>=SPEED_CAP||r.stored<=1e-8){r.boost=false;return;}
+  if(v>=SPEED_CAP||r.stored<=1e-8){r.boost=false;return;}
   const next=Math.min(SPEED_CAP,v+MAX_ACCEL*dt,Math.sqrt(v*v+2*Math.min(r.stored*EFF,POWER*dt)/m.p.mass));
   const delivered=.5*m.p.mass*(next*next-v*v),spent=delivered/EFF;
-  m.v[0]*=next/v;m.v[1]*=next/v;
+  if(v>1e-9){m.v[0]*=next/v;m.v[1]*=next/v;}
+  else {m.v[0]=next*Math.cos(m.q[2]);m.v[1]=next*Math.sin(m.q[2]);}
   r.stored=Math.max(0,r.stored-spent);r.delivered+=delivered;r.loss+=spent-delivered;
   if(r.stored<1e-7||next>=SPEED_CAP-1e-9)r.boost=false;
  }else if(input.every(i=>i.engaged)&&speed(m)>.6&&m.ledger.work>work){
