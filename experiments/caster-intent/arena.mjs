@@ -12,6 +12,7 @@ import { createStore } from './telemetry-store.mjs';
 import { createRenderer, buildRig, poses, exportGLB, stats } from '../caster/afterburn.mjs';
 
 import { modeInput, directionalBias, ADDITIVE_GAIN } from './intent.mjs';
+import { drawField } from './field.mjs';
 const $ = (id) => document.getElementById(id);
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -63,6 +64,12 @@ const thumbs = [0, 1].map(() => ({ id: null, ax: 0, ay: 0, y: 0, x: 0, u: 0, act
 const keys = {};
 let intentMode = 'A', intentX = 0, lastModeRide = null;
 const intentModes = ['A','B','C'];
+let fieldMode = 'C';
+$('fieldBtn').onclick = () => {
+  const modes=['C','ALL','OFF'];
+  fieldMode=modes[(modes.indexOf(fieldMode)+1)%modes.length];
+  $('fieldBtn').textContent='FIELD · '+fieldMode;
+};
 const intentLabels = { A: 'CLASSIC A', B: 'INTENT B', C: 'ADDITIVE C' };
 $('intentBtn').onclick = () => {
   intentMode = intentModes[(intentModes.indexOf(intentMode)+1)%intentModes.length];
@@ -456,6 +463,7 @@ function draw() {
   drawGround(px); drawTracks(px); if(!drawAfterburn())drawBoard(px);
   if (showForces) drawForces(px);
   g.restore();
+  if (fieldMode === 'ALL' || (fieldMode === 'C' && intentMode === 'C')) drawField(g,plant,thumbs,travel(),intentMode);
   drawThumbs();
   drawScope();
   const bias = directionalBias(intentX, intentMode === 'C' ? ADDITIVE_GAIN : undefined);
