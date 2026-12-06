@@ -26,7 +26,7 @@ function camera(eye,target,up,zoom,live,anchorY=.5){
  return {...live,target:{x:target[0],y:target[1],z:target[2]},marrowBasis:[...right,...vertical,...back],marrowDistance:Math.max(.015,len(sub(eye,target))),zoom,anchorX:.5,anchorY};
 }
 function clear(world,p,e){const d=sub(e,p),L=len(d);return L>.004&&!world.ray(p,mul(d,1/L),Math.max(0,L-.002));}
-export function createKineticDirector({T,actor,ride,onStep=()=>{},onDispose=()=>{},onArrival=()=>null,getTrail=()=>[],scenes={},getLiveCamera=()=>ride,onAdopt=()=>{}}){
+export function createKineticDirector({T,actor,ride,onStep=()=>{},onDispose=()=>{},onArrival=()=>null,getTrail=()=>[],scenes={},getLiveCamera=()=>ride,onAdopt=()=>{},spatialType=false}){
  const primary={id:'cranium',T,actor,getTrail,onStep},sceneFor=t=>scenes[sceneId(t)]||primary;
  const sceneVertices=new Map();let reveal=null,revealSize='',arrival=null,shownScene=null,portal=null,portalWait=0,adopted=false,settle=0;
  const sceneSteps={cranium:0,femur:0,ilium:0},launches=[];const attempted=new Set();
@@ -141,7 +141,7 @@ export function createKineticDirector({T,actor,ride,onStep=()=>{},onDispose=()=>
       mode='invitation';dispose();return {camera:copyCamera(close),veil:p.ready?0:1,copy:'Now explore it.',opacity:1,invite:true,mode,threshold:1};
      }
     }
-    shown=p.camera;return {camera:copyCamera(shown),shot:'threshold',actor,scene:primary,wide:true,cut:p.cut,veil:0,copy:elapsed>=92.5?'Now explore it.':'',opacity:smooth((elapsed-92.5)/1.5),invite:false,mode,threshold:smooth((elapsed-91)/5)};
+    shown=p.camera;return {camera:copyCamera(shown),shot:'threshold',actor,scene:primary,wide:true,cut:p.cut,veil:0,copy:elapsed>=92.5?'Now explore it.':'',opacity:smooth((elapsed-92.5)/1.5),invite:false,mode,threshold:smooth((elapsed-91)/5),arrivalCamera:copyCamera(close)};
    }
    const f=actorFrame(elapsed,live);
    // Edits occur at intentional shot changes. Within a shot use a modest
@@ -157,7 +157,7 @@ export function createKineticDirector({T,actor,ride,onStep=()=>{},onDispose=()=>
    const opacity=copy?(elapsed<16?smooth((elapsed-10.5)/.5)*(1-smooth((elapsed-14.8)/.7)):smooth((elapsed-90.5)/.5)*(1-smooth((elapsed-93.4)/.6))):0;
    // End with a deliberate fade back to the waiting player instrument.
    const title=elapsed>=78&&elapsed<80, titleOpacity=title?smooth((elapsed-78)/.18)*(1-smooth((elapsed-79.72)/.28)):0;
-   const titleVeil=smooth((elapsed-77.65)/.35)*(1-smooth((elapsed-79.75)/.25));
+   const titleVeil=spatialType?0:smooth((elapsed-77.65)/.35)*(1-smooth((elapsed-79.75)/.25));
    const veil=Math.max(1-smooth(elapsed/.40),titleVeil,0);
    return {...f,camera:copyCamera(shown),veil,copy,opacity,titleOpacity,invite:false,mode,cut:f.cut||(!f.wide&&!clear(f.scene.T.world,f.actor.board().gimbal,eyeOf(shown)))};
   }
