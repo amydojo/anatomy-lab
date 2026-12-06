@@ -1,0 +1,36 @@
+// OVERDRIVE 001. Original CASTER step, plus an explicitly accounted regenerative reservoir.
+import {createPlant as originalCreate,step as originalStep,resetLedger as originalReset,audit as originalAudit,speed} from '../caster/plant.mjs';
+export {contacts,kinetic,elastic,linkEnergy,forwardSpeed,speed,PRESETS,PARAM_SPECS,presetParams,DEG} from '../caster/plant.mjs';
+export const CAPACITY=240, EFF=.85, RECOVERY=.65, MIN_CHARGE=120, POWER=420, MAX_ACCEL=11, SPEED_CAP=8;
+export function reservoir(){return {enabled:true,stored:0,harvested:0,delivered:0,loss:0,boost:false,launches:0};}
+export function createPlant(params){const m=originalCreate(params);m.overdrive=reservoir();return m;}
+export function resetLedger(m){originalReset(m);m.overdrive=reservoir();}
+export function audit(m){
+ const a=originalAudit(m),r=m.overdrive;
+ const rolling=a.rolling-r.harvested, dissipated=a.dissipated-r.harvested+r.loss;
+ return {...a,rolling,dissipated,closure:a.closure+r.harvested-r.loss-r.stored,
+   grossRolling:a.rolling,stored:r.stored,harvested:r.harvested,delivered:r.delivered,conversionLoss:r.loss};
+}
+export function launch(m){
+ const r=m.overdrive;
+ if(!r.enabled||r.boost||r.stored<MIN_CHARGE||speed(m)<.6||speed(m)>=SPEED_CAP)return false;
+ r.boost=true;r.launches++;return true;
+}
+export function step(m,input,dt){
+ const r=m.overdrive,rolling=m.ledger.rolling,work=m.ledger.work;
+ originalStep(m,input,dt);
+ if(!r.enabled)return;
+ if(r.boost){
+  const v=speed(m);
+  if(v<.35||v>=SPEED_CAP||r.stored<=1e-8){r.boost=false;return;}
+  const next=Math.min(SPEED_CAP,v+MAX_ACCEL*dt,Math.sqrt(v*v+2*Math.min(r.stored*EFF,POWER*dt)/m.p.mass));
+  const delivered=.5*m.p.mass*(next*next-v*v),spent=delivered/EFF;
+  m.v[0]*=next/v;m.v[1]*=next/v;
+  r.stored=Math.max(0,r.stored-spent);r.delivered+=delivered;r.loss+=spent-delivered;
+  if(r.stored<1e-7||next>=SPEED_CAP-1e-9)r.boost=false;
+ }else if(input.every(i=>i.engaged)&&speed(m)>.6&&m.ledger.work>work){
+  // Replace a fraction of existing dissipative rolling work, NOT an extra energy source.
+  const h=Math.max(0,Math.min(CAPACITY-r.stored,RECOVERY*Math.max(0,m.ledger.rolling-rolling),m.ledger.rolling-r.harvested));
+  r.stored+=h;r.harvested+=h;
+ }
+}
