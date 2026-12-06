@@ -7,6 +7,7 @@ Open `/experiments/hoverbone-atlas/`. You land on FEMUR / RUNWAY at the accepted
 - **Thumbs:** the left half of the screen drives the tail, the right half the nose. Let go to coast.
 - **CINEMA:** cycles CINEMA, CHASE and IMMERSIVE.
 - **RESPAWN:** returns you to the spawn.
+- **Controller (DualShock 4):** left stick Y drives the tail, right stick Y the nose. Centre a stick to coast. See CONTROLLER.
 
 There are three destinations:
 
@@ -248,6 +249,78 @@ Nothing is freed, moved or steered automatically.
 
 **Where wedges are.** `node experiments/hoverbone-atlas/wedge-scan.mjs [points]` seeds RIDER 002 at surveyed surface points × 4 headings at every preset. A pose counts as a wedge when the board is pinned at rest and no thumb pattern moves it within 2 s. Results are in `evidence/wedge-pockets.json`.
 
+## CONTROLLER — DualShock 4 through the Gamepad API
+
+A controller is a third input source next to touch and keyboard. It produces the same normalized pair RIDER 002 has always received (`[nose, tail]`, each `{ engaged, u }`, u in [-1, 1]), so the plant, its parameters, independent engagement, passive coasting and rhythmic propulsion are untouched.
+
+| Control | Action |
+|---|---|
+| Left stick Y | tail articulation (stick up ≡ left thumb up) |
+| Right stick Y | nose articulation (stick up ≡ right thumb up) |
+| Stick inside its dead zone | actuator disengaged, exactly like lifting a thumb |
+| R1 / L1 | next / previous camera (CINEMA, CHASE, IMMERSIVE) |
+| Triangle | respawn |
+| Options | TERRITORY (again to return) |
+| Touchpad click | IMPRINT (again to return), where the browser exposes it |
+| L3 + R3 held 0.6 s, or tap the PAD chip | recalibrate the dead zones |
+
+**Mapping (`input.mjs`).**
+- **Range:** stick travel beyond the dead zone maps linearly onto 0…1. Just past the dead zone is a thumb resting on its anchor (engaged, u ≈ 0); full deflection is exactly ±1.
+- **Sign:** the tail is sign-flipped on its way to the rider, exactly as for touch.
+- **What drives:** X axes and triggers drive nothing.
+- **No added processing:** no smoothing, filtering, hysteresis, response curve or rate limit. Each frame's output is a function of that frame's stick position.
+
+**Calibration.**
+- **On first connect:** the sticks are sampled at rest for 0.8 s (and at least 20 frames). Each dead zone is centred on the measured rest position and set to max(12%, 2 × rest noise + 4%), capped at 35%.
+- **Moving sticks:** calibration refuses them and keeps the previous zone.
+- **While calibrating:** the sticks drive nothing.
+- **Storage:** calibration is kept per controller.
+
+**Arbitration and safety.** Each actuator, every frame, takes its input in this order: touch, else an armed stick, else keyboard.
+- **Touch takeover:** a thumb on the glass always wins. The stick it overrode is disarmed, so lifting the thumb never hands the actuator to a stick held off-centre.
+- **Re-centring:** a stick must also pass through its dead zone before it can drive after a connect, a calibration, a screen change, a lost focus or a hidden page.
+- **Disconnect:** a controller that disappears, reports disconnected or changes identity supplies nothing from that frame on. Whatever it held disengages immediately, and the page says CONTROLLER DISCONNECTED · ACTUATORS RELEASED.
+- **Layouts:** standard-mapping controllers and the DualShock 4's raw HID layout (Firefox on macOS/Linux) are supported. Unknown layouts are shown as PAD UNSUPPORTED and never drive.
+
+**What you see and what is recorded.**
+- **PAD chip:** appears once a controller has been seen.
+- **Hint:** switches to stick instructions.
+- **On-screen gauges:** controller-driven actuators show the same gauge as a thumb, at the default thumb anchors.
+- **Ride events:** gamepad connect, disconnect and calibration, plus input-source changes per actuator.
+- **CAMERA .CSV:** gains `srcNose` and `srcTail` (0 none, 1 touch, 2 controller, 3 keyboard).
+
+**Browser notes.** Safari, macOS Chrome and other browsers expose a controller only after one of its buttons is pressed. iOS may reserve the PS button and use Share for screen capture, so neither is mapped.
+
+### Automated tests (synthetic controller, not a physical DualShock 4)
+
+`atlas.test.mjs` runs six CONTROLLER tests against synthetic Gamepad objects shaped like Chrome's DualShock 4 report (8-bit sticks, rest offset and noise):
+- **Touch unchanged:** touch-only input equals the accepted `readInput` bit for bit over 5,000 random states.
+- **Mapping:** sign convention, dead zone, continuous full range, X axes ignored.
+- **Mechanical equivalence:** a 75-second rhythmic stick ride on cranium 3× goes through the full controller path (poll, auto-calibration, dead zone, arbitration). The identical normalized stream is replayed as touchscreen thumbs. RIDER 002 state is bit-identical every second and at the end; the controller ride covers 20+ dead-zone lifts and real propulsion.
+- **Safety:** disconnect releases on the same frame; reconnect, calibration and touch takeover require re-centring.
+- **No smoothing:** each frame's output is that frame's input; calibration sits above rest noise and refuses moving sticks.
+- **Buttons:** edges only; L3+R3 recalibration; touchpad only where exposed; raw DS4 layout; unknown layouts refused.
+
+A headless-Chrome pass with a scripted `navigator.getGamepads` checked, in portrait and landscape:
+- connect, calibrate and the HUD;
+- held values arriving exactly as computed;
+- riding on the sticks;
+- R1/L1, Triangle, Options and the touchpad;
+- touch takeover and disconnect;
+- no console errors.
+
+**None of this is physical qualification.** Real hardware can differ in axis noise, rest offset, how far the sticks actually reach, Bluetooth latency, button exposure, and focus or background behaviour. Those need a physical DualShock 4.
+
+### Physical DualShock 4 qualification (to do, per platform: iPhone Safari, macOS Safari/Chrome, a desktop browser)
+1. Pair the controller, open the preview, press any button: PAD DUALSHOCK 4 appears; leave the sticks alone until STICKS CALIBRATED.
+2. With the sticks at rest for 30 s, nothing engages (`srcNose`/`srcTail` stay 0).
+3. Push each stick slowly up and down: the gauge follows, reaches the end of its travel, and the actuator releases as the stick re-centres.
+4. Ride 2–3 minutes on sticks only: independent engagement, coasting when centred, rhythmic propulsion.
+5. Put a thumb on the glass while a stick is held, then lift: the stick does nothing until re-centred.
+6. Switch the controller off mid-ride: the board coasts at once, with the disconnect message.
+7. R1/L1, Triangle, Options and the touchpad each act once per press; note whether the touchpad is exposed.
+8. Export CAMERA .CSV and the ride JSON from a controller ride.
+
 ## SUSTAINED PERFORMANCE — perceptual anatomy, bounded riding cost
 
 Mechanical anatomy and perceptual anatomy are now separate. The renderer draws a **rendering derivative** of the cranium. Everything else keeps the authoritative 829,568-triangle mesh:
@@ -335,7 +408,7 @@ Below 100K the anatomy stops being what limits frames here. Software rendering e
 - `node experiments/hoverbone-atlas/evidence.mjs assemble` computes the bands and presets and writes `qualification.json`, which the page reads.
 - `node experiments/hoverbone-atlas/evidence.mjs memory` measures preservation, spatial memory, sculpture and a 10-minute session.
 - `node experiments/hoverbone-atlas/evidence.mjs report` writes `evidence/EVIDENCE.md`.
-- `node --test experiments/hoverbone-atlas/atlas.test.mjs` runs 20 assertions, including the iPhone camera, shot, stall and wedge checks and four PERF checks (bounded trails, derivative identity, fidelity bounds, mechanics on the authoritative mesh).
+- `node --test experiments/hoverbone-atlas/atlas.test.mjs` runs 26 assertions, including the iPhone camera, shot, stall and wedge checks, four PERF checks (bounded trails, derivative identity, fidelity bounds, mechanics on the authoritative mesh) and six CONTROLLER checks (synthetic controller input).
 - `node experiments/hoverbone-atlas/derive-anatomy.mjs [outDir] [--candidates]` rebuilds the derivatives (deterministic: byte-identical output).
 - `node experiments/hoverbone-atlas/anatomy-fidelity.mjs` measures them and writes `evidence/anatomy-fidelity.json`.
 - `node experiments/hoverbone-atlas/sustain-profile.mjs <minutes> <scale> <seed>` profiles a long ride per minute (`DUMP=1` prints the recording hash).
@@ -345,6 +418,7 @@ Below 100K the anatomy stops being what limits frames here. Software rendering e
 - **Two physical iPhone rides so far** (3 December: cranium 3× and cranium 2.5×). The camera cuts are fixed (CONTINUITY, confirmed on the second ride: a 129° rig cut showed as at most 3.4° per sample). The wedge is now noticed (WEDGE WATCH).
 - **Open: a 4.5-second hitch at 2:13 on the first ride.** It is not a wedge: the board was never pinned there, but frames stalled for up to 1.1 s. It is being debugged separately.
 - **Wedges remain possible** in cranium creases (see WEDGE WATCH). ATLAS tells the rider; only a change to RIDER 002's contact rule would remove them.
+- **The controller has not been qualified on physical hardware.** All controller evidence is from synthetic Gamepad input (see CONTROLLER for the checklist).
 - **Remaining device checks.** The rendering-quality comparison and the sustained runs were measured in Node and in software WebGL, not on the iPhone. The default (100K) rests on fidelity and visual evidence; whether 100K buys anything over 200K on the phone's GPU is the open measurement (columns above). If the phone shows no difference, 200K is the safer default.
 - **Checkpoints are still whole-ride snapshots.** About 30 ms at 10 minutes, once every 30 s, off the physics loop. Appending only the new rows to storage would make them constant-time; that is a store change I have not made.
 - **The derivative is drawn while a FULL copy can stay resident** after IMPRINT is opened (instant swap; about 20 MB of GPU memory).
