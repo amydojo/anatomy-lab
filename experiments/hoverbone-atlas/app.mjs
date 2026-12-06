@@ -34,17 +34,19 @@ import {createKineticDirector as createInvitationDirector} from './invitation-di
 import {createKineticDirector as createTrailerDirector,DURATION as TRAILER_DURATION} from './trailer-director.mjs';
 import {createKineticDirector as createAuthoredTrailer} from './authored-trailer.mjs';
 import {createKineticDirector as createFullTrailer,DURATION as FULL_TRAILER_DURATION} from './full-trailer.mjs';
+import {createKineticDirector as createThresholdTrailer} from './threshold-trailer.mjs';
 const trailerParam=new URLSearchParams(location.search).get('trailer');
 const fullTrailer=trailerParam==='full';
+const thresholdTrailer=fullTrailer&&new URLSearchParams(location.search).get('ending')!=='003';
 const trailerMode=trailerParam==='1'||fullTrailer;
 const authoredTrailer=trailerMode&&new URLSearchParams(location.search).get('edit')!=='001';
 import {chooseDeparture} from './invitation.mjs';
 import {createLocalScore} from './local-score.mjs';
 const invitationIntro=!['overture','kinetic','off'].includes(new URLSearchParams(location.search).get('intro'));
-let demoTrace=[],departureEvidence=null,arrivalChanged=false,fullScenes={};
+let demoTrace=[],departureEvidence=null,arrivalChanged=false,fullScenes={},arrivalTrails=null,arrivalAge=0,portalRig=null,portalContinuity=null,portalCam=null;
 const kineticIntro=new URLSearchParams(location.search).get('intro')!=='overture';
 const score=createScore(),localScore=createLocalScore(fullTrailer?FULL_TRAILER_DURATION:trailerMode?TRAILER_DURATION:34,document.getElementById('scoreAudio'));let scoreGate=false,scoreBusy=false;let demoSpin=[0,0],demoDrawing=null,demoLast=[null,null],demoSeg=[0,0];
-function clearDemo(){if(demoDrawing)demoDrawing.forEach(x=>x.clear());demoDrawing=null;for(const scene of Object.values(fullScenes))scene.layers.forEach(x=>x.clear());fullScenes={};if(fullTrailer&&T)renderer.showBones(T.id+':'+anatomyQuality);score.silence();localScore.silence();}
+function clearDemo(adopted=false){if(adopted&&thresholdTrailer){arrivalTrails=demoDrawing;arrivalAge=0;}else if(demoDrawing)demoDrawing.forEach(x=>x.clear());demoDrawing=null;for(const scene of Object.values(fullScenes))scene.layers.forEach(x=>x.clear());fullScenes={};if(fullTrailer&&T)renderer.showBones(T.id+':'+anatomyQuality);score.silence();localScore.silence();}
 function clearIntro(){document.body.classList.remove('overture');$('introCopy').style.opacity='0';$('introVeil').style.opacity='0';$('introPrompt').style.opacity='0';$('introSound').style.display='none';$('trailerTitle').style.opacity='0';directorFrame=null;score.silence();localScore.silence();scoreGate=false;$('scoreGate').hidden=true;}
 const introRequested=new URLSearchParams(location.search).get('intro')!=='off';
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -202,6 +204,7 @@ function syncWhere() {
 }
 
 function reset() {
+  if(arrivalTrails){arrivalTrails.forEach(x=>x.clear());arrivalTrails=null;}
   clearResonance();
   rider = createResonantRider({ world: T.world, surface: T.surface, spawn },{enabled:resonanceEnabled});
   rig = globalThis.BodyMarrowSurface.rig(rider.visual(), T.world);
@@ -287,7 +290,19 @@ async function boot() {
         demoSpin=[0,0];demoLast=[null,null];demoSeg=[0,0];
         demoDrawing=[createTrailLayer(renderer,{color:ORANGE,alpha:.78,width:.0014,lift:trailLift()}),createTrailLayer(renderer,{color:ORCHID,alpha:.78,width:.0014,lift:trailLift()})];
         if(fullTrailer)fullScenes=await prepareTrailerScenes();
-        director=(fullTrailer?createFullTrailer:authoredTrailer?createAuthoredTrailer:trailerMode?createTrailerDirector:invitationIntro?createInvitationDirector:createKineticDirector)({T,actor,scenes:fullScenes,ride:copyCamera(cam),onDispose:clearDemo,getTrail:()=>demoTrace,onArrival:()=>{
+        director=(thresholdTrailer?createThresholdTrailer:fullTrailer?createFullTrailer:authoredTrailer?createAuthoredTrailer:trailerMode?createTrailerDirector:invitationIntro?createInvitationDirector:createKineticDirector)({T,actor,scenes:fullScenes,ride:copyCamera(cam),onDispose:clearDemo,getTrail:()=>demoTrace,
+          getLiveCamera:(a,dt,live)=>{
+            if(!portalRig){portalRig=globalThis.BodyMarrowSurface.rig(a.visual(),T.world);portalRig.setMode(CAMERAS[cameraIndex].mode);portalContinuity=createContinuity(T.world,{coupled:shotMode==='B'?1:0});portalCam=copyCamera(live);}
+            portalCam.width=W;portalCam.height=H;const shot=a.visual(),cut=portalRig.step(shot,{...camInput,steering:false},Math.max(dt,1/240),null,portalCam);
+            portalContinuity.apply(portalCam,cut,shot,Math.max(dt,1/240),[a.board().gimbal,...a.board().decks.map(d=>d.pod)]);
+            if(H>W)portalCam.anchorY-=PORTRAIT_LIFT;return copyCamera(portalCam);
+          },
+          onAdopt:(a,close,route,evidence)=>{
+            // Same mechanical actor, same support, same articulation and velocity.
+            rider=a;rig=portalRig;continuity=portalContinuity;spin=demoSpin.slice();acc=0;clearResonance();wedge.reset();shade=null;flashUntil=0;lastRejected=rider.stats.rejected;
+            resetDrawing();Object.assign(cam,copyCamera(close));arrivalChanged=true;
+            departureEvidence={...evidence,route,adopted:true,pose:rider.pose()};return departureEvidence;
+          },onArrival:()=>{
           const chosen=chooseDeparture(T,spawns,demoTrace,validateSpawn);departureEvidence=chosen?{name:chosen.spawn.name,target:chosen.target,clearance:chosen.clearance,probedPoints:chosen.probedPoints}:null;
           if(!chosen)return null;
           spawn={...chosen.spawn};reset();syncWhere();acc=0;
@@ -364,6 +379,7 @@ function frame(now) {
   const watching=director&&(director.mode==='overture'||director.mode==='invitation');
   if (screen === 'ride'&&!watching) acc += real;
   else if(watching)acc=0;
+  if(arrivalTrails&&!watching){arrivalAge+=real;if(arrivalAge>=12){arrivalTrails.forEach(x=>x.clear());arrivalTrails=null;}}
   const inp = readInput();
   if(resonanceEnabled&&screen==='ride'){
     const e=updateRecoil(recoil,thumbs,Math.min(W,H),canRelease(),now);
@@ -415,7 +431,7 @@ function frame(now) {
   const liveCam=director?.active?copyCamera(cam):null;
   if(director?.active){
     directorFrame=director.frame(real,cam,authoredTrailer?localScore.clock:null);Object.assign(cam,directorFrame.camera);
-    $('introCopy').textContent=directorFrame.copy;$('introCopy').style.opacity=String(directorFrame.opacity??0);
+    $('introCopy').textContent=directorFrame.copy;$('introCopy').style.opacity=String(thresholdTrailer?0:directorFrame.opacity??0);
     $('introVeil').style.opacity=String(directorFrame.veil||0);
     $('introPrompt').style.opacity=directorFrame.invite?'1':'0';
     $('trailerTitle').style.opacity=String(directorFrame.titleOpacity||0);
@@ -495,6 +511,7 @@ function draw(now) {
   const i0 = performance.now();
   const layers=performing?(scene?.layers||demoDrawing):drawing;
   const trails = layers?[...layers[0].items(), ...layers[1].items()]:[];
+  if(!performing&&arrivalTrails){const alpha=.78*Math.max(0,1-arrivalAge/12);trails.push(...arrivalTrails[0].items(Infinity,alpha),...arrivalTrails[1].items(Infinity,alpha));}
   trailItemsMs = performance.now() - i0; trailDrawCount = trails.length;
   let ghostPose = null;
   if (ghost && ghost.fid.remap) {
@@ -504,8 +521,9 @@ function draw(now) {
   renderer.frame(cam, { width: W, height: H }, {
     models: afterburn ? null : vehicleModels(b), afterburnPose: afterburn ? afterburnPose(actor, renderT.world, poseSpin, tension) : null,
     ghostPose, tension, glowColorRuns: runs, trails, boneModel: boneModel(renderT.scale),
+    typography:thresholdTrailer&&directorFrame?.copy?{text:directorFrame.copy,opacity:directorFrame.opacity??1,y:directorFrame.invite?-.62:-.60,behind:directorFrame.copy.startsWith("You've")}:null,
     cut: performing?(directorFrame.cut?{point:actor.visual().p,strength:.9,style:'ghost'}:null):cutaway > 0 && (!directorFrame||directorFrame.invite||directorFrame.mode==='handoff') ? { point: rider.visual().p, strength: cutaway, style: shotMode === 'B' ? 'ghost' : 'hole' } : null,
-    ...(performing?{background:[.026,.031,.039],fog:0}:directorFrame&&!directorFrame.invite?{background:[.026,.031,.039],fog:.65}:{}),
+    ...(performing?{background:[.026+.029*(directorFrame.threshold||0),.031+.029*(directorFrame.threshold||0),.039+.031*(directorFrame.threshold||0)],fog:directorFrame.threshold||0}:directorFrame&&!directorFrame.invite?{background:[.026,.031,.039],fog:.65}:{}),
   });
   drawThumbs(); drawScope();
 }
