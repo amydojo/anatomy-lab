@@ -1,3 +1,4 @@
+import {createTypePlane} from './cinematic-type.mjs';
 // HOVER BONE / ATLAS — WebGL2 presentation.
 // AFTERBURN's renderer (REINCARNATION's projection, bone shading, VECTOR and AFTERBURN
 // material paths) extended for ATLAS: anatomy drawn through the territory's scale matrix
@@ -137,6 +138,7 @@ export function createRenderer(canvas, { profileGpu = false } = {}) {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, depth: true, powerPreference: 'high-performance' });
   if (!gl) throw Error('WebGL2 unavailable');
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s)); return s; };
+  let cinematicType=null;
   const prog = gl.createProgram();
   gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
   gl.bindAttribLocation(prog, 0, 'aPosition'); gl.bindAttribLocation(prog, 1, 'aNormal'); gl.bindAttribLocation(prog, 2, 'aUV');
@@ -235,7 +237,7 @@ export function createRenderer(canvas, { profileGpu = false } = {}) {
     setAfterburn(rig, materials) { afterburn.length = 0; for (const m of rig) afterburn.push({ name: m.name, ...soup(m.parts) }); this.materials = materials; },
     setGlow(p, n) { glow.set(p, n); },
     setMetal(p, n) { metal.set(p, n); },
-    frame(cam, view, { models, afterburnPose = null, ghostPose = null, ghostAlpha = 0.55, tension = 0, glowColorRuns = [], trails = [], boneModel = IDENT, boneAlpha = 1, background = [.055, .06, .07], fog = 1, cut = null } = {}) {
+    frame(cam, view, { models, afterburnPose = null, ghostPose = null, ghostAlpha = 0.55, tension = 0, glowColorRuns = [], trails = [], boneModel = IDENT, boneAlpha = 1, background = [.055, .06, .07], fog = 1, cut = null, typography = null } = {}) {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const W = Math.round(view.width * dpr), H = Math.round(view.height * dpr);
       if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
@@ -312,6 +314,7 @@ export function createRenderer(canvas, { profileGpu = false } = {}) {
       if (boneAlpha > 0 && boneAlpha < 1) drawBones();
       gl.depthMask(true); gl.disable(gl.BLEND);
       gl.bindVertexArray(null);
+      if(typography?.text){try{if(!cinematicType)cinematicType=createTypePlane(gl,sh);cinematicType(typography,cam,view);}catch(e){console.warn('Cinematic type unavailable',e);}}
       if (profileGpu && profile) { gl.finish(); profile.restMs = performance.now() - profile.t; }
     },
   };
