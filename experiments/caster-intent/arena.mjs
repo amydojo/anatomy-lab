@@ -11,7 +11,7 @@ import { createRecorder, toCsv, toJson } from '../caster/telemetry.mjs';
 import { createStore } from './telemetry-store.mjs';
 import { createRenderer, buildRig, poses, exportGLB, stats } from '../caster/afterburn.mjs';
 
-import { intentInput, directionalBias } from './intent.mjs';
+import { modeInput, directionalBias, ADDITIVE_GAIN } from './intent.mjs';
 const $ = (id) => document.getElementById(id);
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -61,12 +61,13 @@ let powerAvg = 0, lastWork = 0, lastLedgerT = 0;
 // thumbs: 0 = nose (right half), 1 = tail (left half)
 const thumbs = [0, 1].map(() => ({ id: null, ax: 0, ay: 0, y: 0, x: 0, u: 0, active: false, fade: 0 }));
 const keys = {};
-let intentEnabled = true, intentX = 0;
+let intentMode = 'A', intentX = 0, lastModeRide = null;
+const intentModes = ['A','B','C'];
+const intentLabels = { A: 'CLASSIC A', B: 'INTENT B', C: 'ADDITIVE C' };
 $('intentBtn').onclick = () => {
-  intentEnabled = !intentEnabled;
-  $('intentBtn').textContent = intentEnabled ? 'INTENT B' : 'CLASSIC A';
-  $('intentBtn').setAttribute('aria-pressed', String(intentEnabled));
-  recorder.event('intent-mode', { enabled: intentEnabled });
+  intentMode = intentModes[(intentModes.indexOf(intentMode)+1)%intentModes.length];
+  $('intentBtn').textContent = intentLabels[intentMode];
+  recorder.event('intent-mode', { mode: intentMode, enabled: intentMode !== 'A' });
 };
 
 function resize() {
@@ -128,7 +129,7 @@ function readInput() {
   const kx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
   intentX = (n.active || t.active) ? ((n.active ? n.x : 0) + (t.active ? t.x : 0))/Math.max(1, Number(n.active)+Number(t.active)) : kx;
   if (!raw.every(i => i.engaged)) intentX = 0;
-  return intentInput(raw, intentX, intentEnabled);
+  return modeInput(raw, intentX, intentMode);
 }
 
 // ---------------- simulation loop ----------------
@@ -143,6 +144,11 @@ function frame(now) {
     step(plant, inp, dt);
     ridden += speed(plant) * dt;
     recorder.tick(plant, inp, ridden, dt);
+    const currentId = recorder.current?.id;
+    if (currentId && currentId !== lastModeRide) {
+      lastModeRide = currentId;
+      recorder.event('intent-mode', { mode: intentMode, enabled: intentMode !== 'A', initial: true });
+    }
     acc -= dt; n++;
   }
   if (n >= 48) acc = 0;
@@ -345,10 +351,10 @@ function drawThumbs() {
     g.beginPath(); g.moveTo(t.ax, t.ay - T); g.lineTo(t.ax, t.ay + T); g.stroke();
     g.beginPath(); g.moveTo(t.ax - 8, t.ay); g.lineTo(t.ax + 8, t.ay); g.stroke();
     for (const s of [-1, 1]) { g.beginPath(); g.moveTo(t.ax - 5, t.ay + s * T); g.lineTo(t.ax + 5, t.ay + s * T); g.stroke(); }
-    if (intentEnabled) {
+    if (intentMode !== 'A') {
       g.beginPath(); g.moveTo(t.ax-T,t.ay); g.lineTo(t.ax+T,t.ay); g.stroke();
     }
-    const kx = t.ax + (intentEnabled ? t.x*T : 0), ky = t.ay - t.u * T;
+    const kx = t.ax + (intentMode !== 'A' ? t.x*T : 0), ky = t.ay - t.u * T;
     g.beginPath(); g.arc(kx, ky, 19, 0, Math.PI * 2);
     g.fillStyle = i ? 'rgba(241,31,137,0.14)' : 'rgba(249,115,28,0.14)'; g.fill();
     g.strokeStyle = col; g.lineWidth = 1.5; g.stroke();
@@ -420,7 +426,8 @@ function draw() {
   g.restore();
   drawThumbs();
   drawScope();
-  $('intentStatus').textContent = intentEnabled ? (intentX === 0 || directionalBias(intentX) === 0 ? 'NEUTRAL · PUMP' : (intentX > 0 ? 'RIGHT' : 'LEFT') + ' · ' + Math.round(Math.abs(directionalBias(intentX))*100) + '% BIAS') : 'CLASSIC · Y ONLY';
+  const bias = directionalBias(intentX, intentMode === 'C' ? ADDITIVE_GAIN : undefined);
+  $('intentStatus').textContent = intentMode === 'A' ? 'CLASSIC · Y ONLY' : bias === 0 ? 'NEUTRAL · PUMP' : (intentX > 0 ? 'RIGHT' : 'LEFT') + ' · ' + Math.round(Math.abs(bias)*100) + '% BIAS';
 }
 
 // ---------------- HUD + tuning sheet ----------------
@@ -646,5 +653,5 @@ $('pasteApply').onclick = () => applyImport($('pasteField').value, 'paste');
 
 setHz(hz); syncSliders(); syncPresetLabel(); persist();
 if (initial.source === 'link') status(`Loaded ${PRESETS[presetKey].label}${modified ? ' · edited' : ''} from link`);
-window.__caster = { get plant() { return plant; }, thumbs, readInput, get config() { return currentConfig(); }, recorder, storeReady };
+window.__caster = { get plant() { return plant; }, thumbs, readInput, get intentMode() { return intentMode; }, get config() { return currentConfig(); }, recorder, storeReady };
 requestAnimationFrame(frame);
