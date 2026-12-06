@@ -8,9 +8,13 @@ import {createRecoil,cancelRecoil,updateRecoil,liftRecoil} from '../caster-overd
 import * as classicVisual from '../caster-overdrive/resonance.mjs';
 import * as regulation002 from './regulation.mjs';
 import * as receptivity003 from './receptivity.mjs';
+import * as alignment004 from './phase-alignment.mjs';
+const requestedArm=(new URLSearchParams(location.search).get('phase')||'B').toUpperCase();
+const phaseArm=['A','B','C'].includes(requestedArm)?requestedArm:'B';
 const visualChoice=new URLSearchParams(location.search).get('visual');
 const regulated=visualChoice!=='classic';
-const regulatedVisual=visualChoice==='regulation'?regulation002:receptivity003;
+const aligned=visualChoice!=='classic'&&visualChoice!=='regulation'&&visualChoice!=='receptivity';
+const regulatedVisual=visualChoice==='regulation'?regulation002:aligned?alignment004:receptivity003;
 const {createResonance,resetResonance,advanceResonance,drawResonance}=regulated?regulatedVisual:classicVisual;
 import { createRenderer, frameMatrix } from './renderer.mjs';
 import { linkEnergy, DEG } from '../caster/plant.mjs';
@@ -29,7 +33,7 @@ import { SHOT_LABEL } from './diagnostics.mjs';
 import { metronome, heapMB, METRONOME_EVERY } from './perf.mjs';
 import { QUALITIES, RENDER_LIFT_LOCAL, renderingPart } from './anatomy-lod.mjs';
 
-const BUILD = visualChoice==='classic'?'HOVER BONE / RESONANCE 001':visualChoice==='regulation'?'HOVER BONE / RESONANCE 002':'HOVER BONE / RESONANCE 003';
+const BUILD = aligned?'HOVER BONE / RESONANCE 004 / '+phaseArm:visualChoice==='classic'?'HOVER BONE / RESONANCE 001':visualChoice==='regulation'?'HOVER BONE / RESONANCE 002':'HOVER BONE / RESONANCE 003';
 const $ = (id) => document.getElementById(id);
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -46,7 +50,7 @@ const fmtScale = (s) => `${s < 1 ? s.toFixed(2) : s.toFixed(s % 1 ? 2 : 1)}×`;
 const canvas = $('arena');
 let W = innerWidth, H = innerHeight, screen = 'ride';
 const resonanceEnabled=new URLSearchParams(location.search).get('resonance')!=='off';
-const recoil=createRecoil(),resonance=createResonance();let releaseSnapshot=null;
+const recoil=createRecoil(),resonance=createResonance(phaseArm);let releaseSnapshot=null;
 function clearResonance(){cancelRecoil(recoil);resetResonance(resonance);releaseSnapshot=null;}
 addEventListener('resize', () => { W = innerWidth; H = innerHeight;clearResonance(); });
 const thumbs = [0, 1].map(() => ({ id: null, ax: 0, ay: 0, px: 0, y: 0, u: 0, active: false, fade: 0 }));
@@ -332,6 +336,7 @@ function frame(now) {
   if (now - metroAt > METRONOME_EVERY * 1000) { metroAt = now; metro = metronome(); }
   if (screen === 'ride') recorder.camera({ frameMs: realMs, shot: shotMode, camMode: cameraIndex, cam, last: continuity.last, rigCut, cutaway, W, H,
     points: [bd.gimbal, ...bd.decks.flatMap((d) => [d.hinge, d.pod])],   // diagnostics: what was presented, as presented
+    resonance:aligned&&resonanceEnabled?{arm:phaseArm,phase:resonance.phase,receptive:resonance.receptive,returning:resonance.returning,connected:resonance.connected,opening:resonance.opening,catchAge:resonance.catchAge,releaseAge:resonance.release?.age,mask:(thumbs[0].active?1:0)|(thumbs[1].active?2:0),launches:rider.m.overdrive.launches,boost:rider.m.overdrive.boost,output:rider.m.overdrive.output,remaining:rider.m.overdrive.remaining,stored:rider.m.overdrive.stored,delivered:rider.m.overdrive.delivered,contactStops:rider.m.overdrive.contactStops||0,speed:rider.speed(),forward:rider.forwardSpeed(),label:$('chargeBtn').textContent}:null,
     perf: { physMs: cost - trailFeed, trailFeedMs: trailFeed, steps: n, camMs, trailItemsMs, drawMs: drawMs - trailItemsMs, hudMs,
       anatomyGpuMs: renderer.profile ? renderer.profile.anatomyMs : NaN, restGpuMs: renderer.profile ? renderer.profile.restMs : NaN,
       metronomeMs: metro, heapMB: heapMB(), trailPoints: drawing[0].points + drawing[1].points, trailDraws: trailDrawCount, boneTris: renderer.boneTriangles, quality: anatomyQuality } });
@@ -457,7 +462,7 @@ function hud(now) {
   if (rider.stats.rejected > lastRejected) { flashUntil = now + 260; lastRejected = rider.stats.rejected; }
   if (now - hudAt < 100) return;
   hudAt = now;
-  $('tSpeed').innerHTML = `${rider.forwardSpeed().toFixed(2)}<em>m/s</em>`;
+  $('tSpeed').innerHTML = `${(aligned?rider.speed():rider.forwardSpeed()).toFixed(2)}<em>m/s</em>`;
   const ridden = rider.stats.ridden;
   $('tDist').innerHTML = `${ridden < 100 ? ridden.toFixed(1) : ridden.toFixed(0)}<em>m</em>`;
   const le = linkEnergy(rider.m);
@@ -553,5 +558,5 @@ const app = {
     return enterTerritory(line.territory, line.scale, null, sp);
   },
 };
-window.__atlas = { get loop() { return { acc, last, physMs, screen }; }, get rider() { return rider; }, get T() { return T; }, get screen() { return screen; }, get ghost() { return ghost; }, get drawing() { return drawing; }, recorder, storeReady, thumbs, readInput, app, get imprint() { return imprint; }, get continuity() { return continuity; }, get cam() { return cam; }, get wedge() { return wedge; }, perfLog, get anatomy() { return { quality: anatomyQuality, picked: anatomyPick, note: anatomyNote, triangles: renderer.boneTriangles }; } };
+window.__atlas = { get phaseAlignment(){return aligned?{arm:phaseArm,phase:resonance.phase,receptive:resonance.receptive,returning:resonance.returning,connected:resonance.connected}:null;}, get loop() { return { acc, last, physMs, screen }; }, get rider() { return rider; }, get T() { return T; }, get screen() { return screen; }, get ghost() { return ghost; }, get drawing() { return drawing; }, recorder, storeReady, thumbs, readInput, app, get imprint() { return imprint; }, get continuity() { return continuity; }, get cam() { return cam; }, get wedge() { return wedge; }, perfLog, get anatomy() { return { quality: anatomyQuality, picked: anatomyPick, note: anatomyNote, triangles: renderer.boneTriangles }; } };
 boot();
