@@ -8,6 +8,11 @@ export const SHOTS = Object.freeze({ A: 'A', B: 'B' });
 export const SHOT_LABEL = Object.freeze({ A: 'A · ROTATION + HOLE', B: 'B · SHOT + GHOST' });
 
 const basisFields = (p) => ['rx', 'ry', 'rz', 'ux', 'uy', 'uz', 'bx', 'by', 'bz'].map((k) => p + k);
+export const PHASE_ARMS=Object.freeze(['A','B','C']);
+export const FIELD_PHASES=Object.freeze(['idle','hidden','charging','ready','full','armed','pending','discharge','glide','receptive','contact-stop','catch','flow-discharge']);
+export const FIELD_LABELS=Object.freeze(['LINK','CHARGE','READY / STRETCH','FULL / STRETCH','LET GO','RELEASE','CATCH','RECONTACT','CAUGHT','CAUGHT / FLOW','GLIDE']);
+const PHASE_FIELDS=["phaseArm","fieldPhase","fieldReceptive","fieldReturning","fieldConnected","fieldOpening","fieldCatchAge","fieldReleaseAge","thumbMask","launchCount","boostActive","dischargeW","remainingJ","storedJ","deliveredJ","contactStops","plantSpeed","forwardSpeed","fieldLabel"];
+const phaseRow=r=>r?{phaseArm:PHASE_ARMS.indexOf(r.arm),fieldPhase:FIELD_PHASES.indexOf(r.phase),fieldReceptive:+r.receptive,fieldReturning:+r.returning,fieldConnected:+r.connected,fieldOpening:r.opening,fieldCatchAge:r.catchAge,fieldReleaseAge:r.releaseAge??NaN,thumbMask:r.mask,launchCount:r.launches,boostActive:+r.boost,dischargeW:r.output,remainingJ:r.remaining,storedJ:r.stored,deliveredJ:r.delivered,contactStops:r.contactStops,plantSpeed:r.speed,forwardSpeed:r.forward,fieldLabel:FIELD_LABELS.indexOf(r.label)}:Object.fromEntries(PHASE_FIELDS.map(k=>[k,NaN]));
 export const CAMERA_FIELDS = Object.freeze([
   't', 'frameMs', 'shot', 'camMode',
   ...basisFields('p'), ...basisFields('d'),
@@ -17,8 +22,10 @@ export const CAMERA_FIELDS = Object.freeze([
   'boundsMinX', 'boundsMaxX', 'boundsMinY', 'boundsMaxY', 'boundsSizePx', 'nearestDepth',
   'cutaway', 'visibility', 'gimbalSeen', 'noseSeen', 'tailSeen', 'blocked',
   'physMs', 'trailFeedMs', 'steps', 'camMs', 'trailItemsMs', 'drawMs', 'hudMs', 'anatomyGpuMs', 'restGpuMs', 'metronomeMs', 'heapMB', 'trailPoints', 'trailDraws', 'boneTris', 'quality',
+  ...PHASE_FIELDS,
 ]);
 export const CAMERA_UNITS = Object.freeze({
+  phaseArm:'0 A threshold · 1 B completion · 2 C continuum',fieldPhase:FIELD_PHASES.map((s,i)=>i+' '+s).join(' · '),fieldLabel:FIELD_LABELS.map((s,i)=>i+' '+s).join(' · '),fieldReceptive:'0|1',fieldReturning:'0|1',fieldConnected:'0|1',fieldOpening:'0..1',fieldCatchAge:'s (capped at 1)',fieldReleaseAge:'s; blank if absent',thumbMask:'bit 0 nose · bit 1 tail',launchCount:'count',boostActive:'0|1',dischargeW:'W actual output',remainingJ:'J allocated remaining',storedJ:'J reservoir',deliveredJ:'J cumulative delivered',contactStops:'count',plantSpeed:'m/s magnitude',forwardSpeed:'m/s signed along heading',
   t: 's ride time', frameMs: 'ms real frame', shot: '0 = A (rotation-only + HOLE) · 1 = B (coupled shot + GHOST)', camMode: '0 CINEMA · 1 CHASE · 2 IMMERSIVE',
   p: 'presented basis (right, up, back), unit', d: 'desired (rig) basis, unit', pDist: 'au presented eye distance', dDist: 'au rig distance', pZoom: 'presented zoom (screen scale)', dZoom: 'rig zoom',
   pAnchorX: 'screen fraction (before the portrait lift)', pTx: 'au presented target', dTx: 'au rig target', eyeX: 'au presented eye',
@@ -43,7 +50,7 @@ export function createCameraTrack() {
     get length() { return n; },
     // t: ride time · frameMs · shot ('A'|'B') · camMode index · cam: presented camera (after CONTINUITY, before
     // the portrait lift) · last: continuity.last · rigCut · points: vehicle points · cutaway · W, H
-    push({ t, frameMs, shot, camMode, cam, last, rigCut, points, cutaway, W, H, perf = null }) {
+    push({ t, frameMs, shot, camMode, cam, last, rigCut, points, cutaway, W, H, perf = null, resonance = null }) {
       if (!last) return;
       const P = last.presented, D = last.desired, rows = (m) => [m.slice(0, 3), m.slice(3, 6), m.slice(6, 9)];
       const pr = points.map((q) => project(cam, q, W, H)), xs = pr.map((q) => q[0]), ys = pr.map((q) => q[1]);
@@ -57,7 +64,7 @@ export function createCameraTrack() {
         lagDeg: (last.lag * 180) / Math.PI, shotFraction: last.shotFraction, swinging: last.swinging ? 1 : 0, rigCut: rigCut ? 1 : 0,
         boundsMinX: Math.min(...xs), boundsMaxX: Math.max(...xs), boundsMinY: Math.min(...ys), boundsMaxY: Math.max(...ys),
         boundsSizePx: Math.hypot((Math.max(...xs) - Math.min(...xs)) * W, (Math.max(...ys) - Math.min(...ys)) * H), nearestDepth: Math.min(...pr.map((q) => q[2])),
-        ...perfRow(perf), cutaway, visibility: last.visibility, gimbalSeen: last.seen[0] ? 1 : 0, noseSeen: last.seen[1] === false ? 0 : 1, tailSeen: last.seen[2] === false ? 0 : 1, blocked: last.blocked ? 1 : 0,
+        ...perfRow(perf), ...phaseRow(resonance), cutaway, visibility: last.visibility, gimbalSeen: last.seen[0] ? 1 : 0, noseSeen: last.seen[1] === false ? 0 : 1, tailSeen: last.seen[2] === false ? 0 : 1, blocked: last.blocked ? 1 : 0,
       };
       for (const f of CAMERA_FIELDS) cols[f].push(row[f]);
       if (cols.t.length > LIMIT * 1.25) for (const f of CAMERA_FIELDS) cols[f].dropFront(cols[f].length - LIMIT);   // roll off in batches
