@@ -107,7 +107,7 @@ input.field{color:var(--dim)}
 </div>
 <div class="hud intent-panel"><button id="intentBtn" aria-label="Cycle control mode A B C">CLASSIC A</button><span id="intentStatus">CLASSIC · Y ONLY</span><button id="chargeStatus" disabled aria-label="Discharge stored energy">CHARGING · 0 / 800 J</button></div>
 <canvas class="hud" id="scope" width="160" height="160" aria-hidden="true"></canvas>
-<div class="hud foot">CASTER / OVERDRIVE · PLANAR ONLY</div>
+<div class="hud foot">CASTER / RESONANCE · PLANAR ONLY</div>
 
 <section class="sheet" id="sheet" aria-label="Mechanical tuning">
   <header><h2>Mechanical plant</h2><button id="closeBtn">CLOSE</button></header>
@@ -118,7 +118,7 @@ input.field{color:var(--dim)}
   <div class="toggles"><button id="overdriveBtn">OVERDRIVE · ON</button><button id="clutchBtn">RECOIL</button></div>
   <p class="note">Pump to recover rolling work. At 400 J or more (800 J for full power), tap LAUNCH, or keep pumping, stretch the thread outward, and lift both thumbs while it is taut. No inward snap. Pull depth controls energy spent and discharge intensity. RECOIL / CLUTCH / LEGACY compares all three interactions. Launch follows current velocity, or the board heading from rest. OFF suspends recovery and discharge. Reset clears the reservoir.</p>
   <h3>SENSORY SUBSTITUTION / RESONANCE FIELD</h3>
-  <div class="toggles"><button id="fieldBtn">FIELD · C</button><button id="flowBtn">FLOW</button></div>
+  <div class="toggles"><button id="visualBtn">VISUAL · UNIFIED</button><button id="fieldBtn">FIELD · C</button><button id="flowBtn">FLOW</button></div><p class="note">UNIFIED: one field in every control mode; STACKED: previous effects and FIELD / FLOW settings. Visual selection never changes control mode.</p>
   <p class="note">FLOW: violet pulses enter the spring, warm white pulses leave it. Colored ends indicate actuator work; white crown indicates torque limit. Center responds to stored energy and growth in translational kinetic energy. THREAD restores the previous field. C / ALL / OFF. Visual only.</p>
   <h3>INDUSTRIAL DESIGN / AFTERBURN</h3>
   <div class="toggles"><button id="skinAfterburn" class="on" aria-pressed="true">AFTERBURN</button><button id="skinOriginal" aria-pressed="false">ORIGINAL</button><button id="skinGLB">EXPORT .GLB</button></div>

@@ -20,6 +20,7 @@ import {drawCharge} from './charge.mjs';
 import {createClutch,cancelClutch,updateClutch} from './clutch.mjs';
 import {createRecoil,cancelRecoil,updateRecoil,liftRecoil} from './recoil.mjs';
 import {createRelease,drawRelease} from './release.mjs';
+import {createResonance,resetResonance,advanceResonance,drawResonance} from './resonance.mjs';
 const $ = (id) => document.getElementById(id);
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -92,8 +93,11 @@ $('overdriveBtn').onclick=()=>{
 };
 let fieldMode = 'C', fieldStyle = 'FLOW';
 const flowState = createFlow();
+const resonance=createResonance();
+let visualMode='UNIFIED';
+$('visualBtn').onclick=()=>{visualMode=visualMode==='UNIFIED'?'STACKED':'UNIFIED';$('visualBtn').textContent='VISUAL · '+visualMode;resetResonance(resonance);resetFlow();};
 const showField = () => fieldMode === 'ALL' || (fieldMode === 'C' && intentMode === 'C');
-const resetFlow = () => Object.assign(flowState,createFlow());
+const resetFlow = () => {Object.assign(flowState,createFlow());resetResonance(resonance);};
 $('flowBtn').onclick = () => {
   fieldStyle=fieldStyle==='FLOW'?'THREAD':'FLOW';
   $('flowBtn').textContent=fieldStyle;
@@ -115,7 +119,7 @@ $('intentBtn').onclick = () => {
 };
 
 function resize() {
-  cancelInteraction();
+  cancelInteraction();resetResonance(resonance);
   W = innerWidth; H = innerHeight;
   dpr = Math.min(devicePixelRatio || 1, 2);
   canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
@@ -231,7 +235,8 @@ function frame(now) {
   if (!Number.isFinite(plant.q[0]) || !Number.isFinite(plant.v[0])) resetRide();
   sample();
   follow(real);
-  advanceFlow(flowState,plant,n*dt,showField() && fieldStyle==='FLOW' && thumbs.every(t=>t.active));
+  if(visualMode==='UNIFIED')advanceResonance(resonance,plant,thumbs,clutchMode==='RECOIL'?recoil:clutchMode==='CLUTCH'?clutch:gesture,releaseVisual,real);
+  else advanceFlow(flowState,plant,n*dt,showField() && fieldStyle==='FLOW' && thumbs.every(t=>t.active));
   draw();
   hud(now);
   requestAnimationFrame(frame);
@@ -531,6 +536,12 @@ function draw() {
   drawGround(px); drawTracks(px); if(!drawAfterburn())drawBoard(px);
   if (showForces) drawForces(px);
   g.restore();
+  if(visualMode==='UNIFIED'){
+    const dx=plant.q[0]-cam.x,dy=plant.q[1]-cam.y;
+    const target=[cx+S*(dx*Math.cos(cam.h)+dy*Math.sin(cam.h)),cy-S*(-dx*Math.sin(cam.h)+dy*Math.cos(cam.h))];
+    const vx=plant.v[0],vy=plant.v[1],velocity=[vx*Math.cos(cam.h)+vy*Math.sin(cam.h),-(-vx*Math.sin(cam.h)+vy*Math.cos(cam.h))];
+    drawResonance(g,resonance,thumbs,target,velocity);
+  }else{
   if (showField()) {
     if(fieldStyle==='FLOW')drawFlow(g,flowState,plant,thumbs,travel(),intentMode);
     else drawField(g,plant,thumbs,travel(),intentMode);
@@ -558,6 +569,7 @@ function draw() {
     if(!drawRelease(g,releaseVisual,performance.now(),target,od.output))releaseVisual=null;
   }
   drawThumbs();
+  }
   drawScope();
   const bias = directionalBias(intentX, intentMode === 'C' ? ADDITIVE_GAIN : undefined);
   $('intentStatus').textContent = intentMode === 'A' ? 'CLASSIC · Y ONLY' : bias === 0 ? 'NEUTRAL · PUMP' : (intentX > 0 ? 'RIGHT' : 'LEFT') + ' · ' + Math.round(Math.abs(bias)*100) + '% BIAS';
