@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {BANDS,features,gesture} from './kinetic-score.mjs';
+test('96-second measured score has bounded interpolated envelopes and actuator targets',()=>{assert.ok(BANDS.every(b=>b.length===192));for(let i=0;i<23040;i++){const t=i/240;assert.ok(features(t).every(x=>Number.isFinite(x)&&x>=0&&x<=1));assert.ok(gesture(t).every(x=>Number.isFinite(x.u)&&Math.abs(x.u)<=1));}});
+test('score preserves disengagement during boost and arrival',()=>{for(const t of [2,16,45,80])assert.ok(gesture(t,true).every(x=>!x.engaged));for(const t of [40,78,90,95])assert.ok(gesture(t).every(x=>!x.engaged));});
+test('musical texture and phase change the gesture',()=>{assert.notDeepEqual(gesture(4),gesture(20));assert.notDeepEqual(gesture(20,false,0),gesture(20,false,1));assert.ok(features(20)[3]>features(4)[3]);});

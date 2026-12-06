@@ -3,6 +3,7 @@ import {createHorizonTitles} from './horizon-titles.mjs';
 import {createComposedTitles} from './composed-titles.mjs';
 import {createArtDirectedTitles} from './art-directed-titles.mjs';
 import {createKineticDirector as createArtDirectedTrailer} from './art-directed-trailer.mjs';
+import {createKineticDirector as createKineticScoreTrailer} from './kinetic-score-trailer.mjs';
 import {createKineticDirector as createComposedTrailer} from './composed-trailer.mjs';
 import {createKineticDirector as createHorizonTrailer} from './horizon-trailer.mjs';
 // HOVER BONE / ATLAS — anatomical freestyle and spatial memory.
@@ -49,6 +50,7 @@ const spatialType=thresholdTrailer&&new URLSearchParams(location.search).get('ty
 const horizonType=spatialType&&new URLSearchParams(location.search).get('type')!=='005';
 const composedType=horizonType&&new URLSearchParams(location.search).get('type')!=='horizon';
 const artDirected=composedType&&new URLSearchParams(location.search).get('type')!=='006';
+const kineticScore=artDirected&&new URLSearchParams(location.search).get('score')==='kinetic';
 const spatialTitles=artDirected?createArtDirectedTitles():composedType?createComposedTitles():horizonType?createHorizonTitles():createSpatialTitles();
 const reviewParam=new URLSearchParams(location.search).get('review');
 const reviewAt=composedType&&reviewParam!==null&&Number.isFinite(Number(reviewParam))?Math.max(0,Math.min(95.7,Number(reviewParam))):null;
@@ -304,7 +306,7 @@ async function boot() {
         demoSpin=[0,0];demoLast=[null,null];demoSeg=[0,0];
         demoDrawing=[createTrailLayer(renderer,{color:ORANGE,alpha:.78,width:.0014,lift:trailLift()}),createTrailLayer(renderer,{color:ORCHID,alpha:.78,width:.0014,lift:trailLift()})];
         if(fullTrailer&&(reviewAt===null||reviewAt>=44))fullScenes=await prepareTrailerScenes();
-        director=(artDirected?createArtDirectedTrailer:composedType?createComposedTrailer:horizonType?createHorizonTrailer:thresholdTrailer?createThresholdTrailer:fullTrailer?createFullTrailer:authoredTrailer?createAuthoredTrailer:trailerMode?createTrailerDirector:invitationIntro?createInvitationDirector:createKineticDirector)({T,actor,scenes:fullScenes,ride:copyCamera(cam),onDispose:clearDemo,getTrail:()=>demoTrace,spatialType,
+        director=(kineticScore?createKineticScoreTrailer:artDirected?createArtDirectedTrailer:composedType?createComposedTrailer:horizonType?createHorizonTrailer:thresholdTrailer?createThresholdTrailer:fullTrailer?createFullTrailer:authoredTrailer?createAuthoredTrailer:trailerMode?createTrailerDirector:invitationIntro?createInvitationDirector:createKineticDirector)({T,actor,scenes:fullScenes,ride:copyCamera(cam),onDispose:clearDemo,getTrail:()=>demoTrace,spatialType,
           getLiveCamera:(a,dt,live)=>{
             if(!portalRig){portalRig=globalThis.BodyMarrowSurface.rig(a.visual(),T.world);portalRig.setMode(CAMERAS[cameraIndex].mode);portalContinuity=createContinuity(T.world,{coupled:shotMode==='B'?1:0});portalCam=copyCamera(live);}
             portalCam.width=W;portalCam.height=H;const shot=a.visual(),cut=portalRig.step(shot,{...camInput,steering:false},Math.max(dt,1/240),null,portalCam);
