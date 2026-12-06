@@ -33,15 +33,18 @@ import {createKineticDirector,createScore} from './kinetic-director.mjs';
 import {createKineticDirector as createInvitationDirector} from './invitation-director.mjs';
 import {createKineticDirector as createTrailerDirector,DURATION as TRAILER_DURATION} from './trailer-director.mjs';
 import {createKineticDirector as createAuthoredTrailer} from './authored-trailer.mjs';
-const trailerMode=new URLSearchParams(location.search).get('trailer')==='1';
+import {createKineticDirector as createFullTrailer,DURATION as FULL_TRAILER_DURATION} from './full-trailer.mjs';
+const trailerParam=new URLSearchParams(location.search).get('trailer');
+const fullTrailer=trailerParam==='full';
+const trailerMode=trailerParam==='1'||fullTrailer;
 const authoredTrailer=trailerMode&&new URLSearchParams(location.search).get('edit')!=='001';
 import {chooseDeparture} from './invitation.mjs';
 import {createLocalScore} from './local-score.mjs';
 const invitationIntro=!['overture','kinetic','off'].includes(new URLSearchParams(location.search).get('intro'));
-let demoTrace=[],departureEvidence=null,arrivalChanged=false;
+let demoTrace=[],departureEvidence=null,arrivalChanged=false,fullScenes={};
 const kineticIntro=new URLSearchParams(location.search).get('intro')!=='overture';
-const score=createScore(),localScore=createLocalScore(trailerMode?TRAILER_DURATION:34,document.getElementById('scoreAudio'));let scoreGate=false,scoreBusy=false;let demoSpin=[0,0],demoDrawing=null,demoLast=[null,null],demoSeg=[0,0];
-function clearDemo(){if(demoDrawing)demoDrawing.forEach(x=>x.clear());demoDrawing=null;score.silence();localScore.silence();}
+const score=createScore(),localScore=createLocalScore(fullTrailer?FULL_TRAILER_DURATION:trailerMode?TRAILER_DURATION:34,document.getElementById('scoreAudio'));let scoreGate=false,scoreBusy=false;let demoSpin=[0,0],demoDrawing=null,demoLast=[null,null],demoSeg=[0,0];
+function clearDemo(){if(demoDrawing)demoDrawing.forEach(x=>x.clear());demoDrawing=null;for(const scene of Object.values(fullScenes))scene.layers.forEach(x=>x.clear());fullScenes={};if(fullTrailer&&T)renderer.showBones(T.id+':'+anatomyQuality);score.silence();localScore.silence();}
 function clearIntro(){document.body.classList.remove('overture');$('introCopy').style.opacity='0';$('introVeil').style.opacity='0';$('introPrompt').style.opacity='0';$('introSound').style.display='none';$('trailerTitle').style.opacity='0';directorFrame=null;score.silence();localScore.silence();scoreGate=false;$('scoreGate').hidden=true;}
 const introRequested=new URLSearchParams(location.search).get('intro')!=='off';
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -237,6 +240,32 @@ $('ghostScrub').oninput = (e) => { if (ghost) { ghost.t = (e.target.value / 1000
 $('ghostMode').onclick = () => { if (ghost && ghost.fid.exact) { ghost.articulated = !ghost.articulated; $('ghostMode').textContent = ghost.articulated ? 'BODY' : 'TRAIL'; } };
 $('ghostClose').onclick = clearGhost;
 
+
+// Preload isolated scene assets before the audio gate. Keep the player on
+// the original cranial world; missing secondary scenes fail back to that world.
+async function prepareTrailerScenes(){
+ const scenes={};
+ for(const [id,scale,preferred] of [['femur',1,'ANTERIOR CREST'],['ilium',3,'FOSSA']]){
+  try{
+   const q=qualification.territories[id];if(!q?.admitted||scale<q.min||scale>q.max)continue;
+   status('Preparing trailer · '+id.toUpperCase());
+   const world=at(await loadTerritory(id,{...env(),onProgress:status}),scale);
+   const candidates=namedSpawns(world,survey(world,160)),chosen=candidates.find(x=>x.name===preferred)||candidates[0];
+   if(!chosen)continue;
+   const actor=createResonantRider({world:world.world,surface:world.surface,spawn:chosen.spawn});
+   const key=id+':FULL';if(!renderer.hasBones(key)){renderer.showBones(key);for(const p of world.parts)renderer.addBone(p,vertexNormals(p));}
+   const layers=[createTrailLayer(renderer,{color:ORANGE,alpha:.78,width:.0014,lift:.0007}),createTrailLayer(renderer,{color:ORCHID,alpha:.78,width:.0014,lift:.0007})];
+   const trace=[],spins=[0,0],previous=[null,null],segments=[0,0];
+   scenes[id]={id,T:world,actor,key,layers,spin:spins,getTrail:()=>trace,onStep:(a,dt,k)=>{
+    advanceSpin(spins,a.m,dt);if(k%6!==0)return;
+    a.regions().forEach((g,i)=>{if(!g.supported){if(previous[i])segments[i]++;previous[i]=null;return;}if(previous[i]){const d=Math.hypot(...sub(g.point,previous[i]));if(d<SPACING)return;if(d>BREAK*SPACING)segments[i]++;}layers[i].add(g.point,g.normal,a.m.time,segments[i]);if(trace.length<12000)trace.push([...g.point]);previous[i]=g.point;});
+   }};
+  }catch(e){console.warn('Trailer scene unavailable',id,e);}
+  finally{renderer.showBones(T.id+':'+anatomyQuality);}
+ }
+ return scenes;
+}
+
 // ---------------- boot ----------------
 let imprint = null;
 async function boot() {
@@ -257,7 +286,8 @@ async function boot() {
         demoTrace=[];departureEvidence=null;
         demoSpin=[0,0];demoLast=[null,null];demoSeg=[0,0];
         demoDrawing=[createTrailLayer(renderer,{color:ORANGE,alpha:.78,width:.0014,lift:trailLift()}),createTrailLayer(renderer,{color:ORCHID,alpha:.78,width:.0014,lift:trailLift()})];
-        director=(authoredTrailer?createAuthoredTrailer:trailerMode?createTrailerDirector:invitationIntro?createInvitationDirector:createKineticDirector)({T,actor,ride:copyCamera(cam),onDispose:clearDemo,getTrail:()=>demoTrace,onArrival:()=>{
+        if(fullTrailer)fullScenes=await prepareTrailerScenes();
+        director=(fullTrailer?createFullTrailer:authoredTrailer?createAuthoredTrailer:trailerMode?createTrailerDirector:invitationIntro?createInvitationDirector:createKineticDirector)({T,actor,scenes:fullScenes,ride:copyCamera(cam),onDispose:clearDemo,getTrail:()=>demoTrace,onArrival:()=>{
           const chosen=chooseDeparture(T,spawns,demoTrace,validateSpawn);departureEvidence=chosen?{name:chosen.spawn.name,target:chosen.target,clearance:chosen.clearance,probedPoints:chosen.probedPoints}:null;
           if(!chosen)return null;
           spawn={...chosen.spawn};reset();syncWhere();acc=0;
@@ -267,7 +297,7 @@ async function boot() {
           advanceSpin(demoSpin,a.m,dt);if(k%6!==0)return;
           a.regions().forEach((g,i)=>{if(!g.supported){if(demoLast[i])demoSeg[i]++;demoLast[i]=null;return;}if(demoLast[i]){const d=Math.hypot(...sub(g.point,demoLast[i]));if(d<SPACING)return;if(d>BREAK*SPACING)demoSeg[i]++;}demoDrawing[i].add(g.point,g.normal,a.m.time,demoSeg[i]);if(invitationIntro&&demoTrace.length<12000)demoTrace.push([...g.point]);demoLast[i]=g.point;});
         }});
-        if(invitationIntro){if(trailerMode){$('scoreStatus').textContent='Select the 48-second trailer edit or full original WAV.';$('scoreStart').textContent='PLAY TRAILER';$('scoreSilent').textContent='WATCH SILENTLY';$('scoreGate').querySelector('small').textContent='MAPO DOFU™ INDUSTRIES / TRAILER 001';}scoreGate=true;$('scoreGate').hidden=false;localScore.restore().then(()=>{if(localScore.ready&&scoreGate&&!scoreBusy){$('scoreStatus').textContent=localScore.name+' · preview below, then start';$('scoreAudio').hidden=false;$('scoreStart').disabled=false;}});}else $('introSound').style.display='block';
+        if(invitationIntro){if(trailerMode){$('scoreStatus').textContent=fullTrailer?'Select the 96-second trailer edit or full original WAV.':'Select the 48-second trailer edit or full original WAV.';$('scoreStart').textContent='PLAY TRAILER';$('scoreSilent').textContent='WATCH SILENTLY';$('scoreGate').querySelector('small').textContent=fullTrailer?'MAPO DOFU™ INDUSTRIES / ATLAS REVEAL':'MAPO DOFU™ INDUSTRIES / TRAILER';}scoreGate=true;$('scoreGate').hidden=false;localScore.restore().then(()=>{if(localScore.ready&&scoreGate&&!scoreBusy){$('scoreStatus').textContent=localScore.name+' · preview below, then start';$('scoreAudio').hidden=false;$('scoreStart').disabled=false;}});}else $('introSound').style.display='block';
       }else director=createDirector({T,pose:rider.pose(),ride:copyCamera(cam)});
       document.body.classList.add('overture','director-enabled');
       document.body.classList.add('experience');
@@ -445,13 +475,14 @@ function contactShade(b) {
   return tris;
 }
 function draw(now) {
-  const actor=directorFrame?.actor||rider,performing=actor!==rider,poseSpin=performing?demoSpin:spin;
+  const actor=directorFrame?.actor||rider,performing=actor!==rider,scene=performing&&fullTrailer?directorFrame.scene:null,renderT=scene?.T||T,poseSpin=performing?(scene?.spin||demoSpin):spin;
+  if(fullTrailer)renderer.showBones(scene?.key||T.id+':'+anatomyQuality);
   const b = actor.board(), regions = actor.regions(), afterburn = body === 'AFTERBURN';
   const gp = [], gn = [], runs = [];
   const run = (color, alpha, fn) => { const first = gp.length / 3; fn(); runs.push({ color, alpha, first, count: gp.length / 3 - first }); };
   if(!performing)for (const s of contactShade(b)) run(INK, s.alpha, () => { gp.push(...s.P); gn.push(...s.Nn); });
   regions.forEach((r, i) => {
-    const col = i ? ORCHID : ORANGE, c = add(r.point, mul(r.normal, ringLift()));
+    const col = i ? ORCHID : ORANGE, c = add(r.point, mul(r.normal, scene?.key?.endsWith(':FULL')?.0008:ringLift()));
     run(col, (r.supported ? 0.9 : 0.25) * (afterburn ? 0.75 : 1), () => ring(gp, gn, c, r.normal, 0.0024 * SKIN, 0.0042 * SKIN));
     run(col, (r.supported ? 0.22 : 0.08) * (afterburn ? 0.6 : 1), () => ring(gp, gn, c, r.normal, 0, 0.0024 * SKIN));
   });
@@ -462,7 +493,7 @@ function draw(now) {
   renderer.setMetal(new Float32Array(metalP), new Float32Array(metalN));
   const tension = clamp(linkEnergy(actor.m) / 14, 0, 1);
   const i0 = performance.now();
-  const layers=performing?demoDrawing:drawing;
+  const layers=performing?(scene?.layers||demoDrawing):drawing;
   const trails = layers?[...layers[0].items(), ...layers[1].items()]:[];
   trailItemsMs = performance.now() - i0; trailDrawCount = trails.length;
   let ghostPose = null;
@@ -471,8 +502,8 @@ function draw(now) {
     if (ghost.fid.exact && ghost.articulated) ghostPose = ghostPoseAt(ghost.sp, ghost.t, rider.m.p);
   }
   renderer.frame(cam, { width: W, height: H }, {
-    models: afterburn ? null : vehicleModels(b), afterburnPose: afterburn ? afterburnPose(actor, T.world, poseSpin, tension) : null,
-    ghostPose, tension, glowColorRuns: runs, trails, boneModel: boneModel(T.scale),
+    models: afterburn ? null : vehicleModels(b), afterburnPose: afterburn ? afterburnPose(actor, renderT.world, poseSpin, tension) : null,
+    ghostPose, tension, glowColorRuns: runs, trails, boneModel: boneModel(renderT.scale),
     cut: performing?(directorFrame.cut?{point:actor.visual().p,strength:.9,style:'ghost'}:null):cutaway > 0 && (!directorFrame||directorFrame.invite||directorFrame.mode==='handoff') ? { point: rider.visual().p, strength: cutaway, style: shotMode === 'B' ? 'ghost' : 'hole' } : null,
     ...(performing?{background:[.026,.031,.039],fog:0}:directorFrame&&!directorFrame.invite?{background:[.026,.031,.039],fog:.65}:{}),
   });
