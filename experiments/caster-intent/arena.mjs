@@ -347,6 +347,15 @@ function drawThumbs() {
     if (!t.active) { t.fade = Math.max(0, t.fade - 0.06); if (t.fade <= 0) continue; }
     const col = i ? C.orchid : C.orange;
     g.globalAlpha = t.fade;
+    // C: quiet contact feedback only. No guide rails, crosshair or labels.
+    if (intentMode === 'C') {
+      const x = t.ax + t.x*T, y = t.ay - t.u*T;
+      g.globalAlpha = t.fade * .65;
+      g.beginPath(); g.arc(x, y, 9, 0, Math.PI*2);
+      g.strokeStyle = col; g.lineWidth = 1; g.stroke();
+      g.globalAlpha = 1;
+      continue;
+    }
     g.strokeStyle = 'rgba(239,231,215,0.22)'; g.lineWidth = 1;
     g.beginPath(); g.moveTo(t.ax, t.ay - T); g.lineTo(t.ax, t.ay + T); g.stroke();
     g.beginPath(); g.moveTo(t.ax - 8, t.ay); g.lineTo(t.ax + 8, t.ay); g.stroke();
