@@ -25,6 +25,7 @@ canvas#overlay{pointer-events:none;z-index:4}
 .brand small:last-child{letter-spacing:.15em;white-space:nowrap}
 .brand strong{font:800 22px/1 var(--sans);letter-spacing:-.05em;color:var(--ivory)}
 .brand strong i{font-style:normal;font-weight:300;color:var(--orange)}
+#chargeBtn{padding:0;border:0;background:none;color:inherit;font:500 8.5px var(--mono);letter-spacing:.14em;pointer-events:auto;cursor:pointer}#chargeBtn:disabled{pointer-events:none;opacity:.72}#chargeBtn:not(:disabled){color:#d8caff}
 .telemetry{top:calc(env(safe-area-inset-top) + 72px);left:calc(env(safe-area-inset-left) + 16px);display:flex;gap:18px}
 .metric{display:flex;flex-direction:column;gap:3px;min-width:52px}
 .metric label{font:500 8.5px/1 var(--mono);letter-spacing:.16em;color:var(--dim)}
@@ -124,7 +125,7 @@ body.imprint .sheet#imprint{transform:none}
 <div class="hud telemetry ridehud">
   <div class="metric"><label>SPEED</label><b id="tSpeed">0.00<em>m/s</em></b></div>
   <div class="metric"><label>RIDDEN</label><b id="tDist">0.0<em>m</em></b></div>
-  <div class="metric"><label>LINK</label><b id="tLink">0.0<em>J</em></b><div class="bar"><span id="tLinkBar"></span></div></div>
+  <div class="metric"><button id="chargeBtn" aria-label="Discharge earned energy" disabled>CHARGE</button><b id="tLink">0.0<em>J</em></b><div class="bar"><span id="tLinkBar"></span></div></div>
 </div>
 <div class="hud where ridehud"><span id="terrain">—</span><span id="contact">● CONTACT</span></div>
 <div class="hud rec ridehud" id="rec"></div>
@@ -146,7 +147,7 @@ body.imprint .sheet#imprint{transform:none}
 <div class="hud shotchip anatomychip ridehud"><button id="anatomyBtn" aria-label="Switch anatomy rendering quality: FULL, 200K, 100K or 40K triangles. Contact, collision and recordings always use the full mesh">ANATOMY <b>100K</b></button></div>
 <div class="hud shotchip ridehud"><button id="shotBtn" aria-label="Switch camera presentation: A is rotation-bounded orientation with the hard cutaway (33096b8), B is the coupled shot with ghost translucency">SHOT <b>B</b> · GHOST</button></div>
 <div class="hud wedge ridehud" id="wedge" role="status" aria-live="polite">WEDGED IN A CREASE<small>TAP RESPAWN TO RIDE ON</small></div>
-<div class="hud hint ridehud" id="hint"><u>LEFT THUMB · TAIL</u>&nbsp;&nbsp;&nbsp;<b>RIGHT THUMB · NOSE</b><br>DRAG UP AND DOWN · LET GO TO COAST</div>
+<div class="hud hint ridehud" id="hint"><u>LEFT THUMB · TAIL</u>&nbsp;&nbsp;&nbsp;<b>RIGHT THUMB · NOSE</b><br>PUMP · STRETCH WHEN CHARGED · LIFT BOTH TO RELEASE</div>
 <canvas class="hud ridehud" id="scope" width="160" height="160" aria-hidden="true"></canvas>
 <div class="hud foot ridehud" id="perf">RIDER 002 · 240 HZ</div>
 

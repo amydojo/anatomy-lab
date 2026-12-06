@@ -164,7 +164,7 @@ export function createRecorder({ rate = 20, stillEnd = 3, quietEnd = 30, maxSeco
       startedAt: now.toISOString(), time: 0, acc: 0, still: 0, quiet: 0, lastCheckpoint: 0, heldRun: 0, ring: [], ridden: r.stats.ridden, track: [], confined: 0,
       config: cfg, events: [], cols: FIELDS.map(() => []), surfaces,
       surfaceIndex(id) { let k = surfaces.findIndex((s) => s.id === id); if (k < 0) { surfaces.push({ id, name: cfg.names ? cfg.names[id] || id : id }); k = surfaces.length - 1; } return k; },
-      from: { ridden: r.stats.ridden, work: r.m.ledger.work, dissipated: audit(r.m).dissipated, rejected: r.stats.rejected, held: r.stats.held, pinned: r.stats.pinned, impact: r.stats.impact, P: r.pose().P },
+      from: { ridden: r.stats.ridden, work: r.m.ledger.work, dissipated: r.audit().dissipated, rejected: r.stats.rejected, held: r.stats.held, pinned: r.stats.pinned, impact: r.stats.impact, P: r.pose().P },
       peak: 0, peakForward: 0, maxDeck: 0, worstIntrusion: -Infinity, sequence: count, stateTime: {}, episodes: [], episode: null,
     };
     win = freshWindow(r);
@@ -187,6 +187,7 @@ export function createRecorder({ rate = 20, stillEnd = 3, quietEnd = 30, maxSeco
       peakSpeed: c.peak, peakForward: c.peakForward, maxDeckDeg: c.maxDeck,
       riderWork: a.work - c.from.work, dissipated: a.dissipated - c.from.dissipated,
       endKinetic: kinetic(m), endElastic: elastic(m), closure: a.closure, sessionRidden: r.stats.ridden,
+      ...(m.overdrive?{overdriveSession:{...m.overdrive}}:{}),
       // anatomical
       rejected: r.stats.rejected - c.from.rejected, heldSeconds: (r.stats.held - c.from.held) * (c.config.dt || 1 / 240),
       pinnedSeconds: (r.stats.pinned - c.from.pinned) * (c.config.dt || 1 / 240), impact: r.stats.impact - c.from.impact,

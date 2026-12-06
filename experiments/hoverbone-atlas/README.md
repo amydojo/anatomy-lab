@@ -353,3 +353,6 @@ Below 100K the anatomy stops being what limits frames here. Software rendering e
 - **Large exports.** OSTEOLOGY of the cranium is about 22 MB. A 10-minute ride is 11 MB on the device and 32 MB as JSON.
 - **The ghost is pose playback.** It is not physics replay, and a remapped ghost shows only the drawing.
 - **The scale slider snaps to 0.05×.**
+
+## HOVER BONE / RESONANCE 001
+Isolated on ATLAS PERF 100a553, source CLASSIC / RESONANCE 541fe84. Exact pinned plant and rider, accepted recoil and unified renderer copied byte-for-byte. Accepted overdrive equations factored into post-step hook. Only clean committed steps with both supported regions harvest/deliver; next original step admits positions. Rejected/pinned/held/unsupported step cancels discharge, retains reserve and original impact accounting. No collision bypass. Reset clears charge. Navigation/blur/hidden stop release. Overlay projects board with presented camera. LINK HUD becomes charge; ?resonance=off restores rails and disabled reservoir. Recorder events and session reservoir summary; existing column and spatial formats retained. RIDER 002 / touch A; no gamepad branch integration. Native acceptance pending.
