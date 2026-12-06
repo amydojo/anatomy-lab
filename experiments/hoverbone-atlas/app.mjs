@@ -31,14 +31,18 @@ import { createContinuity,project } from './continuity.mjs';
 import {createDirector,copyCamera,drawInvitation} from './director.mjs';
 import {createKineticDirector,createScore} from './kinetic-director.mjs';
 import {createKineticDirector as createInvitationDirector} from './invitation-director.mjs';
+import {createKineticDirector as createTrailerDirector,DURATION as TRAILER_DURATION} from './trailer-director.mjs';
+import {createKineticDirector as createAuthoredTrailer} from './authored-trailer.mjs';
+const trailerMode=new URLSearchParams(location.search).get('trailer')==='1';
+const authoredTrailer=trailerMode&&new URLSearchParams(location.search).get('edit')!=='001';
 import {chooseDeparture} from './invitation.mjs';
 import {createLocalScore} from './local-score.mjs';
 const invitationIntro=!['overture','kinetic','off'].includes(new URLSearchParams(location.search).get('intro'));
 let demoTrace=[],departureEvidence=null,arrivalChanged=false;
 const kineticIntro=new URLSearchParams(location.search).get('intro')!=='overture';
-const score=createScore(),localScore=createLocalScore();let scoreGate=false,scoreBusy=false;let demoSpin=[0,0],demoDrawing=null,demoLast=[null,null],demoSeg=[0,0];
+const score=createScore(),localScore=createLocalScore(trailerMode?TRAILER_DURATION:34,document.getElementById('scoreAudio'));let scoreGate=false,scoreBusy=false;let demoSpin=[0,0],demoDrawing=null,demoLast=[null,null],demoSeg=[0,0];
 function clearDemo(){if(demoDrawing)demoDrawing.forEach(x=>x.clear());demoDrawing=null;score.silence();localScore.silence();}
-function clearIntro(){document.body.classList.remove('overture');$('introCopy').style.opacity='0';$('introVeil').style.opacity='0';$('introPrompt').style.opacity='0';$('introSound').style.display='none';directorFrame=null;score.silence();localScore.silence();scoreGate=false;$('scoreGate').hidden=true;}
+function clearIntro(){document.body.classList.remove('overture');$('introCopy').style.opacity='0';$('introVeil').style.opacity='0';$('introPrompt').style.opacity='0';$('introSound').style.display='none';$('trailerTitle').style.opacity='0';directorFrame=null;score.silence();localScore.silence();scoreGate=false;$('scoreGate').hidden=true;}
 const introRequested=new URLSearchParams(location.search).get('intro')!=='off';
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let director=null,directorFrame=null,introLoading=introRequested&&!reducedMotion;
@@ -253,7 +257,7 @@ async function boot() {
         demoTrace=[];departureEvidence=null;
         demoSpin=[0,0];demoLast=[null,null];demoSeg=[0,0];
         demoDrawing=[createTrailLayer(renderer,{color:ORANGE,alpha:.78,width:.0014,lift:trailLift()}),createTrailLayer(renderer,{color:ORCHID,alpha:.78,width:.0014,lift:trailLift()})];
-        director=(invitationIntro?createInvitationDirector:createKineticDirector)({T,actor,ride:copyCamera(cam),onDispose:clearDemo,getTrail:()=>demoTrace,onArrival:()=>{
+        director=(authoredTrailer?createAuthoredTrailer:trailerMode?createTrailerDirector:invitationIntro?createInvitationDirector:createKineticDirector)({T,actor,ride:copyCamera(cam),onDispose:clearDemo,getTrail:()=>demoTrace,onArrival:()=>{
           const chosen=chooseDeparture(T,spawns,demoTrace,validateSpawn);departureEvidence=chosen?{name:chosen.spawn.name,target:chosen.target,clearance:chosen.clearance,probedPoints:chosen.probedPoints}:null;
           if(!chosen)return null;
           spawn={...chosen.spawn};reset();syncWhere();acc=0;
@@ -263,7 +267,7 @@ async function boot() {
           advanceSpin(demoSpin,a.m,dt);if(k%6!==0)return;
           a.regions().forEach((g,i)=>{if(!g.supported){if(demoLast[i])demoSeg[i]++;demoLast[i]=null;return;}if(demoLast[i]){const d=Math.hypot(...sub(g.point,demoLast[i]));if(d<SPACING)return;if(d>BREAK*SPACING)demoSeg[i]++;}demoDrawing[i].add(g.point,g.normal,a.m.time,demoSeg[i]);if(invitationIntro&&demoTrace.length<12000)demoTrace.push([...g.point]);demoLast[i]=g.point;});
         }});
-        if(invitationIntro){scoreGate=true;$('scoreGate').hidden=false;localScore.restore().then(()=>{if(localScore.ready&&scoreGate&&!scoreBusy){$('scoreStatus').textContent=localScore.name+' · ready to play';$('scoreStart').disabled=false;}});}else $('introSound').style.display='block';
+        if(invitationIntro){if(trailerMode){$('scoreStatus').textContent='Select the 48-second trailer edit or full original WAV.';$('scoreStart').textContent='PLAY TRAILER';$('scoreSilent').textContent='WATCH SILENTLY';$('scoreGate').querySelector('small').textContent='MAPO DOFU™ INDUSTRIES / TRAILER 001';}scoreGate=true;$('scoreGate').hidden=false;localScore.restore().then(()=>{if(localScore.ready&&scoreGate&&!scoreBusy){$('scoreStatus').textContent=localScore.name+' · preview below, then start';$('scoreAudio').hidden=false;$('scoreStart').disabled=false;}});}else $('introSound').style.display='block';
       }else director=createDirector({T,pose:rider.pose(),ride:copyCamera(cam)});
       document.body.classList.add('overture','director-enabled');
       document.body.classList.add('experience');
@@ -380,11 +384,12 @@ function frame(now) {
   // presentation camera only. Restore before diagnostics and next rig update.
   const liveCam=director?.active?copyCamera(cam):null;
   if(director?.active){
-    directorFrame=director.frame(real,cam);Object.assign(cam,directorFrame.camera);
+    directorFrame=director.frame(real,cam,authoredTrailer?localScore.clock:null);Object.assign(cam,directorFrame.camera);
     $('introCopy').textContent=directorFrame.copy;$('introCopy').style.opacity=String(directorFrame.opacity??0);
     $('introVeil').style.opacity=String(directorFrame.veil||0);
     $('introPrompt').style.opacity=directorFrame.invite?'1':'0';
-    if(invitationIntro)localScore.frame(directorFrame,director.elapsed);else score.frame(directorFrame);
+    $('trailerTitle').style.opacity=String(directorFrame.titleOpacity||0);
+    if(invitationIntro){localScore.frame(directorFrame,director.elapsed);if(directorFrame.mode==='overture'){const a=localScore.diagnostics;$('introSound').textContent=localScore.playing?(a.state==='waiting'||a.state==='stalled'?'BUFFERING':'SOUND ON · '+Math.floor(a.time)+'s'):'SOUND';}}else score.frame(directorFrame);
     if(!director.active)clearIntro();
   }
   const d0 = performance.now(); draw(now); const drawMs = performance.now() - d0;
@@ -561,7 +566,7 @@ function go(next) {
   last = performance.now(); acc = 0;
 }
 function startCinema(){scoreGate=false;$('scoreGate').hidden=true;last=performance.now();$('introSound').style.display='block';$('introSound').textContent=localScore.playing?'SOUND ON':'SOUND';}
-$('scoreFile').onchange=e=>{const f=e.target.files?.[0];if(!f)return;try{localScore.select(f);$('scoreStatus').textContent=localScore.name+' · ready to play';$('scoreStart').disabled=false;localScore.save();}catch(e){$('scoreStatus').textContent=e.message;}};
+$('scoreFile').onchange=e=>{const f=e.target.files?.[0];if(!f)return;try{localScore.select(f);$('scoreStatus').textContent=localScore.name+' · preview below, then play trailer';$('scoreAudio').hidden=false;$('scoreStart').disabled=false;localScore.save();}catch(e){$('scoreStatus').textContent=e.message;}};
 $('scoreStart').onclick=async()=>{if(scoreBusy)return;scoreBusy=true;$('scoreStatus').textContent='Starting audio…';$('scoreStart').disabled=true;let timer;try{const started=await Promise.race([localScore.start(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Audio did not start within 8 seconds')),8000);})]);if(started&&scoreGate)startCinema();}catch(e){localScore.silence();if(scoreGate)$('scoreStatus').textContent=(e.message||'Playback unavailable')+' · Try again or enter silently.';}finally{clearTimeout(timer);scoreBusy=false;$('scoreStart').disabled=!localScore.ready;}};
 $('scoreSilent').onclick=()=>{localScore.silence();startCinema();};
 $('introSound').onclick=async()=>{try{const on=invitationIntro?await localScore.toggle(director?.elapsed||0):await score.toggle();$('introSound').textContent=on?'SOUND ON':'SOUND';}catch{$('introSound').textContent='SOUND UNAVAILABLE';}};
@@ -634,5 +639,5 @@ const app = {
     return enterTerritory(line.territory, line.scale, null, sp);
   },
 };
-window.__atlas = { get phaseAlignment(){return aligned?{arm:phaseArm,phase:resonance.phase,receptive:resonance.receptive,returning:resonance.returning,connected:resonance.connected}:null;}, get invitation(){return departureEvidence;}, get director(){return director;}, get loop() { return { acc, last, physMs, screen }; }, get rider() { return rider; }, get T() { return T; }, get screen() { return screen; }, get ghost() { return ghost; }, get drawing() { return drawing; }, recorder, storeReady, thumbs, readInput, app, get imprint() { return imprint; }, get continuity() { return continuity; }, get cam() { return cam; }, get wedge() { return wedge; }, perfLog, get anatomy() { return { quality: anatomyQuality, picked: anatomyPick, note: anatomyNote, triangles: renderer.boneTriangles }; } };
+window.__atlas = { get audio(){return localScore.diagnostics;}, get phaseAlignment(){return aligned?{arm:phaseArm,phase:resonance.phase,receptive:resonance.receptive,returning:resonance.returning,connected:resonance.connected}:null;}, get invitation(){return departureEvidence;}, get director(){return director;}, get loop() { return { acc, last, physMs, screen }; }, get rider() { return rider; }, get T() { return T; }, get screen() { return screen; }, get ghost() { return ghost; }, get drawing() { return drawing; }, recorder, storeReady, thumbs, readInput, app, get imprint() { return imprint; }, get continuity() { return continuity; }, get cam() { return cam; }, get wedge() { return wedge; }, perfLog, get anatomy() { return { quality: anatomyQuality, picked: anatomyPick, note: anatomyNote, triangles: renderer.boneTriangles }; } };
 boot();
