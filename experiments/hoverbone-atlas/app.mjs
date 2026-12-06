@@ -8,9 +8,13 @@ import {createRecoil,cancelRecoil,updateRecoil,liftRecoil} from '../caster-overd
 import * as classicVisual from '../caster-overdrive/resonance.mjs';
 import * as regulation002 from './regulation.mjs';
 import * as receptivity003 from './receptivity.mjs';
+import * as alignment004 from './phase-alignment.mjs';
+const requestedArm=(new URLSearchParams(location.search).get('phase')||'C').toUpperCase();
+const phaseArm=['A','B','C'].includes(requestedArm)?requestedArm:'C';
 const visualChoice=new URLSearchParams(location.search).get('visual');
 const regulated=visualChoice!=='classic';
-const regulatedVisual=visualChoice==='regulation'?regulation002:receptivity003;
+const aligned=visualChoice!=='classic'&&visualChoice!=='regulation'&&visualChoice!=='receptivity';
+const regulatedVisual=visualChoice==='regulation'?regulation002:aligned?alignment004:receptivity003;
 const {createResonance,resetResonance,advanceResonance,drawResonance}=regulated?regulatedVisual:classicVisual;
 import { createRenderer, frameMatrix } from './renderer.mjs';
 import { linkEnergy, DEG } from '../caster/plant.mjs';
@@ -26,6 +30,10 @@ import { createImprint } from './imprint.mjs';
 import { createContinuity,project } from './continuity.mjs';
 import {createDirector,copyCamera,drawInvitation} from './director.mjs';
 import {createKineticDirector,createScore} from './kinetic-director.mjs';
+import {createKineticDirector as createInvitationDirector} from './invitation-director.mjs';
+import {chooseDeparture} from './invitation.mjs';
+const invitationIntro=!['overture','kinetic','off'].includes(new URLSearchParams(location.search).get('intro'));
+let demoTrace=[],departureEvidence=null,arrivalChanged=false;
 const kineticIntro=new URLSearchParams(location.search).get('intro')!=='overture';
 const score=createScore();let demoSpin=[0,0],demoDrawing=null,demoLast=[null,null],demoSeg=[0,0];
 function clearDemo(){if(demoDrawing)demoDrawing.forEach(x=>x.clear());demoDrawing=null;score.silence();}
@@ -38,7 +46,7 @@ import { SHOT_LABEL } from './diagnostics.mjs';
 import { metronome, heapMB, METRONOME_EVERY } from './perf.mjs';
 import { QUALITIES, RENDER_LIFT_LOCAL, renderingPart } from './anatomy-lod.mjs';
 
-const BUILD = visualChoice==='classic'?'HOVER BONE / RESONANCE 001':visualChoice==='regulation'?'HOVER BONE / RESONANCE 002':'HOVER BONE / RESONANCE 003';
+const BUILD = aligned?'HOVER BONE / RESONANCE 004 / '+phaseArm:visualChoice==='classic'?'HOVER BONE / RESONANCE 001':visualChoice==='regulation'?'HOVER BONE / RESONANCE 002':'HOVER BONE / RESONANCE 003';
 const $ = (id) => document.getElementById(id);
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -55,7 +63,7 @@ const fmtScale = (s) => `${s < 1 ? s.toFixed(2) : s.toFixed(s % 1 ? 2 : 1)}×`;
 const canvas = $('arena');
 let W = innerWidth, H = innerHeight, screen = 'ride';
 const resonanceEnabled=new URLSearchParams(location.search).get('resonance')!=='off';
-const recoil=createRecoil(),resonance=createResonance();let releaseSnapshot=null;
+const recoil=createRecoil(),resonance=createResonance(phaseArm);let releaseSnapshot=null;
 function clearResonance(){cancelRecoil(recoil);resetResonance(resonance);releaseSnapshot=null;}
 addEventListener('resize', () => { W = innerWidth; H = innerHeight;clearResonance(); });
 const thumbs = [0, 1].map(() => ({ id: null, ax: 0, ay: 0, px: 0, y: 0, u: 0, active: false, fade: 0 }));
@@ -239,12 +247,20 @@ async function boot() {
       await enterTerritory('cranium',3,'VERTEX');
       cam.width=W;cam.height=H;const shot=rider.visual();rig.step(shot,camInput,1/60,null,cam);continuity.apply(cam,null,shot,1/60,[rider.board().gimbal]);if(H>W)cam.anchorY-=PORTRAIT_LIFT;
       if(kineticIntro){
-        const actor=createResonantRider({world:T.world,surface:T.surface,spawn});
+        const demoSpawn=invitationIntro?(spawns.find(s=>s.name==='FRONTAL')?.spawn||spawn):spawn;
+        const actor=createResonantRider({world:T.world,surface:T.surface,spawn:demoSpawn});
+        demoTrace=[];departureEvidence=null;
         demoSpin=[0,0];demoLast=[null,null];demoSeg=[0,0];
         demoDrawing=[createTrailLayer(renderer,{color:ORANGE,alpha:.78,width:.0014,lift:trailLift()}),createTrailLayer(renderer,{color:ORCHID,alpha:.78,width:.0014,lift:trailLift()})];
-        director=createKineticDirector({T,actor,ride:copyCamera(cam),onDispose:clearDemo,onStep:(a,dt,k)=>{
+        director=(invitationIntro?createInvitationDirector:createKineticDirector)({T,actor,ride:copyCamera(cam),onDispose:clearDemo,getTrail:()=>demoTrace,onArrival:()=>{
+          const chosen=chooseDeparture(T,spawns,demoTrace,validateSpawn);departureEvidence=chosen?{name:chosen.spawn.name,target:chosen.target,clearance:chosen.clearance,probedPoints:chosen.probedPoints}:null;
+          if(!chosen)return null;
+          spawn={...chosen.spawn};reset();syncWhere();acc=0;
+          const shot=rider.visual();rig.step(shot,camInput,1/60,null,cam);continuity.apply(cam,null,shot,1/60,[rider.board().gimbal]);if(H>W)cam.anchorY-=PORTRAIT_LIFT;
+          arrivalChanged=true;return {camera:copyCamera(cam),route:departureEvidence};
+        },onStep:(a,dt,k)=>{
           advanceSpin(demoSpin,a.m,dt);if(k%6!==0)return;
-          a.regions().forEach((g,i)=>{if(!g.supported){if(demoLast[i])demoSeg[i]++;demoLast[i]=null;return;}if(demoLast[i]){const d=Math.hypot(...sub(g.point,demoLast[i]));if(d<SPACING)return;if(d>BREAK*SPACING)demoSeg[i]++;}demoDrawing[i].add(g.point,g.normal,a.m.time,demoSeg[i]);demoLast[i]=g.point;});
+          a.regions().forEach((g,i)=>{if(!g.supported){if(demoLast[i])demoSeg[i]++;demoLast[i]=null;return;}if(demoLast[i]){const d=Math.hypot(...sub(g.point,demoLast[i]));if(d<SPACING)return;if(d>BREAK*SPACING)demoSeg[i]++;}demoDrawing[i].add(g.point,g.normal,a.m.time,demoSeg[i]);if(invitationIntro&&demoTrace.length<12000)demoTrace.push([...g.point]);demoLast[i]=g.point;});
         }});
         $('introSound').style.display='block';
       }else director=createDirector({T,pose:rider.pose(),ride:copyCamera(cam)});
@@ -369,13 +385,15 @@ function frame(now) {
     if(!director.active)clearIntro();
   }
   const d0 = performance.now(); draw(now); const drawMs = performance.now() - d0;
-  if(liveCam)Object.assign(cam,liveCam);
+  if(liveCam&&!arrivalChanged)Object.assign(cam,liveCam);
+  arrivalChanged=false;
   const h0 = performance.now(); hud(now); const hudMs = performance.now() - h0;
   // Sustained-performance probes: the CPU metronome every few seconds (device speed, independent of the app).
   let metro = NaN;
   if (now - metroAt > METRONOME_EVERY * 1000) { metroAt = now; metro = metronome(); }
   if (screen === 'ride') recorder.camera({ frameMs: realMs, shot: shotMode, camMode: cameraIndex, cam, last: continuity.last, rigCut, cutaway, W, H,
     points: [bd.gimbal, ...bd.decks.flatMap((d) => [d.hinge, d.pod])],   // diagnostics: what was presented, as presented
+    resonance:aligned&&resonanceEnabled?{arm:phaseArm,phase:resonance.phase,receptive:resonance.receptive,returning:resonance.returning,connected:resonance.connected,opening:resonance.opening,catchAge:resonance.catchAge,releaseAge:resonance.release?.age,mask:(thumbs[0].active?1:0)|(thumbs[1].active?2:0),launches:rider.m.overdrive.launches,boost:rider.m.overdrive.boost,output:rider.m.overdrive.output,remaining:rider.m.overdrive.remaining,stored:rider.m.overdrive.stored,delivered:rider.m.overdrive.delivered,contactStops:rider.m.overdrive.contactStops||0,speed:rider.speed(),forward:rider.forwardSpeed(),label:$('chargeBtn').textContent}:null,
     perf: { physMs: cost - trailFeed, trailFeedMs: trailFeed, steps: n, camMs, trailItemsMs, drawMs: drawMs - trailItemsMs, hudMs,
       anatomyGpuMs: renderer.profile ? renderer.profile.anatomyMs : NaN, restGpuMs: renderer.profile ? renderer.profile.restMs : NaN,
       metronomeMs: metro, heapMB: heapMB(), trailPoints: drawing[0].points + drawing[1].points, trailDraws: trailDrawCount, boneTris: renderer.boneTriangles, quality: anatomyQuality } });
@@ -510,7 +528,7 @@ function hud(now) {
   if (rider.stats.rejected > lastRejected) { flashUntil = now + 260; lastRejected = rider.stats.rejected; }
   if (now - hudAt < 100) return;
   hudAt = now;
-  $('tSpeed').innerHTML = `${rider.forwardSpeed().toFixed(2)}<em>m/s</em>`;
+  $('tSpeed').innerHTML = `${(aligned?rider.speed():rider.forwardSpeed()).toFixed(2)}<em>m/s</em>`;
   const ridden = rider.stats.ridden;
   $('tDist').innerHTML = `${ridden < 100 ? ridden.toFixed(1) : ridden.toFixed(0)}<em>m</em>`;
   const le = linkEnergy(rider.m);
@@ -609,5 +627,5 @@ const app = {
     return enterTerritory(line.territory, line.scale, null, sp);
   },
 };
-window.__atlas = { get director(){return director;}, get loop() { return { acc, last, physMs, screen }; }, get rider() { return rider; }, get T() { return T; }, get screen() { return screen; }, get ghost() { return ghost; }, get drawing() { return drawing; }, recorder, storeReady, thumbs, readInput, app, get imprint() { return imprint; }, get continuity() { return continuity; }, get cam() { return cam; }, get wedge() { return wedge; }, perfLog, get anatomy() { return { quality: anatomyQuality, picked: anatomyPick, note: anatomyNote, triangles: renderer.boneTriangles }; } };
+window.__atlas = { get phaseAlignment(){return aligned?{arm:phaseArm,phase:resonance.phase,receptive:resonance.receptive,returning:resonance.returning,connected:resonance.connected}:null;}, get invitation(){return departureEvidence;}, get director(){return director;}, get loop() { return { acc, last, physMs, screen }; }, get rider() { return rider; }, get T() { return T; }, get screen() { return screen; }, get ghost() { return ghost; }, get drawing() { return drawing; }, recorder, storeReady, thumbs, readInput, app, get imprint() { return imprint; }, get continuity() { return continuity; }, get cam() { return cam; }, get wedge() { return wedge; }, perfLog, get anatomy() { return { quality: anatomyQuality, picked: anatomyPick, note: anatomyNote, triangles: renderer.boneTriangles }; } };
 boot();
