@@ -17,6 +17,7 @@ import { createFlow, advanceFlow, drawFlow } from '../caster-intent/flow.mjs';
 import {CAPACITY,MIN_CHARGE,launch} from './mechanics.mjs';
 import {createGesture,cancelGesture,updateGesture} from './gesture.mjs';
 import {drawCharge} from './charge.mjs';
+import {createClutch,cancelClutch,updateClutch} from './clutch.mjs';
 const $ = (id) => document.getElementById(id);
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -64,21 +65,24 @@ const phaseTrail = [];
 let powerAvg = 0, lastWork = 0, lastLedgerT = 0;
 
 // thumbs: 0 = nose (right half), 1 = tail (left half)
-const thumbs = [0, 1].map(() => ({ id: null, ax: 0, ay: 0, y: 0, x: 0, u: 0, active: false, fade: 0 }));
+const thumbs = [0, 1].map(() => ({ id: null, ax: 0, ay: 0, px: 0, y: 0, x: 0, u: 0, active: false, fade: 0 }));
 const keys = {};
 let intentMode = 'A', intentX = 0, lastModeRide = null;
 const intentModes = ['A','B','C'];
-const gesture=createGesture();
-function requestLaunch(source){
+const gesture=createGesture(),clutch=createClutch();
+let clutchMode='CLUTCH';
+function cancelInteraction(){cancelGesture(gesture);cancelClutch(clutch);}
+$('clutchBtn').onclick=()=>{clutchMode=clutchMode==='CLUTCH'?'LEGACY':'CLUTCH';$('clutchBtn').textContent=clutchMode;cancelInteraction();recorder.event('overdrive-interaction',{mode:clutchMode});};
+function requestLaunch(source,profile){
  const r=plant.overdrive;
- if(sheet.classList.contains('open')||!launch(plant))return false;
- cancelGesture(gesture);
- recorder.event('overdrive-launch',{source,stored:r.stored,speed:speed(plant),count:r.launches});
+ if(sheet.classList.contains('open')||!launch(plant,profile))return false;
+ cancelInteraction();
+ recorder.event('overdrive-launch',{source,stored:r.stored,allocated:r.remaining,powerScale:r.powerScale,depth:profile?.depth??1,snap:profile?.snap??1,speed:speed(plant),count:r.launches});
  return true;
 }
 $('chargeStatus').onclick=()=>requestLaunch('tap');
 $('overdriveBtn').onclick=()=>{
- const r=plant.overdrive;r.enabled=!r.enabled;r.boost=false;cancelGesture(gesture);
+ const r=plant.overdrive;r.enabled=!r.enabled;r.boost=false;cancelInteraction();
  $('overdriveBtn').textContent='OVERDRIVE · '+(r.enabled?'ON':'OFF');
  recorder.event('overdrive-toggle',{enabled:r.enabled,stored:r.stored});
 };
@@ -101,12 +105,13 @@ const intentLabels = { A: 'CLASSIC A', B: 'INTENT B', C: 'ADDITIVE C' };
 $('intentBtn').onclick = () => {
   intentMode = intentModes[(intentModes.indexOf(intentMode)+1)%intentModes.length];
   $('intentBtn').textContent = intentLabels[intentMode];
-  cancelGesture(gesture);
+  cancelInteraction();
   resetFlow();
   recorder.event('intent-mode', { mode: intentMode, enabled: intentMode !== 'A' });
 };
 
 function resize() {
+  cancelInteraction();
   W = innerWidth; H = innerHeight;
   dpr = Math.min(devicePixelRatio || 1, 2);
   canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
@@ -129,7 +134,7 @@ canvas.addEventListener('pointerdown', (e) => {
   const i = e.clientX >= W / 2 ? 0 : 1;
   const t = thumbs[i];
   if (t.id !== null) return;
-  t.id = e.pointerId; t.ax = e.clientX; t.ay = e.clientY; t.y = e.clientY; t.x = 0; t.u = 0; t.active = true; t.fade = 1;
+  t.id = e.pointerId; t.ax = e.clientX; t.ay = e.clientY; t.px=e.clientX; t.y = e.clientY; t.x = 0; t.u = 0; t.active = true; t.fade = 1;
   try { canvas.setPointerCapture(e.pointerId); } catch {}
   firstTouch();
 });
@@ -137,13 +142,13 @@ canvas.addEventListener('pointermove', (e) => {
   for (const t of thumbs) {
     if (t.id !== e.pointerId) continue;
     e.preventDefault();
-    t.y = e.clientY;
+    t.px=e.clientX; t.y = e.clientY;
     t.x = clamp((e.clientX - t.ax) / travel(), -1, 1);
     t.u = clamp((t.ay - t.y) / travel(), -1, 1);
   }
 });
 const lift = (e) => {
-  cancelGesture(gesture);
+  cancelInteraction();
   for (const t of thumbs) if (t.id === e.pointerId) { t.id = null; t.active = false; t.u = 0; }
 };
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, lift);
@@ -151,7 +156,7 @@ document.addEventListener('touchmove', (e) => { if (!e.target.closest('.sheet'))
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 addEventListener('keydown', (e) => { if (e.target.closest && e.target.closest('input,textarea')) return; keys[e.code] = true; if (['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS', 'KeyA', 'KeyD'].includes(e.code)) { e.preventDefault(); firstTouch(); } });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
-addEventListener('blur', () => { cancelGesture(gesture);plant.overdrive.boost=false; for (const k in keys) keys[k] = false; for (const t of thumbs) { t.id = null; t.active = false; } });
+addEventListener('blur', () => { cancelInteraction();plant.overdrive.boost=false; for (const k in keys) keys[k] = false; for (const t of thumbs) { t.id = null; t.active = false; } });
 
 // Thumb up = that deck's outer tip swings up on screen. The tail points backwards,
 // so lifting its tip is a negative articulation in plant coordinates.
@@ -177,9 +182,15 @@ function frame(now) {
   const dt = 1 / hz, inp = readInput();
   let n = 0;
   const t0 = performance.now();
+  const od=plant.overdrive,eligible=od.enabled&&!od.boost&&od.stored>=MIN_CHARGE&&!sheet.classList.contains('open');
+  if(clutchMode==='CLUTCH'){
+    const event=updateClutch(clutch,thumbs,real,Math.min(W,H),eligible);
+    if(event?.type==='engage')recorder.event('clutch-engage',{stretch:event.stretch,stored:od.stored});
+    if(event?.type==='release')requestLaunch('clutch',event);
+  }
   while (acc >= dt && n < 48) {
     const r=plant.overdrive;
-    const event=updateGesture(gesture,thumbs,dt,r.enabled&&!r.boost&&r.stored>=MIN_CHARGE&&!sheet.classList.contains('open'));
+    const event=clutchMode==='LEGACY'?updateGesture(gesture,thumbs,dt,r.enabled&&!r.boost&&r.stored>=MIN_CHARGE&&!sheet.classList.contains('open')):'';
     if(event==='armed')recorder.event('overdrive-arm',{stored:r.stored});
     if(event==='fire')requestLaunch('gesture');
     const wasBoost=r.boost;
@@ -504,7 +515,7 @@ function draw() {
     if(fieldStyle==='FLOW')drawFlow(g,flowState,plant,thumbs,travel(),intentMode);
     else drawField(g,plant,thumbs,travel(),intentMode);
   }
-  drawCharge(g,plant,thumbs,travel(),gesture);
+  drawCharge(g,plant,thumbs,travel(),clutchMode==='CLUTCH'?clutch:gesture,clutchMode);
   // Read-only motion-aligned release wake, visible even when thumbs are lifted.
   const od=plant.overdrive;
   if(od.boost&&od.output>0){
@@ -539,9 +550,9 @@ function hud(now) {
   const le = linkEnergy(plant);
   $('tLink').innerHTML = `${le.toFixed(1)}<em>J</em>`;
   const r=plant.overdrive;
-  $('chargeStatus').textContent=!r.enabled?'OVERDRIVE OFF':r.boost?'DISCHARGING · '+Math.round(r.stored)+' J':gesture.armed?'ARMED · SNAP INWARD':r.stored>=MIN_CHARGE?'LAUNCH · '+Math.round(r.stored)+' J':'CHARGING · '+Math.round(r.stored)+' / '+CAPACITY+' J';
+  $('chargeStatus').textContent=!r.enabled?'OVERDRIVE OFF':r.boost?'DISCHARGING · '+Math.round(r.stored)+' J':(clutchMode==='CLUTCH'?clutch.armed:gesture.armed)?'TENSION · RECOIL':r.stored>=MIN_CHARGE?'LAUNCH · '+Math.round(r.stored)+' J':'CHARGING · '+Math.round(r.stored)+' / '+CAPACITY+' J';
   $('chargeStatus').disabled=!r.enabled||r.boost||r.stored<MIN_CHARGE||speed(plant)>=8;
-  $('chargeStatus').style.color=r.boost||gesture.armed?'#fff4da':r.stored>=MIN_CHARGE?'#c6b5ff':'#a5a3b9';
+  $('chargeStatus').style.color=r.boost||gesture.armed||clutch.armed?'#fff4da':r.stored>=MIN_CHARGE?'#c6b5ff':'#a5a3b9';
   $('tLinkBar').style.width = `${clamp(le / 14, 0, 1) * 100}%`;
   const cur = recorder.current, rec = $('rec');
   rec.classList.toggle('on', !!cur);
@@ -567,7 +578,7 @@ function ledger() {
 }
 
 const sheet = $('sheet');
-const openSheet = () => { cancelGesture(gesture);plant.overdrive.boost=false; sheet.classList.add('open'); ledger(); renderRides(); };
+const openSheet = () => { cancelInteraction();plant.overdrive.boost=false; sheet.classList.add('open'); ledger(); renderRides(); };
 $('tuneBtn').onclick = openSheet;
 $('presetChip').onclick = openSheet;
 $('closeBtn').onclick = () => sheet.classList.remove('open');
@@ -575,7 +586,7 @@ $('closeBtn').onclick = () => sheet.classList.remove('open');
 // Parameter edits change what "elastic" and "kinetic" mean mid-ride; re-base the
 // ledger reference by exactly that jump so the closure keeps measuring integration.
 function applyParams(next) {
-  cancelGesture(gesture);plant.overdrive.boost=false;
+  cancelInteraction();plant.overdrive.boost=false;
   const e1 = kinetic(plant) + elastic(plant);
   Object.assign(plant.p, next);
   const e2 = kinetic(plant) + elastic(plant);
@@ -632,7 +643,7 @@ $('hz120').onclick = () => { setHz(120); persist(); recorder.event('integration'
 $('hz240').onclick = () => { setHz(240); persist(); recorder.event('integration', { hz: 240 }); };
 $('forcesBtn').onclick = () => { showForces = !showForces; $('forcesBtn').classList.toggle('on', showForces); };
 function resetRide() {
-  cancelGesture(gesture);
+  cancelInteraction();
   resetFlow();
   recorder.end(plant, ridden, 'reset');
   plant = createPlant({ ...plant.p });
@@ -644,7 +655,7 @@ function resetRide() {
 $('resetRide').onclick = resetRide;
 $('resetParams').onclick = () => applyConfig(resolve({ preset: presetKey, hz: presetRate(presetKey) || hz }));
 document.addEventListener('visibilitychange', () => {
-  last = performance.now(); acc = 0; resetFlow();cancelGesture(gesture);plant.overdrive.boost=false;
+  last = performance.now(); acc = 0; resetFlow();cancelInteraction();plant.overdrive.boost=false;
   if (document.visibilityState === 'hidden') recorder.checkpoint(plant, ridden);
 });
 addEventListener('pagehide', () => recorder.checkpoint(plant, ridden));

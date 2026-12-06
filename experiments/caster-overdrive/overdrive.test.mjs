@@ -66,3 +66,13 @@ test('sustained discharge adds meaningful distance versus matched coast',()=>{
   assert.ok(extra>10);assert.ok(duration>1.1);assert.ok(m.overdrive.output===0);
  }
 });
+
+test('partial discharge preserves reserve and energy ledger',()=>{
+ const m=createPlant(presetParams('rider002'));
+ for(let i=0;i<60*240&&m.overdrive.stored<CAPACITY-1e-8;i++)step(m,inp(i/240,.9),1/240);
+ const before=m.overdrive.stored;
+ assert.ok(launch(m,{fraction:.5,powerScale:.65}));
+ for(let i=0;i<1200;i++){step(m,idle,1/240);assert.ok(Math.abs(audit(m).closure)<.1);}
+ assert.ok(Math.abs(m.overdrive.stored-before*.5)<.001);
+ assert.ok(Math.abs(m.overdrive.delivered-before*.5*EFF)<.001);
+});
