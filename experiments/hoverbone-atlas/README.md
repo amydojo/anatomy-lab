@@ -380,3 +380,6 @@ File selection enables start synchronously, persistence is best-effort only; no 
 
 ## TRAILER 001 / THE FLOOR IS BREATHING
 ?trailer=1 selects a 48s real-time editorial cut; default INVITATION remains 34s. Actual supplied track analyzed: 120 BPM pulse, fuller arrangement 16s and break 40s; authored cuts on the approximate half-second beat grid, not live beat tracking. 0–8 mechanical sequence, 8–16 held skull recognition, 16–28 dynamic pursuit and actual gated discharge, 28–40 imprint and world scale, 40–44 title card, 44–48 stinger. One cranial territory, real independently simulated rider and contacts; no prerecorded MP4, no guaranteed orbit passage/discharge. Local audio requires full master or 48s edit, separately cached; no audio binary hosted. Original input and physics untouched; native visual and audio acceptance pending.
+
+### Native media reliability / trailer
+Actual 48s MP3 validated offline, no silent source. Native audio element with preview controls, explicit unmute and volume 1 on start. Removed all per-render-frame seeking, playback-rate adjustment and volume writes; audio plays uninterrupted at original rate. Sound chip reflects actual media progress and buffer status. Rendering can drift from audio under heavy load; no claim of frame-exact synchronization. Source file still local. Native device output unverified.
