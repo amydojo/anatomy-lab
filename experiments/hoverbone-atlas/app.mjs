@@ -32,7 +32,9 @@ import {createDirector,copyCamera,drawInvitation} from './director.mjs';
 import {createKineticDirector,createScore} from './kinetic-director.mjs';
 import {createKineticDirector as createInvitationDirector} from './invitation-director.mjs';
 import {createKineticDirector as createTrailerDirector,DURATION as TRAILER_DURATION} from './trailer-director.mjs';
+import {createKineticDirector as createAuthoredTrailer} from './authored-trailer.mjs';
 const trailerMode=new URLSearchParams(location.search).get('trailer')==='1';
+const authoredTrailer=trailerMode&&new URLSearchParams(location.search).get('edit')!=='001';
 import {chooseDeparture} from './invitation.mjs';
 import {createLocalScore} from './local-score.mjs';
 const invitationIntro=!['overture','kinetic','off'].includes(new URLSearchParams(location.search).get('intro'));
@@ -255,7 +257,7 @@ async function boot() {
         demoTrace=[];departureEvidence=null;
         demoSpin=[0,0];demoLast=[null,null];demoSeg=[0,0];
         demoDrawing=[createTrailLayer(renderer,{color:ORANGE,alpha:.78,width:.0014,lift:trailLift()}),createTrailLayer(renderer,{color:ORCHID,alpha:.78,width:.0014,lift:trailLift()})];
-        director=(trailerMode?createTrailerDirector:invitationIntro?createInvitationDirector:createKineticDirector)({T,actor,ride:copyCamera(cam),onDispose:clearDemo,getTrail:()=>demoTrace,onArrival:()=>{
+        director=(authoredTrailer?createAuthoredTrailer:trailerMode?createTrailerDirector:invitationIntro?createInvitationDirector:createKineticDirector)({T,actor,ride:copyCamera(cam),onDispose:clearDemo,getTrail:()=>demoTrace,onArrival:()=>{
           const chosen=chooseDeparture(T,spawns,demoTrace,validateSpawn);departureEvidence=chosen?{name:chosen.spawn.name,target:chosen.target,clearance:chosen.clearance,probedPoints:chosen.probedPoints}:null;
           if(!chosen)return null;
           spawn={...chosen.spawn};reset();syncWhere();acc=0;
@@ -382,7 +384,7 @@ function frame(now) {
   // presentation camera only. Restore before diagnostics and next rig update.
   const liveCam=director?.active?copyCamera(cam):null;
   if(director?.active){
-    directorFrame=director.frame(real,cam);Object.assign(cam,directorFrame.camera);
+    directorFrame=director.frame(real,cam,authoredTrailer?localScore.clock:null);Object.assign(cam,directorFrame.camera);
     $('introCopy').textContent=directorFrame.copy;$('introCopy').style.opacity=String(directorFrame.opacity??0);
     $('introVeil').style.opacity=String(directorFrame.veil||0);
     $('introPrompt').style.opacity=directorFrame.invite?'1':'0';

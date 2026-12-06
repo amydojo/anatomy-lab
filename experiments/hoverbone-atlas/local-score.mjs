@@ -12,6 +12,8 @@ export function createLocalScore(duration=DURATION,element=null){
  const set=f=>{attempt++;started=false;mediaState='loading';lastError='';audio.pause();if(url)URL.revokeObjectURL(url);file=f;url=URL.createObjectURL(f);audio.src=url;audio.load();};
  return {
   get ready(){return !!file;},get name(){return file?.name||'Local soundtrack';},get playing(){return started&&!audio.paused&&!audio.ended&&!audio.error;},
+  // An ended 48s edit still supplies its final time until the director closes.
+  get clock(){return started&&!muted&&!audio.error&&(!audio.paused||audio.ended)?Math.min(duration,audio.currentTime||0):null;},
   get diagnostics(){return {state:mediaState,time:audio.currentTime||0,duration:audio.duration,paused:audio.paused,muted:audio.muted,volume:audio.volume,rate:audio.playbackRate,readyState:audio.readyState,error:lastError};},
   async restore(){try{const f=await cached(undefined,cacheKey);if(f instanceof Blob&&!file)set(f);return !!file;}catch{return false;}},
   select(f){if(!f||!f.size||(!String(f.type||'').startsWith('audio/')&&!/\.(wav|mp3|m4a|aac|ogg|flac)$/i.test(f.name)))throw Error('Choose a nonempty audio file.');set(f);return file;},
