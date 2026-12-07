@@ -92,7 +92,7 @@ void main(){
     vec3 color = base * shade + vec3(.90, .85, .76) * (edge + .025 * key * key * key);
     if(uLightMix>0.){
       vec3 nn=normalize(vViewNormal);
-      vec3 lit=base*(.105+.20*max(dot(nn,uFixedKey),0.));
+      vec3 lit=base*(.135+.23*max(dot(nn,uFixedKey),0.));
       for(int i=0;i<4;i++){vec3 L;float w=pool(i,vView,L);if(w>.005){float nd=max(dot(nn,L),0.);lit+=base*vec3(1.,.91,.76)*w*nd*bodyShadow(i,vView)*.61;}}
       lit=lit/(1.+lit*.36);
       color=mix(color,lit,uLightMix);
@@ -152,7 +152,7 @@ void main(){
     c += afterburnLight(N, V, normalize(vec3(.78, -.25, .56)), vec3(.8, 1.05, 1.35), uColor, metal, rough);
     if(uLightMix>0.){
       vec3 lit=uColor*(.055+.06*up)+mix(vec3(.015),uColor*.20,metal)*(.3+.7*up);
-      lit+=afterburnLight(N,V,normalize(uFixedKey),vec3(.50,.56,.68),uColor,metal,rough);
+      lit+=afterburnLight(N,V,normalize(uFixedKey),vec3(.68,.73,.86),uColor,metal,rough);
       for(int i=0;i<4;i++){vec3 L;float w=pool(i,vView,L);if(w>.005)lit+=afterburnLight(N,V,L,vec3(2.6,2.3,1.9)*w,uColor,metal,rough);}
       c=mix(c,lit,uLightMix);
     }

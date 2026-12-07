@@ -2,28 +2,211 @@
 const add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),mul=(a,s)=>a.map(v=>v*s),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
 const unit=a=>mul(a,1/Math.max(1e-8,Math.hypot(...a)));
 const cache=new WeakMap();
-const cranial=[
- [[.084894,-.479244,1.084367],[.177563,-.741558,.919431],.42,2.6],
- [[.008818,-.416253,1.044450],[.229331,-.267693,1.228580],.43,3.3],
- [[-.158600,-.115213,1.040397],[.338491,.158036,1.197354],.55,3.9],
- [[-.102312,.777509,.799483],[.441514,.363601,1.074679],.65,4.4]
-];
+// Measured default DIRECTOR 96s trajectory, sampled at 2Hz in the actual browser.
+// Locations are installed once in world space; frameTime records provenance, not an animation key.
+const measured={
+  "cranium": [
+    {
+      "p": [
+        -0.091364,
+        0.741213,
+        -1.60969
+      ],
+      "q": [
+        0.06155,
+        0.532546,
+        -1.160478
+      ],
+      "r": 0.58,
+      "power": 3.1,
+      "frameTime": 1.6,
+      "scale": 3
+    },
+    {
+      "p": [
+        0.649996,
+        1.633546,
+        0.514853
+      ],
+      "q": [
+        0.236002,
+        1.178384,
+        0.401503
+      ],
+      "r": 0.7,
+      "power": 3.8,
+      "frameTime": 7.52,
+      "scale": 3
+    },
+    {
+      "p": [
+        -0.049466,
+        0.360508,
+        1.92079
+      ],
+      "q": [
+        0.045013,
+        0.051122,
+        1.385285
+      ],
+      "r": 0.7,
+      "power": 4.1,
+      "frameTime": 12.64,
+      "scale": 3
+    },
+    {
+      "p": [
+        -0.349003,
+        -1.560222,
+        0.52267
+      ],
+      "q": [
+        -0.284707,
+        -1.017051,
+        0.656368
+      ],
+      "r": 0.63,
+      "power": 3,
+      "frameTime": 17.12,
+      "scale": 3
+    }
+  ],
+  "femur": [
+    {
+      "p": [
+        -0.114918,
+        0.324768,
+        0.033791
+      ],
+      "q": [
+        -0.057617,
+        0.128084,
+        0.097375
+      ],
+      "r": 0.24,
+      "power": 3,
+      "frameTime": 45.12,
+      "scale": 1
+    },
+    {
+      "p": [
+        -0.095753,
+        0.292659,
+        0.787421
+      ],
+      "q": [
+        -0.175223,
+        0.06485,
+        0.720987
+      ],
+      "r": 0.28,
+      "power": 4,
+      "frameTime": 47.52,
+      "scale": 1
+    },
+    {
+      "p": [
+        -0.441513,
+        0.021103,
+        0.387131
+      ],
+      "q": [
+        -0.206304,
+        0.037513,
+        0.335748
+      ],
+      "r": 0.27,
+      "power": 3.4,
+      "frameTime": 54.08,
+      "scale": 1
+    },
+    {
+      "p": [
+        -0.364662,
+        -0.272686,
+        0.470611
+      ],
+      "q": [
+        -0.202034,
+        -0.097721,
+        0.545215
+      ],
+      "r": 0.28,
+      "power": 3.6,
+      "frameTime": 58.08,
+      "scale": 1
+    }
+  ],
+  "ilium": [
+    {
+      "p": [
+        -0.118198,
+        0.251793,
+        -0.007196
+      ],
+      "q": [
+        0.070801,
+        0.125976,
+        0.245384
+      ],
+      "r": 0.38,
+      "power": 3.1,
+      "frameTime": 65.12,
+      "scale": 3
+    },
+    {
+      "p": [
+        -0.277985,
+        0.24552,
+        1.194144
+      ],
+      "q": [
+        -0.079338,
+        0.03876,
+        0.899499
+      ],
+      "r": 0.46,
+      "power": 3.8,
+      "frameTime": 69.12,
+      "scale": 3
+    },
+    {
+      "p": [
+        -0.723081,
+        -0.364293,
+        1.496582
+      ],
+      "q": [
+        -0.424939,
+        -0.386161,
+        1.791689
+      ],
+      "r": 0.47,
+      "power": 4.2,
+      "frameTime": 73.12,
+      "scale": 3
+    },
+    {
+      "p": [
+        -0.054633,
+        -0.724205,
+        1.0537
+      ],
+      "q": [
+        -0.339457,
+        -0.60005,
+        1.26434
+      ],
+      "r": 0.42,
+      "power": 3.5,
+      "frameTime": 77.12,
+      "scale": 3
+    }
+  ]
+};
 export function createInstallation(T){
- const s=T.scale,lo=T.parts[0].min.map(v=>v*s),hi=T.parts[0].max.map(v=>v*s),span=sub(hi,lo),center=mul(add(lo,hi),.5);
- if(T.id==='cranium')return cranial.map(([p,q,r,power])=>({p:mul(p,s/3),q:mul(q,s/3),r:r*s/3,power}));
- const runway=T.id==='femur',axis=span[2]>=span[0]?2:0,side=axis===2?0:2;
- const fractions=runway?[.12,.37,.63,.88]:[.19,.42,.66,.85];
- return fractions.map((f,i)=>{
-  const q=center.slice();q[axis]=lo[axis]+span[axis]*f;q[side]+=span[side]*(runway?0:(i%2===0?-.13:.13));
-  const o=q.slice();o[1]=hi[1]+Math.max(.1,span[1]*.5);
-  const hit=T.world.ray(o,[0,-1,0],span[1]+Math.max(.2,span[1]));
-  if(hit)q.splice(0,3,...hit.point);else {
-   let best=Infinity;for(const part of T.parts){const P=part.positions;for(let j=0;j<P.length;j+=3){const v=[P[j]*s,P[j+1]*s,P[j+2]*s],d=(v[axis]-q[axis])**2+(v[side]-q[side])**2+.12*(hi[1]-v[1])**2;if(d<best){best=d;o.splice(0,3,...v);}}}q.splice(0,3,...o);
-  }
-  const r=Math.max(.16,span[axis]*(runway?.19:.24));
-  const p=q.slice();p[1]+=r*.88;p[side]+=r*(i%2===0?-.9:.9);p[axis]+=r*.22;
-  return {p,q,r,power:[2.7,3.4,3.0,4.0][i]};
- });
+ const records=measured[T.id];if(!records)throw Error('Unqualified lighting territory '+T.id);
+ return records.map(l=>{const s=T.scale/l.scale;return {...l,p:mul(l.p,s),q:mul(l.q,s),r:l.r*s};});
 }
 export function installation(T){let x=cache.get(T);if(!x){x=createInstallation(T);cache.set(T,x);}return x;}
 export function viewLighting(T,cam,board,mix=1){
