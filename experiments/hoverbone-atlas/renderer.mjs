@@ -8,6 +8,9 @@ import {createWorldType} from './world-type.mjs';
 // the IMPRINT viewer.
 // Nothing here writes to the plant or the rider.
 
+// CHROMATIC 002 / HYBRID — world pigment only. AFTERBURN and all energy paths remain canonical.
+// Original environment is available via ?chroma=original; no persisted settings.
+const hybrid = new URLSearchParams(globalThis.location?.search ?? '').get('chroma') !== 'original';
 const VERT = `#version 300 es
 precision highp float;
 in vec3 aPosition; in vec3 aNormal; in vec2 aUV;
@@ -90,7 +93,7 @@ void main(){
     }
     vec3 n = normalize(vViewNormal); if (n.z < 0.) n = -n;
     float key = max(0., dot(n, vec3(-.48, .64, .60))), fill = max(0., dot(n, vec3(.75, .12, .65))), rim = 1. - abs(n.z);
-    vec3 base = mix(uColor, vec3(.86, .80, .68), .28);
+    vec3 base = mix(uColor, ${hybrid?'vec3(0.815686,0.772549,0.698039)':'vec3(.86, .80, .68)'}, ${hybrid?'.78':'.28'});
     float shade = .22 + .78 * key + .12 * fill, edge = rim * rim * .17;
     vec3 color = base * shade + vec3(.90, .85, .76) * (edge + .025 * key * key * key);
     if(uLightMix>0.){
@@ -108,7 +111,12 @@ void main(){
     // (grazing angles) stay lit and nearly opaque, so the anatomy keeps its shape around the board.
     float a = uAlpha;
     if (uCutPass == 3) { a *= mix(1., .14 + .7 * rim * rim, veil); color = mix(color, vec3(.94, .89, .80) * (.62 + .38 * rim), veil * .45); }
-    outColor = vec4(mix(clamp(color, 0., 1.), vec3(.055, .06, .07), fog * .55) * a, a);
+    ${hybrid?`// A pigment-only shadow/midtone interpretation, retaining existing luminance and lighting terms.
+    float Y=dot(color,vec3(.2126,.7152,.0722));
+    vec3 pigment=mix(vec3(.654902,.705882,.654902),vec3(.768627,.686275,.690196),smoothstep(.12,.38,Y));
+    pigment=mix(pigment,vec3(.815686,.772549,.698039),smoothstep(.35,.72,Y));
+    color=mix(color,pigment*(Y/max(dot(pigment,vec3(.2126,.7152,.0722)),.001)),.45);
+    `:''}outColor = vec4(mix(clamp(color, 0., 1.), ${hybrid?'vec3(.047,.069,.060)':'vec3(.055, .06, .07)'}, fog * .55) * a, a);
     return;
   }
   if (uMode == 5) {  // AFTERBURN ghost: fresnel glass, premultiplied
@@ -283,7 +291,7 @@ export function createRenderer(canvas, { profileGpu = false } = {}) {
       const W = Math.round(view.width * dpr), H = Math.round(view.height * dpr);
       if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
       gl.viewport(0, 0, W, H);
-      gl.clearColor(background[0], background[1], background[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      if(hybrid) { const y=.2126*background[0]+.7152*background[1]+.0722*background[2]; gl.clearColor(y*.80,y*1.07,y*.92,1); } else gl.clearColor(background[0], background[1], background[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
       gl.useProgram(prog);
       gl.uniform1f(U.uFog, fog);
