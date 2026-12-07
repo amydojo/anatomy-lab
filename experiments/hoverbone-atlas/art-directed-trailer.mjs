@@ -48,7 +48,7 @@ export function createKineticDirector({T,actor,ride,onStep=()=>{},onDispose=()=>
   motion=unit(mix(motion||raw,raw,.12),raw);const f=unit(sub(motion,mul(n,dot(motion,n))),vis.f),side=unit(cross(n,f),[1,0,0]);
   const v=actor.speed(),od=actor.m.overdrive;
   let shot,desired;
-  const hero=heroPhase(t,od,launches,scene.id,faceHero&&v>.8);
+  const hero=heroPhase(Math.min(t,steps*STEP-STEP*.5),od,launches,scene.id,faceHero&&v>.8);
   // The edit is motivated by what the instrument is doing. The discharge
   // receives priority over the scheduled shot, and is never synthesized.
   // Musical edit points are derived from the supplied track's 120 BPM pulse.
@@ -74,7 +74,7 @@ export function createKineticDirector({T,actor,ride,onStep=()=>{},onDispose=()=>
    return {camera:accepted?candidate:c,shot,cut:false,actor,scene,wide:true};
   }
   if(t>=78&&t<80)return {camera:copyCamera(shown),shot:'title',cut:false,actor,scene,wide:true};
-  if(hero==='ready'||hero==='press'){shot='face-value-hero';desired={n:1.55,f:-.2,s:.45,d:.085,zoom:62,look:0};}
+  if(hero==='ready'||hero==='press'){shot='face-value-hero';desired={n:1.55,f:-.12,s:.34,d:.085,zoom:68,look:0};}
   else if(hero==='consequence'){shot='face-value-consequence';desired={n:.72,f:-.88,s:.25,d:.30,zoom:19,look:.035};}
   else if(rescueInsert){shot='nose-recovery-insert';desired={n:1.2,f:-.45,s:.35,d:.31,zoom:16,look:-.018};}
   else if((t>=16&&t<18)||(t>=80&&t<82)){shot='release-'+Math.floor(t/16);desired={n:.55,f:-.88,s:.17,d:.34,zoom:17,look:.05};}
@@ -178,7 +178,7 @@ export function createKineticDirector({T,actor,ride,onStep=()=>{},onDispose=()=>
    // camera blend only if the interpolated eye preserves the subject sightline.
    const changed=f.shot!==lastShot;
    if(changed){shown=f.camera;lastShot=f.shot;}
-   else if(f.wide)shown=f.camera;
+   else if(f.wide||f.shot==='face-value-hero')shown=f.camera;
    else{
     const c=blendCamera(shown,f.camera,1-Math.exp(-dt*17));
     shown=clear(f.scene.T.world,f.actor.board().gimbal,eyeOf(c))?c:f.camera;
