@@ -12,13 +12,13 @@ import {createWorldType} from './world-type.mjs';
 export const COLORWAYS = Object.freeze([
   {id:'original',name:'ORIGINAL',colors:['#DCC7A8','#0E0F12','#B9A78F']},
   {id:'ceremonial',name:'CEREMONIAL',colors:['#D0C5B2','#615140','#C8877F']},
-  {id:'parchment',name:'PARCHMENT',colors:['#D7C0A3','#615140','#C78C42']},
-  {id:'celadon',name:'CELADON',colors:['#A7B4A7','#0F0B06','#BCC3B3']},
-  {id:'lilac',name:'LILAC',colors:['#C4AFB0','#615140','#E191A1']},
+  {id:'parchment',name:'PARCHMENT',colors:['#D7C0A3','#615140','#D0C5B2']},
+  {id:'celadon',name:'CELADON',colors:['#A7B4A7','#7D7767','#BCC3B3']},
+  {id:'lilac',name:'LILAC',colors:['#C4AFB0','#7D7767','#D0C5B2']},
   {id:'terracotta',name:'TERRACOTTA',colors:['#CB9371','#615140','#D19A8D']},
-  {id:'vermilion',name:'VERMILION',colors:['#DC402C','#0F0B06','#C78C42']},
-  {id:'sage',name:'SAGE',colors:['#BBB38F','#615140','#BCC3B3']},
-  {id:'ink',name:'INK',colors:['#7D7767','#0F0B06','#C8AB87']}
+  {id:'vermilion',name:'VERMILION',colors:['#B14C35','#0F0B06','#DC402C']},
+  {id:'sage',name:'SAGE',colors:['#BBB38F','#7D7767','#BCC3B3']},
+  {id:'ink',name:'INK',colors:['#7D7767','#0F0B06','#9F8C75']}
 ].map(p=>Object.freeze({...p,colors:Object.freeze(p.colors)})));
 let colorway=COLORWAYS[0];
 try { const q=new URLSearchParams(globalThis.location?.search??'').get('chroma'); colorway=COLORWAYS.find(p=>p.id===q)||COLORWAYS.find(p=>p.id===localStorage.getItem('hoverbone.chromatic003'))||COLORWAYS[0]; } catch {}
@@ -48,7 +48,20 @@ export const getBoardColorway=()=>boardEdition.id;
 export function setBoardColorway(id){const p=BOARD_COLORWAYS.find(p=>p.id===id);if(!p)return false;boardEdition=p;try{localStorage.setItem('hoverbone.board004',id)}catch{}return true;}
 export function boardMaterialColor(material){return boardEdition.id==='afterburn'?material.color:(boardMaps[boardEdition.id][material.name]||material.color);}
 // The signature pairing is independent of the optional board override.
-export const SIGNATURE_BOARDS=Object.freeze({original:'afterburn',ceremonial:'ceremonial',parchment:'ivory',celadon:'celadon',lilac:'lilac',terracotta:'terracotta',vermilion:'vermilion',sage:'sage',ink:'ink'});
+// Curated as compositions, not matching paint chips: field, structure, counterpoint, accent.
+// All previous board finishes are preserved byte-for-byte.
+export const SIGNATURE_BOARDS=Object.freeze({original:'afterburn',ceremonial:'ceremonial',parchment:'ink',celadon:'terracotta',lilac:'ochre',terracotta:'celadon',vermilion:'ivory',sage:'lilac',ink:'vermilion'});
+export const SIGNATURE_NOTES=Object.freeze({
+ original:'Petrol and ignition against warm bone.',
+ ceremonial:'Ivory architecture, celadon enamel, vermilion seal.',
+ parchment:'Warm paper and black lacquer, with small gold details.',
+ celadon:'Cool mineral planes, warm terracotta enamel.',
+ lilac:'Powdered mauve against antique ochre and dark metal.',
+ terracotta:'Warm clay and coral, balanced by cool celadon.',
+ vermilion:'Oxide-red terrain, ivory enamel and restrained red hardware.',
+ sage:'Muted olive mineral field, lilac enamel and ink structure.',
+ ink:'Quiet charcoal mineral field, vermilion lacquer and gold.'
+});
 export function selectWorldSignature(id){if(!SIGNATURE_BOARDS[id]||!setColorway(id))return false;return setBoardColorway(SIGNATURE_BOARDS[id]);}
 const VERT = `#version 300 es
 precision highp float;
