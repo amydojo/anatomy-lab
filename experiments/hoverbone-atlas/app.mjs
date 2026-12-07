@@ -32,6 +32,7 @@ import { createWedgeWatch } from './wedge.mjs';
 import { SHOT_LABEL } from './diagnostics.mjs';
 import { metronome, heapMB, METRONOME_EVERY } from './perf.mjs';
 import { QUALITIES, RENDER_LIFT_LOCAL, renderingPart } from './anatomy-lod.mjs';
+import { createFilm, filmEligible } from './first-experience.mjs';
 
 const BUILD = aligned?'HOVER BONE / RESONANCE 004 / '+phaseArm:visualChoice==='classic'?'HOVER BONE / RESONANCE 001':visualChoice==='regulation'?'HOVER BONE / RESONANCE 002':'HOVER BONE / RESONANCE 003';
 const $ = (id) => document.getElementById(id);
@@ -82,7 +83,7 @@ const lift = (e) => {
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, lift);
 document.addEventListener('touchmove', (e) => { if (!e.target.closest('.sheet')) e.preventDefault(); }, { passive: false });
 document.addEventListener('gesturestart', (e) => e.preventDefault());
-addEventListener('keydown', (e) => { if (e.target.closest && e.target.closest('input')) return; keys[e.code] = true; if (['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(e.code)) { e.preventDefault(); firstTouch(); } });
+addEventListener('keydown', (e) => { if (screen === 'film') return; if (e.target.closest && e.target.closest('input')) return; keys[e.code] = true; if (['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(e.code)) { e.preventDefault(); firstTouch(); } });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 addEventListener('blur', () => {interruptRelease('blur'); for (const k in keys) keys[k] = false; for (const t of thumbs) { t.id = null; t.active = false; } });
 function readInput() {
@@ -232,6 +233,7 @@ async function boot() {
     imprint = createImprint({ app, renderer, storeReady });
     buildTerritorySheet();
     $('loader').classList.add('done');
+    $('navFilm').hidden=false;
     requestAnimationFrame(frame);
   } catch (e) { status('Unavailable · ' + e.message); console.error(e); }
 }
@@ -281,6 +283,9 @@ function frame(now) {
   // a negative frame delta is clamped to zero so the fixed-step accumulator never stalls.
   const realMs = Math.max(0, now - last), real = Math.min(0.05, realMs / 1000);
   last = now;
+  if (screen === 'film') { acc=0; requestAnimationFrame(frame); return; }
+  const eligible=filmEligible({screen,ready:!!rider,thumbs,keys,pending:recoil.pending,boost:rider?.m.overdrive.boost});
+  if ($('navFilm').disabled === eligible) $('navFilm').disabled=!eligible;
   if (screen === 'imprint') { imprint.frame(real); requestAnimationFrame(frame); return; }
   if (screen === 'ride') acc += real;
   const inp = readInput();
@@ -479,6 +484,14 @@ function hud(now) {
 }
 
 // ---------------- destinations ----------------
+const film=createFilm({
+ button:$('navFilm'),panel:$('filmPanel'),video:$('passageVideo'),close:$('filmRide'),status:$('filmStatus'),
+ source: './media/PASSAGE_004.mp4',
+ previewSource:'https://sb-2tuutnlskzvb.vercel.run/PASSAGE_004.mp4',
+ admit:()=>filmEligible({screen,ready:!!rider,thumbs,keys,pending:recoil.pending,boost:rider?.m.overdrive.boost}),
+ freeze:()=>{screen='film';acc=0;last=performance.now();},
+ resume:()=>{screen='ride';acc=0;last=performance.now();for(const k in keys)keys[k]=false;},
+});
 function go(next) {
   if (next === screen) return;
   if (screen === 'ride' && next !== 'ride') { interruptRelease('navigation'); for (const t of thumbs) { t.id = null; t.active = false; } }
