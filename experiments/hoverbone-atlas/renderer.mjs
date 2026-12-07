@@ -331,7 +331,7 @@ export function createRenderer(canvas, { profileGpu = false } = {}) {
         gl.uniform1i(U.uMode, 4);
         gl.uniform3f(U.uUp, n[0] * B[0] + n[1] * B[1] + n[2] * B[2], n[0] * B[3] + n[1] * B[4] + n[2] * B[5], n[0] * B[6] + n[1] * B[7] + n[2] * B[8]);
         afterburn.forEach((a, i) => {
-          gl.uniform1f(U.uIgnition,a.name==='IGNITION_BUTTON'?(ignition?.emission||0):0);
+          gl.uniform1f(U.uIgnition,a.name==='IGNITION_BUTTON'?(ignition?.emission||0):a.name==='GIMBAL_SPINE'?(ignition?.spill||0):0);
           gl.uniformMatrix4fv(U.uModel, false, afterburnPose.matrices[i]);
           gl.bindVertexArray(a.vao);
           for (const r of a.runs) { const mt = this.materials[r.mat]; gl.uniform3fv(U.uColor, mt.color); gl.uniform4f(U.uFactors, mt.roughness, mt.metallic, 0, 0); gl.drawArrays(gl.TRIANGLES, r.first, r.count); }

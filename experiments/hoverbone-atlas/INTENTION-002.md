@@ -1,0 +1,2 @@
+# FACE VALUE 002 / INTENTION
+Optional manual release via TERRITORY > RELEASE or ignition=manual. RESONANCE default unchanged. Manual lift retains energy; physical button invokes same existing launch authority. Stronger orange emission, readiness breathing, local spill and visible projected halo; no new energy or physics. Trailer hero inserted only at existing beat launches (16/80s) with charged lead-in and actual launch evidence; no synthetic discharge. hero=off restores previous edit. Native playtest pending.
