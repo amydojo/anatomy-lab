@@ -8,6 +8,22 @@ import {createWorldType} from './world-type.mjs';
 // the IMPRINT viewer.
 // Nothing here writes to the plant or the rider.
 
+// CHROMATIC 003: environment-only swatches; instrument and energy materials remain unchanged.
+export const COLORWAYS = Object.freeze([
+  {id:'original',name:'ORIGINAL',colors:['#DCC7A8','#0E0F12','#B9A78F']},
+  {id:'parchment',name:'PARCHMENT',colors:['#D7C0A3','#615140','#C78C42']},
+  {id:'celadon',name:'CELADON',colors:['#A7B4A7','#0F0B06','#BCC3B3']},
+  {id:'lilac',name:'LILAC',colors:['#C4AFB0','#615140','#E191A1']},
+  {id:'terracotta',name:'TERRACOTTA',colors:['#CB9371','#615140','#D19A8D']},
+  {id:'vermilion',name:'VERMILION',colors:['#DC402C','#0F0B06','#C78C42']},
+  {id:'sage',name:'SAGE',colors:['#BBB38F','#615140','#BCC3B3']},
+  {id:'ink',name:'INK',colors:['#7D7767','#0F0B06','#C8AB87']}
+].map(p=>Object.freeze({...p,colors:Object.freeze(p.colors)})));
+let colorway=COLORWAYS[0];
+try { const q=new URLSearchParams(globalThis.location?.search??'').get('chroma'); colorway=COLORWAYS.find(p=>p.id===q)||COLORWAYS.find(p=>p.id===localStorage.getItem('hoverbone.chromatic003'))||COLORWAYS[0]; } catch {}
+const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
+export const getColorway=()=>colorway.id;
+export function setColorway(id){const p=COLORWAYS.find(p=>p.id===id);if(!p)return false;colorway=p;try{localStorage.setItem('hoverbone.chromatic003',id)}catch{}return true;}
 const VERT = `#version 300 es
 precision highp float;
 in vec3 aPosition; in vec3 aNormal; in vec2 aUV;
@@ -36,6 +52,7 @@ uniform sampler2D uBase, uORM, uNormalMap, uEmission;
 uniform vec3 uBaseFactor, uEmissionFactor; uniform vec4 uFactors; uniform vec3 uUp; uniform float uFog;
 uniform highp vec4 uCut;   // sightline treatment: xyz = board point in view space, w = strength 0..1
 uniform float uLightMix,uRideLight; uniform vec4 uCinemaGrade; uniform float uIgnition; uniform highp vec4 uLampPos[4],uLampTarget[4]; uniform highp vec4 uShadowBody[3]; uniform vec3 uFixedKey;
+uniform float uChroma; uniform vec3 uPigment,uAtmosphere,uAccent;
 uniform int uCutPass;      // 0 off · 1 HOLE (hard cutaway) · 2 GHOST opaque pass · 3 GHOST translucent pass
 out vec4 outColor;
 const float PI = 3.14159265;
@@ -91,6 +108,7 @@ void main(){
     vec3 n = normalize(vViewNormal); if (n.z < 0.) n = -n;
     float key = max(0., dot(n, vec3(-.48, .64, .60))), fill = max(0., dot(n, vec3(.75, .12, .65))), rim = 1. - abs(n.z);
     vec3 base = mix(uColor, vec3(.86, .80, .68), .28);
+    if(uChroma>.5) base=mix(uPigment,uAccent,.12);
     float shade = .22 + .78 * key + .12 * fill, edge = rim * rim * .17;
     vec3 color = base * shade + vec3(.90, .85, .76) * (edge + .025 * key * key * key);
     if(uLightMix>0.){
@@ -108,7 +126,13 @@ void main(){
     // (grazing angles) stay lit and nearly opaque, so the anatomy keeps its shape around the board.
     float a = uAlpha;
     if (uCutPass == 3) { a *= mix(1., .14 + .7 * rim * rim, veil); color = mix(color, vec3(.94, .89, .80) * (.62 + .38 * rim), veil * .45); }
-    outColor = vec4(mix(clamp(color, 0., 1.), vec3(.055, .06, .07), fog * .55) * a, a);
+    // Color-only remap after the original illumination; retain the original shading structure.
+    if(uChroma>.5){
+      float Y=dot(color,vec3(.2126,.7152,.0722));
+      vec3 chroma=mix(uPigment,uAccent,smoothstep(.20,.75,Y)*.28);
+      color=mix(color,chroma*(Y/max(dot(chroma,vec3(.2126,.7152,.0722)),.001)),.65);
+    }
+    outColor = vec4(mix(clamp(color, 0., 1.), uChroma>.5?uAtmosphere:vec3(.055, .06, .07), fog * .55) * a, a);
     return;
   }
   if (uMode == 5) {  // AFTERBURN ghost: fresnel glass, premultiplied
@@ -186,7 +210,7 @@ export function createRenderer(canvas, { profileGpu = false } = {}) {
   gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(prog));
   const U = {};
-  for (const n of ['uViewport', 'uAnchorX', 'uAnchorY', 'uZoom', 'uFrameSpan', 'uDistance', 'uBasis', 'uTarget', 'uModel', 'uMode', 'uColor', 'uAlpha', 'uBase', 'uORM', 'uNormalMap', 'uEmission', 'uBaseFactor', 'uEmissionFactor', 'uFactors', 'uUp', 'uFog', 'uCut', 'uCutPass', 'uLightMix','uRideLight','uCinemaGrade','uIgnition','uLampPos[0]','uLampTarget[0]','uShadowBody[0]','uFixedKey']) U[n] = gl.getUniformLocation(prog, n);
+  for (const n of ['uViewport', 'uAnchorX', 'uAnchorY', 'uZoom', 'uFrameSpan', 'uDistance', 'uBasis', 'uTarget', 'uModel', 'uMode', 'uColor', 'uAlpha', 'uBase', 'uORM', 'uNormalMap', 'uEmission', 'uBaseFactor', 'uEmissionFactor', 'uFactors', 'uUp', 'uFog', 'uChroma', 'uPigment', 'uAtmosphere', 'uAccent', 'uCut', 'uCutPass', 'uLightMix','uRideLight','uCinemaGrade','uIgnition','uLampPos[0]','uLampTarget[0]','uShadowBody[0]','uFixedKey']) U[n] = gl.getUniformLocation(prog, n);
 
   function mesh(positions, normals, indices, uv = null) {
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
@@ -283,10 +307,15 @@ export function createRenderer(canvas, { profileGpu = false } = {}) {
       const W = Math.round(view.width * dpr), H = Math.round(view.height * dpr);
       if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
       gl.viewport(0, 0, W, H);
-      gl.clearColor(background[0], background[1], background[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      const colored=colorway.id!=='original';
+      const pigment=rgb(colorway.colors[0]), atmosphere=rgb(colorway.colors[1]), accent=rgb(colorway.colors[2]);
+      // Keep the existing intro/threshold background modulation, tint only the environment.
+      const ambient=colored?atmosphere.map(v=>v*.46*(background[1]/.06)):background;
+      gl.clearColor(ambient[0],ambient[1],ambient[2],1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
       gl.useProgram(prog);
       gl.uniform1f(U.uFog, fog);
+      gl.uniform1f(U.uChroma,colored?1:0);gl.uniform3fv(U.uPigment,pigment);gl.uniform3fv(U.uAtmosphere,ambient);gl.uniform3fv(U.uAccent,accent);
       gl.uniform1f(U.uLightMix,lighting?.mix||0);gl.uniform1f(U.uRideLight,lighting?.ride||0);gl.uniform4fv(U.uCinemaGrade,lighting?.grade||[0,0,0,0]);
       if(lighting){gl.uniform4fv(U['uLampPos[0]'],lighting.pos);gl.uniform4fv(U['uLampTarget[0]'],lighting.target);gl.uniform4fv(U['uShadowBody[0]'],lighting.shadow);gl.uniform3fv(U.uFixedKey,lighting.key);}
       gl.uniform2f(U.uViewport, view.width, view.height);
