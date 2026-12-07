@@ -8,6 +8,19 @@ import {createWorldType} from './world-type.mjs';
 // the IMPRINT viewer.
 // Nothing here writes to the plant or the rider.
 
+// CHROMATIC 001: display-only interpretation, reversible at URL ?chroma=original.
+// Source: Ceremonial Modernism / Color Study 001. No source material or plant mutation.
+const ceremonial = new URLSearchParams(globalThis.location?.search ?? '').get('chroma') !== 'original';
+const rgb = hex => [1,3,5].map(i => parseInt(hex.slice(i,i+2),16)/255);
+const linear = hex => rgb(hex).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
+const ivory=rgb('#D0C5B2'), ochre=rgb('#C78C42'), rose=rgb('#C8877F'), lilac=rgb('#C4AFB0');
+const materialColors=Object.fromEntries(Object.entries({
+  Petrol:'#A7B4A7', Obsidian:'#0F0B06', Titanium:'#C8AB87', Ignition:'#DC402C',
+  Orchid:'#C8877F', 'Dark machined alloy':'#615140', Tread:'#0F0B06'
+}).map(([name,hex])=>[name,linear(hex)]));
+const traceColor = color => !ceremonial ? color :
+  color[0]>.97 && Math.abs(color[1]-.45)<.001 && Math.abs(color[2]-.11)<.001 ? ochre :
+  color[0]>.94 && Math.abs(color[1]-.12)<.001 && Math.abs(color[2]-.54)<.001 ? rose : color;
 const VERT = `#version 300 es
 precision highp float;
 in vec3 aPosition; in vec3 aNormal; in vec2 aUV;
@@ -90,7 +103,7 @@ void main(){
     }
     vec3 n = normalize(vViewNormal); if (n.z < 0.) n = -n;
     float key = max(0., dot(n, vec3(-.48, .64, .60))), fill = max(0., dot(n, vec3(.75, .12, .65))), rim = 1. - abs(n.z);
-    vec3 base = mix(uColor, vec3(.86, .80, .68), .28);
+    vec3 base = mix(uColor, ${ceremonial?'vec3(.815686,.772549,.698039)':'vec3(.86, .80, .68)'}, .28);
     float shade = .22 + .78 * key + .12 * fill, edge = rim * rim * .17;
     vec3 color = base * shade + vec3(.90, .85, .76) * (edge + .025 * key * key * key);
     if(uLightMix>0.){
@@ -164,7 +177,7 @@ void main(){
       if(uCinemaGrade.z>0.)lit+=afterburnLight(N,V,normalize(-uFixedKey),vec3(.72,.80,.94)*uCinemaGrade.z*3.,uColor,metal,rough);
       c=mix(c,lit,uLightMix);
     }
-    c+=vec3(1.,.31,.045)*uIgnition;
+    c+=${ceremonial?'vec3(1.,.065,.035)':'vec3(1.,.31,.045)'}*uIgnition;
     c = c / (1. + c * .45);
     outColor = vec4(pow(max(c, 0.), vec3(1. / 2.2)), 1.);
     return;
@@ -301,7 +314,7 @@ export function createRenderer(canvas, { profileGpu = false } = {}) {
       const ghostCut = !!(cut && cut.strength > 0 && cut.style === 'ghost');
       gl.uniform1i(U.uCutPass, cut && cut.strength > 0 ? (ghostCut ? 2 : 1) : 0);
       // anatomy (opaque), through the territory's scale matrix
-      const drawBones = () => { gl.uniformMatrix4fv(U.uModel, false, boneModel); gl.uniform1i(U.uMode, 0); gl.uniform1f(U.uAlpha, boneAlpha); for (const b of bones) { gl.uniform3fv(U.uColor, b.color); gl.bindVertexArray(b.m.vao); gl.drawElements(gl.TRIANGLES, b.m.count, b.m.type, 0); } };
+      const drawBones = () => { gl.uniformMatrix4fv(U.uModel, false, boneModel); gl.uniform1i(U.uMode, 0); gl.uniform1f(U.uAlpha, boneAlpha); for (const b of bones) { gl.uniform3fv(U.uColor, ceremonial ? ivory : b.color); gl.bindVertexArray(b.m.vao); gl.drawElements(gl.TRIANGLES, b.m.count, b.m.type, 0); } };
       let tA = 0;
       if (profileGpu) { gl.finish(); tA = performance.now(); }
       if (boneAlpha >= 1) drawBones();
@@ -334,7 +347,7 @@ export function createRenderer(canvas, { profileGpu = false } = {}) {
           gl.uniform1f(U.uIgnition,a.name==='IGNITION_BUTTON'?(ignition?.emission||0):a.name==='GIMBAL_SPINE'?(ignition?.spill||0):0);
           gl.uniformMatrix4fv(U.uModel, false, afterburnPose.matrices[i]);
           gl.bindVertexArray(a.vao);
-          for (const r of a.runs) { const mt = this.materials[r.mat]; gl.uniform3fv(U.uColor, mt.color); gl.uniform4f(U.uFactors, mt.roughness, mt.metallic, 0, 0); gl.drawArrays(gl.TRIANGLES, r.first, r.count); }
+          for (const r of a.runs) { const mt = this.materials[r.mat]; gl.uniform3fv(U.uColor, ceremonial ? (materialColors[mt.name] || mt.color) : mt.color); gl.uniform4f(U.uFactors, mt.roughness, mt.metallic, 0, 0); gl.drawArrays(gl.TRIANGLES, r.first, r.count); }
         });
       }
       // magnetic contact regions, tracks, caster trails, contact shade (premultiplied alpha, colour per run)
@@ -342,13 +355,13 @@ export function createRenderer(canvas, { profileGpu = false } = {}) {
       gl.uniformMatrix4fv(U.uModel, false, IDENT); gl.uniform1i(U.uMode, 3);
       if (glow.count) {
         gl.bindVertexArray(glow.vao);
-        for (const run of glowColorRuns) { gl.uniform3fv(U.uColor, run.color); gl.uniform1f(U.uAlpha, run.alpha); gl.drawArrays(gl.TRIANGLES, run.first, run.count); }
+        for (const run of glowColorRuns) { gl.uniform3fv(U.uColor, traceColor(run.color)); gl.uniform1f(U.uAlpha, run.alpha); gl.drawArrays(gl.TRIANGLES, run.first, run.count); }
       }
       // persistent ride drawings (static chunks)
-      for (const t of trails) { if (!t.chunk || !t.chunk.count) continue; gl.uniform3fv(U.uColor, t.color); gl.uniform1f(U.uAlpha, t.alpha); gl.bindVertexArray(t.chunk.vao); gl.drawArrays(gl.TRIANGLES, 0, t.chunk.count); }
+      for (const t of trails) { if (!t.chunk || !t.chunk.count) continue; gl.uniform3fv(U.uColor, traceColor(t.color)); gl.uniform1f(U.uAlpha, t.alpha); gl.bindVertexArray(t.chunk.vao); gl.drawArrays(gl.TRIANGLES, 0, t.chunk.count); }
       // AFTERBURN ghost (read-only playback)
       if (ghostPose && afterburn.length) {
-        gl.uniform1i(U.uMode, 5); gl.uniform3f(U.uColor, .98, .45, .11); gl.uniform1f(U.uAlpha, ghostAlpha);
+        gl.uniform1i(U.uMode, 5); if(ceremonial) gl.uniform3fv(U.uColor, lilac); else gl.uniform3f(U.uColor, .98, .45, .11); gl.uniform1f(U.uAlpha, ghostAlpha);
         afterburn.forEach((a, i) => { gl.uniformMatrix4fv(U.uModel, false, ghostPose.matrices[i]); gl.bindVertexArray(a.vao); for (const r of a.runs) gl.drawArrays(gl.TRIANGLES, r.first, r.count); });
       }
       // GHOST sightline: the veiled bone, translucent over the board (no depth writes)
