@@ -48,7 +48,8 @@ import {createKineticDirector as createFullTrailer,DURATION as FULL_TRAILER_DURA
 import {createKineticDirector as createThresholdTrailer} from './threshold-trailer.mjs';
 const trailerParam=new URLSearchParams(location.search).get('trailer');
 const fullTrailer=trailerParam==='full';
-import {viewLighting,installation,lightingProfile} from './overture-lighting.mjs';
+import {viewLighting,installation,lightingProfile,cinematicGrade} from './overture-lighting.mjs';
+const continuityGrade=new URLSearchParams(location.search).get('grade')!=='006';
 let canonLighting=new URLSearchParams(location.search).get('light')!=='original';
 let presentedLighting=null;
 const thresholdTrailer=fullTrailer&&new URLSearchParams(location.search).get('ending')!=='003';
@@ -554,7 +555,7 @@ function draw(now) {
   renderer.frame(cam, { width: W, height: H }, {
     models: afterburn ? null : vehicleModels(b), afterburnPose: afterburn ? afterburnPose(actor, renderT.world, poseSpin, tension) : null,
     ghostPose, tension, glowColorRuns: runs, trails, boneModel: boneModel(renderT.scale),
-    lighting:presentedLighting?viewLighting(renderT,cam,b,presentedLighting.mix,presentedLighting.ride):null,
+    lighting:presentedLighting?{...viewLighting(renderT,cam,b,presentedLighting.mix,presentedLighting.ride),grade:performing&&directorFrame?.mode==='overture'?cinematicGrade(director?.elapsed,presentedLighting.ride,continuityGrade):[0,0,0,0]}:null,
     typography:thresholdTrailer&&!spatialType&&directorFrame?.copy?{text:directorFrame.copy,opacity:directorFrame.opacity??1,y:directorFrame.invite?-.62:-.60,behind:directorFrame.copy.startsWith("You've")}:null,
     worldTypography:spatialType&&directorFrame?.mode==='overture'?spatialTitles.frame(director.elapsed,cam,renderT.world,{arrivalCamera:directorFrame.arrivalCamera}):null,
     cut: performing?(directorFrame.cut?{point:actor.visual().p,strength:.9,style:'ghost'}:null):cutaway > 0 && (!directorFrame||directorFrame.invite||directorFrame.mode==='handoff') ? { point: rider.visual().p, strength: cutaway, style: shotMode === 'B' ? 'ghost' : 'hole' } : null,

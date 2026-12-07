@@ -227,3 +227,15 @@ export function lightingProfile({enabled,screen,performing,mode,fullTrailer,thre
  if(mode==='overture'||mode==='handoff')return null;
  return {mix:.62,ride:1};
 }
+
+// CONTINUITY 007: fixed studio bounce/rim intensity is graded by editorial phrase,
+// never by performer location or camera tracking. No new fixtures or shadow maps.
+const smooth=(a,b,t)=>{const x=Math.max(0,Math.min(1,(t-a)/(b-a)));return x*x*(3-2*x);};
+const phrase=(t,a,b,c,d)=>smooth(a,b,t)*(1-smooth(c,d,t));
+export function cinematicGrade(t,ride=0,enabled=true){
+ if(!enabled||!Number.isFinite(t))return [0,0,0,0];
+ const w=Math.max(phrase(t,9,10.5,15.5,16.5),phrase(t,35,36,43.2,44),phrase(t,47,48,49.5,50.5),phrase(t,59,60,63.4,64),phrase(t,67,68,69.5,70.5),phrase(t,73,74,77,78),phrase(t,88,89,94,96));
+ const finale=phrase(t,79.5,80.5,89,92);
+ const k=1-Math.max(0,Math.min(1,ride));
+ return [k*(.065+.16*w+.115*finale),k*(.12+.13*w+.18*finale),k*(.12+.17*finale+.09*w),k*.65];
+}
