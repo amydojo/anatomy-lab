@@ -167,8 +167,8 @@ export function createKineticDirector({T,actor,ride,onStep=()=>{},onDispose=()=>
     if(elapsed>=DURATION&&steps>=targetSteps){
      portalWait+=dt;
      if(p.ready||portalWait>=1.5){
-      adopted=true;arrival=onAdopt(actor,close,probeAhead(T,actor,getTrail()),{wide:portal.wide,blocked:portal.blocked,fallback:!p.ready})||{fallback:!p.ready};
-      mode='invitation';dispose();return {camera:copyCamera(close),veil:p.ready?0:1,copy:'Now explore it.',opacity:1,invite:true,mode,threshold:1};
+      arrival=onAdopt(actor,close,probeAhead(T,actor,getTrail()),{wide:portal.wide,blocked:portal.blocked,fallback:!p.ready})||{fallback:!p.ready};adopted=arrival.adopted!==false;
+      mode='invitation';dispose();return {camera:copyCamera(arrival.camera||close),veil:arrival.fallback?1:0,copy:'Now explore it.',opacity:1,invite:true,mode,threshold:1};
      }
     }
     shown=p.camera;return {camera:copyCamera(shown),shot:'threshold',actor,scene:primary,wide:true,cut:p.cut,veil:0,copy:elapsed>=92.5?'Now explore it.':'',opacity:smooth((elapsed-92.5)/1.5),invite:false,mode,threshold:smooth((elapsed-91)/5),arrivalCamera:copyCamera(close)};
