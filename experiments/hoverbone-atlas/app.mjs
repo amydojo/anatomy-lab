@@ -2,7 +2,7 @@ import {createSpatialTitles} from './spatial-titles.mjs';
 import {createHorizonTitles} from './horizon-titles.mjs';
 import {createComposedTitles} from './composed-titles.mjs';
 import {createArtDirectedTitles} from './art-directed-titles.mjs';
-import {createKineticDirector as createArtDirectedTrailer} from './art-directed-trailer.mjs';
+import {createKineticDirector as createArtDirectedTrailer,noseInput} from './art-directed-trailer.mjs';
 import {createKineticDirector as createKineticScoreTrailer} from './kinetic-score-trailer.mjs';
 import {createKineticDirector as createTakeTrailer} from './take-gated-trailer.mjs';
 import {rehearseTakes} from './take-gate.mjs';
@@ -57,6 +57,7 @@ const composedType=horizonType&&new URLSearchParams(location.search).get('type')
 const artDirected=composedType&&new URLSearchParams(location.search).get('type')!=='006';
 const kineticScore=artDirected&&new URLSearchParams(location.search).get('score')==='kinetic';
 const takeSafety=kineticScore&&new URLSearchParams(location.search).get('take')!=='001';
+const noseRescue=artDirected&&!kineticScore&&new URLSearchParams(location.search).get('nose')!=='original';
 const spatialTitles=artDirected?createArtDirectedTitles():composedType?createComposedTitles():horizonType?createHorizonTitles():createSpatialTitles();
 const reviewParam=new URLSearchParams(location.search).get('review');
 const reviewAt=composedType&&reviewParam!==null&&Number.isFinite(Number(reviewParam))?Math.max(0,Math.min(95.7,Number(reviewParam))):null;
@@ -316,8 +317,9 @@ async function boot() {
         demoSpin=[0,0];demoLast=[null,null];demoSeg=[0,0];
         demoDrawing=[createTrailLayer(renderer,{color:ORANGE,alpha:.78,width:.0014,lift:trailLift()}),createTrailLayer(renderer,{color:ORCHID,alpha:.78,width:.0014,lift:trailLift()})];
         if(takeSafety){const loader=$('loader');loader.classList.remove('done');loader.classList.add('veil');status('Rehearsing cranial takes');takeBanks.cranium=await prepareTakes(T,spawns.filter(s=>s.spawn!==demoSpawn).concat(spawns.filter(s=>s.spawn===demoSpawn)),4);if(reviewAt===null||reviewAt>=88){status('Qualifying arrival takes');takeBanks.arrival=await prepareTakes(T,spawns.filter(s=>s.name==='VERTEX'||s.name==='PARIETAL').concat(spawns.filter(s=>s.name!=='VERTEX'&&s.name!=='PARIETAL')),84,true);}}
+        if(noseRescue&&(reviewAt===null||reviewAt>=39.5)){status('Rehearsing cranial continuation');takeBanks.nose=await rehearseTakes({candidates:spawns.filter(s=>['VERTEX','PARIETAL','FRONTAL'].includes(s.name)),make:s=>createResonantRider({world:T.world,surface:T.surface,spawn:s}),input:noseInput,at:40,limit:3,yieldWork:trialYield});}
         if(fullTrailer&&(reviewAt===null||reviewAt>=44))fullScenes=await prepareTrailerScenes();
-        director=(takeSafety?createTakeTrailer:kineticScore?createKineticScoreTrailer:artDirected?createArtDirectedTrailer:composedType?createComposedTrailer:horizonType?createHorizonTrailer:thresholdTrailer?createThresholdTrailer:fullTrailer?createFullTrailer:authoredTrailer?createAuthoredTrailer:trailerMode?createTrailerDirector:invitationIntro?createInvitationDirector:createKineticDirector)({T,actor,scenes:fullScenes,ride:copyCamera(cam),onDispose:clearDemo,getTrail:()=>demoTrace,spatialType,takeBanks,getFallbackActor:()=>rider,
+        director=(takeSafety?createTakeTrailer:kineticScore?createKineticScoreTrailer:artDirected?createArtDirectedTrailer:composedType?createComposedTrailer:horizonType?createHorizonTrailer:thresholdTrailer?createThresholdTrailer:fullTrailer?createFullTrailer:authoredTrailer?createAuthoredTrailer:trailerMode?createTrailerDirector:invitationIntro?createInvitationDirector:createKineticDirector)({T,actor,scenes:fullScenes,ride:copyCamera(cam),onDispose:clearDemo,getTrail:()=>demoTrace,spatialType,takeBanks,noseRescue,noseBank:takeBanks.nose?.takes||[],getFallbackActor:()=>rider,
           onTake:(scene,t,take)=>{if(scene.id==='cranium'){demoLast=[null,null];demoSeg=demoSeg.map(x=>x+1);demoSpin=[0,0];portalRig=null;portalActor=null;}else scene.onCut?.();},
           getLiveCamera:(a,dt,live)=>{
             if(!portalRig||(takeSafety&&portalActor!==a)){portalActor=a;portalRig=globalThis.BodyMarrowSurface.rig(a.visual(),T.world);portalRig.setMode(CAMERAS[cameraIndex].mode);portalContinuity=createContinuity(T.world,{coupled:shotMode==='B'?1:0});portalCam=copyCamera(live);}

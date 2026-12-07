@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {noseInput,scoreInput} from './art-directed-trailer.mjs';
+test('only the 39.5–43.5s authored hold changes',()=>{for(let i=0;i<23040;i++){const t=i/240;if(t<39.5||t>=43.5)assert.deepEqual(noseInput(t,false),scoreInput(t,false));assert.deepEqual(noseInput(t,true),scoreInput(t,true));}assert.ok(noseInput(42,false).every(x=>x.engaged));assert.ok(noseInput(42.13,false).every(x=>Math.abs(x.u)<=.72));});

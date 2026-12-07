@@ -4,6 +4,7 @@ import {copyCamera,eyeOf,boundsOf,blendCamera} from './director.mjs';
 import {fitReveal,sampleBounds} from './invitation.mjs';
 import {createThreshold,probeAhead} from './threshold.mjs';
 import {createRehearsal} from './rehearsal.mjs';
+import {createTakeGate} from './take-gate.mjs';
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const smooth=x=>{x=clamp(x);return x*x*(3-2*x);};
 const add=(a,b)=>a.map((x,i)=>x+b[i]),sub=(a,b)=>a.map((x,i)=>x-b[i]),mul=(a,s)=>a.map(x=>x*s),dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -22,14 +23,17 @@ export function scoreInput(t,boost){
  const phase=4*Math.PI*t,bias=(t>=64&&t<76?.19:.12)*Math.sin(2*Math.PI*t/4);
  return [{engaged:true,u:clamp(gain*Math.sin(phase)+bias,-1,1)},{engaged:true,u:clamp(gain*Math.sin(phase+2*Math.PI/3)+bias,-1,1)}];
 }
+// Preserve the musical hold as a camera hold, not an instruction to stop the performer.
+export function noseInput(t,boost){if(boost||t<39.5||t>=43.5)return scoreInput(t,boost);const u=smooth((t-39.5)/.35),v=smooth((43.5-t)/.35),g=.72*Math.min(u,v),p=4*Math.PI*t;return [{engaged:true,u:g*Math.sin(p)},{engaged:true,u:g*Math.sin(p+2*Math.PI/3)}];}
 function camera(eye,target,up,zoom,live,anchorY=.5){
  const back=unit(sub(eye,target)),right=unit(cross(up,back),unit(cross([0,0,1],back),[1,0,0])),vertical=unit(cross(back,right));
  return {...live,target:{x:target[0],y:target[1],z:target[2]},marrowBasis:[...right,...vertical,...back],marrowDistance:Math.max(.015,len(sub(eye,target))),zoom,anchorX:.5,anchorY};
 }
 function clear(world,p,e){const d=sub(e,p),L=len(d);return L>.004&&!world.ray(p,mul(d,1/L),Math.max(0,L-.002));}
-export function createKineticDirector({T,actor,ride,onStep=()=>{},onDispose=()=>{},onArrival=()=>null,getTrail=()=>[],scenes={},getLiveCamera=()=>ride,onAdopt=()=>{},spatialType=false}){
+export function createKineticDirector({T,actor,ride,onStep=()=>{},onDispose=()=>{},onArrival=()=>null,getTrail=()=>[],scenes={},getLiveCamera=()=>ride,onAdopt=()=>{},spatialType=false,noseRescue=false,noseBank=[],onTake=()=>{}}){
  const primary={id:'cranium',T,actor,getTrail,onStep},sceneFor=t=>scenes[sceneId(t)]||primary;
  const sceneVertices=new Map();let reveal=null,revealSize='',arrival=null,shownScene=null,portal=null,portalWait=0,adopted=false,settle=0;
+ const noseGate=createTakeGate(),noseCuts=[];let noseInsertUntil=-1;
  const sceneSteps={cranium:0,femur:0,ilium:0},launches=[];const attempted=new Set(),rehearsals=new Map();
  const monitor=scene=>{if(!rehearsals.has(scene))rehearsals.set(scene,createRehearsal());return rehearsals.get(scene);};
  let elapsed=0,mode='overture',steps=0,maxLag=0,lateFrames=0,launchAttempted=false,launched=false,launchTime=null,peak=0,launchPeak=0,launchSpeed=0,delivered=0,lastShot='',shown=copyCamera(ride),motion=null,fade=0,disposed=false,lastSafe=null,blockedShots=0;
@@ -48,7 +52,8 @@ export function createKineticDirector({T,actor,ride,onStep=()=>{},onDispose=()=>
   // Phrase-scale cuts, not a metronomic slideshow. Start the close-ups on
   // downbeats, hold the recognition, then accelerate the edit in the drop.
   const cover=monitor(scene).stalled&&t<88&&!(t>=10&&t<18)&&!(t>=80&&t<82);
-  const wide=cover||(t>=10&&t<16)||(t>=28&&t<30)||(t>=36&&t<44)||(t>=48&&t<50)||(t>=60&&t<64)||(t>=68&&t<70)||(t>=74&&t<78)||(t>=90&&t<94);
+  const rescueInsert=noseRescue&&t<noseInsertUntil;
+  const wide=!rescueInsert&&(cover||(t>=10&&t<16)||(t>=28&&t<30)||(t>=36&&t<44)||(t>=48&&t<50)||(t>=60&&t<64)||(t>=68&&t<70)||(t>=74&&t<78)||(t>=90&&t<94));
   if(wide){
    shot=cover?'trace-recovery':t<16?'anatomical-reveal':t<30?'imprint':t<44?'cranial-scale':t<50?'runway-reveal':t<64?'runway-scale':t<70?'bowl-reveal':t<78?'bowl-scale':'final-imprint';
    const size=scene.id+':'+live.width+'x'+live.height+':'+shot;
@@ -65,7 +70,8 @@ export function createKineticDirector({T,actor,ride,onStep=()=>{},onDispose=()=>
    return {camera:accepted?candidate:c,shot,cut:false,actor,scene,wide:true};
   }
   if(t>=78&&t<80)return {camera:copyCamera(shown),shot:'title',cut:false,actor,scene,wide:true};
-  if((t>=16&&t<18)||(t>=80&&t<82)){shot='release-'+Math.floor(t/16);desired={n:.55,f:-.88,s:.17,d:.34,zoom:17,look:.05};}
+  if(rescueInsert){shot='nose-recovery-insert';desired={n:1.2,f:-.45,s:.35,d:.31,zoom:16,look:-.018};}
+  else if((t>=16&&t<18)||(t>=80&&t<82)){shot='release-'+Math.floor(t/16);desired={n:.55,f:-.88,s:.17,d:.34,zoom:17,look:.05};}
   else if(t<1){shot='caster-detail';desired={n:.45,f:-.22,s:.86,d:.10,zoom:57,look:.004};}
   else if(t<2){shot='articulation';desired={n:.85,f:.15,s:.62,d:.14,zoom:40,look:.01};}
   else if(t<4){shot='lateral';desired={n:.40,f:-.25,s:.91,d:.24,zoom:23,look:.025};}
@@ -112,7 +118,7 @@ export function createKineticDirector({T,actor,ride,onStep=()=>{},onDispose=()=>
  };
  const api={
   get active(){return mode!=='ride';},get mode(){return mode;},get elapsed(){return elapsed;},
-  get qualification(){return {source:'scripted real-physics performer',steps,ridden:actor.stats.ridden,peak,launchTime,launchSpeed,launchPeak,delivered,blockedShots,held:actor.stats.held,maxLag,lateFrames,simulationTime:steps*STEP,editTime:elapsed,sceneSteps:{...sceneSteps},launches:launches.slice(),availableScenes:['cranium',...Object.keys(scenes)],rehearsal:[...rehearsals].map(([scene,m])=>({scene:scene.id,...m.report})),reveal:reveal?{visible:reveal.seen,anterior:reveal.frontSeen,samples:reveal.sampleCount}:null,arrival};},
+  get qualification(){return {source:'scripted real-physics performer',steps,ridden:actor.stats.ridden,peak,launchTime,launchSpeed,launchPeak,delivered,blockedShots,held:actor.stats.held,maxLag,lateFrames,simulationTime:steps*STEP,editTime:elapsed,sceneSteps:{...sceneSteps},launches:launches.slice(),availableScenes:['cranium',...Object.keys(scenes)],noseRescue:{enabled:noseRescue,cuts:noseCuts.slice(),gate:noseGate.report,reserves:noseBank.length},rehearsal:[...rehearsals].map(([scene,m])=>({scene:scene.id,...m.report})),reveal:reveal?{visible:reveal.seen,anterior:reveal.frontSeen,samples:reveal.sampleCount}:null,arrival};},
   touch(){if(mode==='ride'||mode==='handoff')return;if(mode==='invitation'){mode='ride';dispose();return;}mode='handoff';fade=0;dispose();},
   close(){mode='ride';dispose();},
   frame(dt,live,mediaTime=null){
@@ -132,11 +138,18 @@ export function createKineticDirector({T,actor,ride,onStep=()=>{},onDispose=()=>
    // do not teleport the actor to conceal a slow device.
    let budget=48;
    while(steps<targetSteps&&budget-->0){
-    const t=steps*STEP,scene=sceneFor(t),a=scene.actor,od=a.m.overdrive;
+    const t=steps*STEP,scene=sceneFor(t);
+    if(noseRescue&&scene===primary&&t>=39.5&&t<43.5&&steps%120===0&&noseGate.stalled&&noseBank.length){
+     const take=noseBank.shift();scene.actor=actor=take.actor;noseGate.reset(t,actor);rehearsals.delete(scene);noseCuts.push({t,name:take.name,evidence:take.evidence});noseInsertUntil=t+1;lastShot='';motion=null;reveal=null;onTake(scene,t,take);
+    }
+    const a=scene.actor,od=a.m.overdrive;
     for(const beat of [16,80])if(!attempted.has(beat)&&steps>=Math.round(beat/STEP)){
       attempted.add(beat);if(od.stored>=400&&a.speed()>.8&&a.launch({fraction:1,powerScale:1})){launches.push({t,scene:scene.id,speed:a.speed()});launched=true;launchTime=t;launchSpeed=a.speed();}
     }
-    a.step(monitor(scene).input(t,a,scoreInput(t,od.boost)),STEP);steps++;sceneSteps[scene.id]=(sceneSteps[scene.id]||0)+1;
+    const input=noseRescue?noseInput(t,od.boost):scoreInput(t,od.boost);
+    a.step(monitor(scene).input(t,a,input),STEP);
+    if(noseRescue&&scene===primary&&t>=37.5&&t<43.5)noseGate.observe(t,a,input.some(x=>x.engaged));
+    steps++;sceneSteps[scene.id]=(sceneSteps[scene.id]||0)+1;
     peak=Math.max(peak,a.speed());if(od.boost)launchPeak=Math.max(launchPeak,a.speed());delivered=od.delivered;
     scene.onStep(a,STEP,steps);
    }
