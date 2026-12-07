@@ -27,7 +27,7 @@ const regulated=visualChoice!=='classic';
 const aligned=visualChoice!=='classic'&&visualChoice!=='regulation'&&visualChoice!=='receptivity';
 const regulatedVisual=visualChoice==='regulation'?regulation002:aligned?alignment004:receptivity003;
 const {createResonance,resetResonance,advanceResonance,drawResonance}=regulated?regulatedVisual:classicVisual;
-import { createRenderer, frameMatrix } from './renderer.mjs';
+import { createRenderer, frameMatrix, COLORWAYS, getColorway, setColorway } from './renderer.mjs';
 import { linkEnergy, DEG } from '../caster/plant.mjs';
 import { MATERIALS } from '../caster/afterburn.mjs';
 import { afterburnPose, advanceSpin, rigFor } from '../hoverbone-afterburn/afterburn-pose.mjs';
@@ -694,6 +694,23 @@ $('navRide').onclick = () => go('ride');
 $('territoryClose').onclick = () => go('ride');
 function syncLight(){const b=$('lightBtn');b.textContent=canonLighting?'LIGHT · CANON':'LIGHT · ORIGINAL';b.classList.toggle('on',canonLighting);b.setAttribute('aria-pressed',String(canonLighting));}
 $('lightBtn').onclick=()=>{canonLighting=!canonLighting;syncLight();};syncLight();
+// Palette choice is live presentation only; no ride reset or lighting change.
+const chromaPanel=document.createElement('section');
+chromaPanel.setAttribute('aria-label','World colorway');
+chromaPanel.innerHTML='<h3>COLORWAY</h3><p class="note">World pigment only. AFTERBURN stays original. Changes apply immediately.</p>';
+const chromaGrid=document.createElement('div');
+chromaGrid.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 18px';
+const chromaButtons=COLORWAYS.map(p=>{
+  const b=document.createElement('button');b.type='button';
+  b.style.cssText='border-radius:9px;padding:10px;display:flex;flex-direction:column;gap:8px;align-items:stretch;text-align:left;min-height:56px;touch-action:manipulation';
+  const swatches=document.createElement('span');swatches.style.cssText='display:flex;gap:2px;height:16px;overflow:hidden;border-radius:3px';
+  for(const hex of p.colors){const chip=document.createElement('span');chip.style.cssText='flex:1;background:'+hex;swatches.append(chip);}
+  const name=document.createElement('span');name.textContent=p.name;b.append(swatches,name);
+  b.onclick=()=>{if(setColorway(p.id))syncChroma();};
+  chromaGrid.append(b);return [p,b];
+});
+function syncChroma(){for(const [p,b] of chromaButtons){const active=getColorway()===p.id;b.classList.toggle('on',active);b.setAttribute('aria-pressed',String(active));}}
+chromaPanel.append(chromaGrid);$('lightBtn').closest('.toggles').after(chromaPanel);syncChroma();
 function syncIgnition(){const b=$('ignitionModeBtn');b.textContent=ignitionMode==='manual'?'RELEASE · IGNITION':'RELEASE · RESONANCE';b.setAttribute('aria-pressed',String(ignitionMode==='manual'));b.classList.toggle('on',ignitionMode==='manual');b.disabled=!faceEnabled;}
 $('ignitionModeBtn').onclick=()=>{ignitionMode=ignitionMode==='manual'?'resonance':'manual';cancelRecoil(recoil);resetResonance(resonance);ignition.reset();syncIgnition();};syncIgnition();
 // Camera presentation A/B: A = rotation-bounded orientation + HOLE (33096b8) · B = coupled shot + GHOST.
