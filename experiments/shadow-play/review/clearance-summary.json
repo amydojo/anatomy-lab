@@ -1,0 +1,50 @@
+{
+  "source": {
+    "spawn": "FRONTAL",
+    "v": 1,
+    "launch": true,
+    "held": 0,
+    "pinned": 0,
+    "rejected": 0,
+    "travel": 33.6175031084976,
+    "stalls": 0,
+    "support": 1,
+    "peak": 5.8934245688679425,
+    "phase": 0.01633333333333269,
+    "ok": true
+  },
+  "light": {
+    "position": [
+      -0.008947313809741286,
+      -0.4812395846253879,
+      1.00638320111036
+    ],
+    "target": [
+      0.19934128193318404,
+      -0.3651716342067389,
+      1.2138153388543804
+    ],
+    "fixed": true
+  },
+  "samples": 480,
+  "supportPlaneAU": {
+    "min": -0.00043158822571602525,
+    "median": -0.00001256610300791127,
+    "p95": 0.000017215109883693186,
+    "max": 0.0001025067619375
+  },
+  "nearestSupportVertexAU": {
+    "min": 0.0008979834199028394,
+    "median": 0.0011309637879765306,
+    "p95": 0.0013135926652891295,
+    "max": 0.001495440434261743
+  },
+  "meshRayClearanceAU": {
+    "min": -0.00022489586892025792,
+    "median": -0.000012295356122030143,
+    "p95": 0.000016447209208805824,
+    "max": 0.00004132992794335377
+  },
+  "rayHits": 480,
+  "method": "Lowest transformed wheel vertex relative to support plane; ray along support normal from vertex + .08 au. Signed result is ray distance minus .08 au; not full swept triangle collision."
+}

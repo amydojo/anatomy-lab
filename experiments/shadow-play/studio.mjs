@@ -1,0 +1,34 @@
+import * as THREE from 'three';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {loadStage} from '../virtuosity-004/capture.mjs';
+import {vertexNormals} from '../hoverbone-atlas/terrain-intel.mjs';
+import {rigFor} from '../hoverbone-afterburn/afterburn-pose.mjs';
+import {presetParams} from '../caster/plant.mjs';
+import {MATERIALS} from '../caster/afterburn.mjs';
+import {ribbonStrip} from '../hoverbone-atlas/drawing.mjs';
+const {T}=await loadStage(async p=>(await fetch(p)).arrayBuffer()),take=await(await fetch('../virtuosity-004/take.json')).json(),plan=await(await fetch('../virtuosity-004/camera-plan.json')).json();
+if(!take.report.ok||take.identity.digest!==T.identity.digest)throw Error('capture mismatch');
+const W=390,H=720,v=x=>new THREE.Vector3(...x),f=take.frames[225],p=v(f.board.gimbal),normal=v(f.visual.n).normalize(),forward=v(f.visual.f).normalize(),side=new THREE.Vector3().crossVectors(normal,forward).normalize();
+const renderer=new THREE.WebGLRenderer({canvas:document.querySelector('canvas'),antialias:true,preserveDrawingBuffer:true});
+renderer.setSize(W,H,false);renderer.setPixelRatio(1);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.92;renderer.outputColorSpace=THREE.SRGBColorSpace;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x08090c);
+const env=new RoomEnvironment(),pmrem=new THREE.PMREMGenerator(renderer);scene.environment=pmrem.fromScene(env,.04).texture;env.dispose();scene.environmentIntensity=.30;
+const camera=new THREE.PerspectiveCamera(40,W/H,.004,20);
+const boneMat=new THREE.MeshStandardMaterial({color:0xc6bca8,roughness:.82,metalness:0,side:THREE.DoubleSide,envMapIntensity:.12});
+boneMat.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vMineral;').replace('#include <begin_vertex>','#include <begin_vertex>\nvMineral=(modelMatrix*vec4(position,1.)).xyz;');s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vMineral;').replace('#include <color_fragment>','#include <color_fragment>\nfloat grain=sin(dot(vMineral,vec3(1670.,733.,1079.)))*sin(dot(vMineral,vec3(801.,1277.,1597.))); diffuseColor.rgb*=1.+grain*.045;');};
+for(const part of T.parts){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(part.positions),3));g.setAttribute('normal',new THREE.BufferAttribute(vertexNormals(part),3));g.setIndex(new THREE.BufferAttribute(new Uint32Array(part.indices),1));const m=new THREE.Mesh(g,boneMat);m.scale.setScalar(T.scale);m.castShadow=true;m.receiveShadow=true;scene.add(m);}
+const materials=MATERIALS.map((m,i)=>new THREE.MeshStandardMaterial({color:m.hex,metalness:i===2?.94:i===0?.43:m.metallic,roughness:i===2?.20:i===0?.40:m.roughness,envMapIntensity:i===2?1.65:i===0?.9:.40}));
+const rigs=rigFor(presetParams('rider002')),groups=[];
+for(const rig of rigs){const group=new THREE.Group();group.matrixAutoUpdate=false;for(const [mat,d] of rig.parts){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(d.p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(d.n,3));const m=new THREE.Mesh(g,materials[mat]);m.castShadow=true;m.receiveShadow=true;group.add(m);}scene.add(group);groups.push(group);}
+const key=new THREE.SpotLight(0xffe6c4,1.1,2.0,.53,.65,2);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.camera.near=.02;key.shadow.camera.far=2;key.shadow.bias=-.00004;key.shadow.normalBias=.00018;key.position.copy(p).addScaledVector(normal,.15).addScaledVector(side,-.25).addScaledVector(forward,.14);key.target.position.copy(p).addScaledVector(forward,.018);scene.add(key,key.target);
+const fill=new THREE.DirectionalLight(0xb3c5ea,.10);fill.position.copy(p).addScaledVector(normal,.4).addScaledVector(side,-.6);fill.target.position.copy(p);scene.add(fill,fill.target);
+const rim=new THREE.DirectionalLight(0xffecd3,.24);rim.position.copy(p).addScaledVector(normal,.35).addScaledVector(forward,-.5);rim.target.position.copy(p);scene.add(rim,rim.target);
+const trails=[];for(let k=0;k<2;k++){const color=k?0xf11f89:0xf9731c,pts=[];for(let i=0;i<=360;i+=2){const r=take.frames[i].regions[k];if(r?.supported)pts.push({p:r.point,n:r.normal,t:i/60});}
+const lineG=new THREE.BufferGeometry().setFromPoints(pts.map(r=>v(r.p).addScaledVector(v(r.n),.0007))),line=new THREE.Line(lineG,new THREE.LineBasicMaterial({color,toneMapped:false}));scene.add(line);
+const rb=ribbonStrip(pts,.00065),rg=new THREE.BufferGeometry();rg.setAttribute('position',new THREE.Float32BufferAttribute(rb.P,3));const ribbon=new THREE.Mesh(rg,new THREE.MeshBasicMaterial({color,toneMapped:false,side:THREE.DoubleSide}));scene.add(ribbon);trails.push({pts,line,ribbon,times:rb.times});}
+function render(t,mode='ribbon'){const i=Math.min(359,Math.max(120,Math.round((2+t)*60))),f=take.frames[i],c=plan.cameras[i];for(let k=0;k<groups.length;k++){groups[k].matrix.fromArray(f.matrices.matrices[k]);groups[k].matrixWorldNeedsUpdate=true;}
+const target=new THREE.Vector3(c.target.x,c.target.y,c.target.z);camera.position.copy(target).addScaledVector(v(c.marrowBasis.slice(6)),c.marrowDistance);camera.up.copy(v(c.marrowBasis.slice(3,6)));camera.lookAt(target);const scale=Math.min(W/3.25,H/c.frameSpan)*c.zoom;camera.fov=2*Math.atan(H/(2*scale*c.marrowDistance))*180/Math.PI;camera.updateProjectionMatrix();camera.projectionMatrix.elements[8]-=2*(c.anchorX-.5);camera.projectionMatrix.elements[9]+=2*(c.anchorY-.5);
+for(const a of trails){a.line.visible=mode==='line';a.ribbon.visible=mode==='ribbon';a.line.geometry.setDrawRange(0,a.pts.filter(x=>x.t<=i/60).length);a.ribbon.geometry.setDrawRange(0,a.times.filter(x=>x<=i/60).length*6);}
+renderer.render(scene,camera);}
+function clearance(){const rows=[];for(let i=120;i<360;i++){const f=take.frames[i];for(let k=0;k<2;k++){const r=f.regions[k],M=new THREE.Matrix4().fromArray(f.matrices.matrices[k?9:5]),n=v(r.normal).normalize(),p=v(r.point);let plane=Infinity,near=Infinity,vertex=null;for(const [,d] of rigs[k?9:5].parts){for(let j=0;j<d.p.length;j+=3){const q=new THREE.Vector3(d.p[j],d.p[j+1],d.p[j+2]).applyMatrix4(M),delta=q.clone().sub(p);if(delta.length()<near)near=delta.length();const h=delta.dot(n);if(h<plane){plane=h;vertex=q;}}}const c=vertex.clone(),a=c.clone().addScaledVector(n,.08),hit=T.world.ray(a.toArray(),n.clone().negate().toArray(),.16);rows.push({i,k,plane,nearestSupportVertex:near,hit:hit?{point:hit.point??hit.p??null,distance:hit.distance??hit.t??null}:null});}}return rows;}
+window.__shadow={render,clearance,light:{position:key.position.toArray(),target:key.target.position.toArray(),fixed:true},report:take.report};render(0);
