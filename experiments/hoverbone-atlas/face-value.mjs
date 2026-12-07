@@ -1,7 +1,8 @@
 // FACE VALUE 001: read-only presentation and deliberate pointer reservation.
-export function ignitionVisual(od,capacity,min,pressed=false,age=Infinity){
+export function ignitionVisual(od,capacity,min,pressed=false,age=Infinity,clock=0,eligible=true){
  const charge=Math.max(0,Math.min(1,(od?.stored||0)/capacity)),ready=!!od?.enabled&&!od.boost&&od.stored>=min,discharge=!!od?.boost;
- return {charge,ready,discharge,press:pressed?1:Math.max(0,1-age/220),emission:discharge?.95:ready?.48+.24*charge:.035+.24*charge};
+ const armed=ready&&eligible,pulse=.5+.5*Math.sin(clock*.006),press=pressed?1:Math.max(0,1-age/240);
+ return {charge,ready:armed,discharge,press,state:discharge?'discharge':armed?'ready':charge>.01?'charging':'idle',emission:discharge?2.4:armed?1.2+.45*pulse:.012+.36*charge,halo:discharge?.62:armed?.28+.13*pulse:0,spill:discharge?.15:armed?.075:0};
 }
 export function buttonTarget(cam,pose,W,H,scale,project,world){
  if(!pose?.frames?.[1]||!cam.marrowBasis)return null;
@@ -13,7 +14,7 @@ export function buttonTarget(cam,pose,W,H,scale,project,world){
  const edges=[f.X,f.Z].map(v=>project(cam,add(p,v,.027*scale),W,H));
  const radius=Math.max(...edges.map(e=>Math.hypot((e[0]-q[0])*W,(e[1]-q[1])*H)));
  if(radius<2)return null;
- return {x:q[0]*W,y:q[1]*H,r:Math.min(22,Math.max(12,radius+5)),radius};
+ return {x:q[0]*W,y:q[1]*H,r:Math.min(28,Math.max(22,radius+8)),radius};
 }
 export function createIgnition(){
  let pending=null,lastPress=-Infinity;
@@ -24,3 +25,5 @@ export function createIgnition(){
  reset(){pending=null;lastPress=-Infinity;}
  };
 }
+export const automaticRelease=(mode,enabled)=>enabled&&mode!=='manual';
+export function heroPhase(t,od,launches,scene,eligible=true){if(!eligible||!Number.isFinite(t))return null;const beat=t<40?16:80;const launch=launches.find(x=>x.scene===scene&&Math.abs(x.t-beat)<.02);if(t>=beat-.5&&t<beat&&od.stored>=400&&!od.boost)return 'ready';if(launch&&t>=launch.t&&t<launch.t+.42)return 'press';if(launch&&t>=launch.t+.42&&t<launch.t+1.5)return 'consequence';return null;}

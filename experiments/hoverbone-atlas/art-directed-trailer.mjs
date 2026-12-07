@@ -5,6 +5,9 @@ import {fitReveal,sampleBounds} from './invitation.mjs';
 import {createThreshold,probeAhead} from './threshold.mjs';
 import {createRehearsal} from './rehearsal.mjs';
 import {createTakeGate} from './take-gate.mjs';
+import {heroPhase} from './face-value.mjs';
+import {SCALE,HOVER} from '../reincarnation/rider.mjs';
+const faceHero=new URLSearchParams(typeof location==='undefined'?'':location.search).get('hero')!=='off';
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const smooth=x=>{x=clamp(x);return x*x*(3-2*x);};
 const add=(a,b)=>a.map((x,i)=>x+b[i]),sub=(a,b)=>a.map((x,i)=>x-b[i]),mul=(a,s)=>a.map(x=>x*s),dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -45,6 +48,7 @@ export function createKineticDirector({T,actor,ride,onStep=()=>{},onDispose=()=>
   motion=unit(mix(motion||raw,raw,.12),raw);const f=unit(sub(motion,mul(n,dot(motion,n))),vis.f),side=unit(cross(n,f),[1,0,0]);
   const v=actor.speed(),od=actor.m.overdrive;
   let shot,desired;
+  const hero=heroPhase(t,od,launches,scene.id,faceHero&&v>.8);
   // The edit is motivated by what the instrument is doing. The discharge
   // receives priority over the scheduled shot, and is never synthesized.
   // Musical edit points are derived from the supplied track's 120 BPM pulse.
@@ -53,7 +57,7 @@ export function createKineticDirector({T,actor,ride,onStep=()=>{},onDispose=()=>
   // downbeats, hold the recognition, then accelerate the edit in the drop.
   const cover=monitor(scene).stalled&&t<88&&!(t>=10&&t<18)&&!(t>=80&&t<82);
   const rescueInsert=noseRescue&&t<noseInsertUntil;
-  const wide=!rescueInsert&&(cover||(t>=10&&t<16)||(t>=28&&t<30)||(t>=36&&t<44)||(t>=48&&t<50)||(t>=60&&t<64)||(t>=68&&t<70)||(t>=74&&t<78)||(t>=90&&t<94));
+  const wide=!hero&&!rescueInsert&&(cover||(t>=10&&t<16)||(t>=28&&t<30)||(t>=36&&t<44)||(t>=48&&t<50)||(t>=60&&t<64)||(t>=68&&t<70)||(t>=74&&t<78)||(t>=90&&t<94));
   if(wide){
    shot=cover?'trace-recovery':t<16?'anatomical-reveal':t<30?'imprint':t<44?'cranial-scale':t<50?'runway-reveal':t<64?'runway-scale':t<70?'bowl-reveal':t<78?'bowl-scale':'final-imprint';
    const size=scene.id+':'+live.width+'x'+live.height+':'+shot;
@@ -70,7 +74,9 @@ export function createKineticDirector({T,actor,ride,onStep=()=>{},onDispose=()=>
    return {camera:accepted?candidate:c,shot,cut:false,actor,scene,wide:true};
   }
   if(t>=78&&t<80)return {camera:copyCamera(shown),shot:'title',cut:false,actor,scene,wide:true};
-  if(rescueInsert){shot='nose-recovery-insert';desired={n:1.2,f:-.45,s:.35,d:.31,zoom:16,look:-.018};}
+  if(hero==='ready'||hero==='press'){shot='face-value-hero';desired={n:1.55,f:-.2,s:.45,d:.085,zoom:62,look:0};}
+  else if(hero==='consequence'){shot='face-value-consequence';desired={n:.72,f:-.88,s:.25,d:.30,zoom:19,look:.035};}
+  else if(rescueInsert){shot='nose-recovery-insert';desired={n:1.2,f:-.45,s:.35,d:.31,zoom:16,look:-.018};}
   else if((t>=16&&t<18)||(t>=80&&t<82)){shot='release-'+Math.floor(t/16);desired={n:.55,f:-.88,s:.17,d:.34,zoom:17,look:.05};}
   else if(t<1){shot='caster-detail';desired={n:.45,f:-.22,s:.86,d:.10,zoom:57,look:.004};}
   else if(t<2){shot='articulation';desired={n:.85,f:.15,s:.62,d:.14,zoom:40,look:.01};}
@@ -104,7 +110,7 @@ export function createKineticDirector({T,actor,ride,onStep=()=>{},onDispose=()=>
   else if(t<88){shot='final-trails';desired={n:1.4,f:-.48,s:.37,d:.38,zoom:15,look:-.03};}
   else if(t<90){shot='final-head-on';desired={n:.57,f:.85,s:.12,d:.32,zoom:20,look:.045};}
   else {shot='final-stinger';desired={n:.68,f:-.82,s:.22,d:.33,zoom:18,look:.05};}
-  const target=add(p,mul(f,desired.look*Math.min(1,v/2)));
+  const target=shot==='face-value-hero'?add(p,mul(n,.152*SCALE-HOVER)):add(p,mul(f,desired.look*Math.min(1,v/2)));
   // Clearance candidates retain the desired shot when possible; lift away
   // from the surface rather than put the camera inside a ridge.
   let c=null;
@@ -114,7 +120,7 @@ export function createKineticDirector({T,actor,ride,onStep=()=>{},onDispose=()=>
    if(clear(world,p,eye)){c=camera(eye,target,n,desired.zoom*dist,live,.49);break;}
   }
   if(!c){blockedShots++;const eye=add(p,mul(n,.11));c=camera(eye,p,f,25,live,.49);}
-  return {camera:c,shot,cut:!clear(world,p,eyeOf(c)),actor,scene,wide:false};
+  return {camera:c,shot,hero,cut:!clear(world,p,eyeOf(c)),actor,scene,wide:false};
  };
  const api={
   get active(){return mode!=='ride';},get mode(){return mode;},get elapsed(){return elapsed;},
