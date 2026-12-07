@@ -219,7 +219,7 @@ export function viewLighting(T,cam,board,mix=1,ride=0){
 
 // Shared world-space installation; RIDE retains a bounded navigation fill and its existing contact shade.
 export function lightingProfile({enabled,screen,performing,mode,fullTrailer,threshold=0}){
- if(!enabled||screen!=='ride')return null;
+ if(!enabled||!['ride','territory'].includes(screen))return null;
  if(performing&&mode==='overture'){
   if(!fullTrailer)return null;
   const ride=Math.max(0,Math.min(1,threshold));return {mix:1-.38*ride,ride};

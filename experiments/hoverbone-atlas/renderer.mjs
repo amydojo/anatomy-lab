@@ -154,7 +154,7 @@ void main(){
     c += afterburnLight(N, V, normalize(vec3(-.55, .72, .56)), vec3(3.1, 3.0, 2.8), uColor, metal, rough);
     c += afterburnLight(N, V, normalize(vec3(.78, -.25, .56)), vec3(.8, 1.05, 1.35), uColor, metal, rough);
     if(uLightMix>0.){
-      vec3 lit=uColor*(mix(.055,.20,uRideLight)+.10*up)+mix(vec3(.015),uColor*mix(.20,.35,uRideLight),metal)*(.3+.7*up);
+      vec3 lit=uColor*(mix(.055,.20,uRideLight)+mix(.06,.10,uRideLight)*up)+mix(vec3(.015),uColor*mix(.20,.35,uRideLight),metal)*(.3+.7*up);
       lit+=afterburnLight(N,V,normalize(uFixedKey),vec3(.68,.73,.86),uColor,metal,rough);
       for(int i=0;i<4;i++){vec3 L;float w=pool(i,vView,L);if(w>.005)lit+=afterburnLight(N,V,L,vec3(2.6,2.3,1.9)*w*mix(1.,.76,uRideLight),uColor,metal,rough);}
       c=mix(c,lit,uLightMix);
