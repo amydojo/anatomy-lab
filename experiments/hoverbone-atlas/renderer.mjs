@@ -24,6 +24,27 @@ try { const q=new URLSearchParams(globalThis.location?.search??'').get('chroma')
 const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
 export const getColorway=()=>colorway.id;
 export function setColorway(id){const p=COLORWAYS.find(p=>p.id===id);if(!p)return false;colorway=p;try{localStorage.setItem('hoverbone.chromatic003',id)}catch{}return true;}
+// CHROMATIC 004 / board editions. Separate state and storage from the world palette.
+// Ordered by the named AFTERBURN material roles, never geometry indices.
+const boardRoles=['Petrol','Obsidian','Titanium','Ignition','Orchid','Dark machined alloy','Tread'];
+export const BOARD_COLORWAYS=Object.freeze([
+  ['afterburn','AFTERBURN',['#1C486A','#292D34','#C7CBD3','#F9731C','#F11F89','#414955','#171C22']],
+  ['ceremonial','CEREMONIAL',['#A7B4A7','#0F0B06','#C8AB87','#DC402C','#C8877F','#615140','#0F0B06']],
+  ['celadon','CELADON',['#A7B4A7','#615140','#D0C5B2','#DC402C','#BCC3B3','#7D7767','#0F0B06']],
+  ['lilac','LILAC',['#C4AFB0','#0F0B06','#D0C5B2','#DC402C','#E191A1','#7D7767','#0F0B06']],
+  ['vermilion','VERMILION',['#DC402C','#0F0B06','#D5A35D','#D7C0A3','#B14C35','#615140','#0F0B06']],
+  ['ivory','IVORY',['#D0C5B2','#615140','#D7C0A3','#DC402C','#A7B4A7','#9F8C75','#0F0B06']],
+  ['terracotta','TERRACOTTA',['#CB9371','#0F0B06','#C8AB87','#DC402C','#D19A8D','#615140','#0F0B06']],
+  ['ink','INK',['#0F0B06','#615140','#7D7767','#DC402C','#C78C42','#0F0B06','#0F0B06']],
+  ['ochre','OCHRE',['#C78C42','#0F0B06','#D7C0A3','#DC402C','#BBB38F','#615140','#0F0B06']]
+].map(([id,name,colors])=>Object.freeze({id,name,colors:Object.freeze(colors)})));
+const boardLinear=hex=>rgb(hex).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+const boardMaps=Object.fromEntries(BOARD_COLORWAYS.map(p=>[p.id,Object.fromEntries(boardRoles.map((role,i)=>[role,boardLinear(p.colors[i])]))]));
+let boardEdition=BOARD_COLORWAYS[0];
+try{const q=new URLSearchParams(globalThis.location?.search??'').get('board');boardEdition=BOARD_COLORWAYS.find(p=>p.id===q)||BOARD_COLORWAYS.find(p=>p.id===localStorage.getItem('hoverbone.board004'))||BOARD_COLORWAYS[0];}catch{}
+export const getBoardColorway=()=>boardEdition.id;
+export function setBoardColorway(id){const p=BOARD_COLORWAYS.find(p=>p.id===id);if(!p)return false;boardEdition=p;try{localStorage.setItem('hoverbone.board004',id)}catch{}return true;}
+export function boardMaterialColor(material){return boardEdition.id==='afterburn'?material.color:(boardMaps[boardEdition.id][material.name]||material.color);}
 const VERT = `#version 300 es
 precision highp float;
 in vec3 aPosition; in vec3 aNormal; in vec2 aUV;
@@ -363,7 +384,7 @@ export function createRenderer(canvas, { profileGpu = false } = {}) {
           gl.uniform1f(U.uIgnition,a.name==='IGNITION_BUTTON'?(ignition?.emission||0):a.name==='GIMBAL_SPINE'?(ignition?.spill||0):0);
           gl.uniformMatrix4fv(U.uModel, false, afterburnPose.matrices[i]);
           gl.bindVertexArray(a.vao);
-          for (const r of a.runs) { const mt = this.materials[r.mat]; gl.uniform3fv(U.uColor, mt.color); gl.uniform4f(U.uFactors, mt.roughness, mt.metallic, 0, 0); gl.drawArrays(gl.TRIANGLES, r.first, r.count); }
+          for (const r of a.runs) { const mt = this.materials[r.mat]; gl.uniform3fv(U.uColor, boardMaterialColor(mt)); gl.uniform4f(U.uFactors, mt.roughness, mt.metallic, 0, 0); gl.drawArrays(gl.TRIANGLES, r.first, r.count); }
         });
       }
       // magnetic contact regions, tracks, caster trails, contact shade (premultiplied alpha, colour per run)
