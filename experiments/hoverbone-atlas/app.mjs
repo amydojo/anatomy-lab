@@ -27,7 +27,7 @@ const regulated=visualChoice!=='classic';
 const aligned=visualChoice!=='classic'&&visualChoice!=='regulation'&&visualChoice!=='receptivity';
 const regulatedVisual=visualChoice==='regulation'?regulation002:aligned?alignment004:receptivity003;
 const {createResonance,resetResonance,advanceResonance,drawResonance}=regulated?regulatedVisual:classicVisual;
-import { createRenderer, frameMatrix, COLORWAYS, getColorway, setColorway, BOARD_COLORWAYS, getBoardColorway, setBoardColorway } from './renderer.mjs';
+import { createRenderer, frameMatrix, COLORWAYS, getColorway, setColorway, BOARD_COLORWAYS, getBoardColorway, setBoardColorway, SIGNATURE_BOARDS, selectWorldSignature } from './renderer.mjs';
 import { linkEnergy, DEG } from '../caster/plant.mjs';
 import { MATERIALS } from '../caster/afterburn.mjs';
 import { afterburnPose, advanceSpin, rigFor } from '../hoverbone-afterburn/afterburn-pose.mjs';
@@ -121,7 +121,7 @@ const travel = () => clamp(H * 0.15, 56, 120);
 let touched = false;
 function firstTouch() { if (touched) return; touched = true; setTimeout(() => $('hint').classList.add('gone'), 2200); }
 canvas.addEventListener('pointerdown', (e) => {
-  if (screen !== 'ride'||introLoading||scoreGate) return;
+  if (screen !== 'ride'||introLoading||scoreGate||launchSelectionActive) return;
   const allowFace=faceAllowed();director?.touch();
   e.preventDefault();
   if(ignition.begin(e,faceTarget,allowFace,performance.now())){try{canvas.setPointerCapture(e.pointerId);}catch{}return;}
@@ -148,7 +148,7 @@ const lift = (e) => {
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, lift);
 document.addEventListener('touchmove', (e) => { if (!e.target.closest('.sheet')) e.preventDefault(); }, { passive: false });
 document.addEventListener('gesturestart', (e) => e.preventDefault());
-addEventListener('keydown', (e) => { if (e.target.closest && e.target.closest('input')) return; if(scoreGate)return; keys[e.code] = true; if (['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(e.code)) { director?.touch(); e.preventDefault(); firstTouch(); } });
+addEventListener('keydown', (e) => { if (e.target.closest && e.target.closest('input')) return; if(scoreGate||launchSelectionActive)return; keys[e.code] = true; if (['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(e.code)) { director?.touch(); e.preventDefault(); firstTouch(); } });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 addEventListener('blur', () => {interruptRelease('blur'); for (const k in keys) keys[k] = false; for (const t of thumbs) { t.id = null; t.active = false; } });
 function readInput() {
@@ -380,6 +380,7 @@ async function boot() {
     $('loader').classList.add('done');
     document.body.classList.remove('cinematic-load');
     last=performance.now();
+    openLaunchSelection();
     requestAnimationFrame(frame);
   } catch (e) { status('Unavailable · ' + e.message); console.error(e); }
 }
@@ -430,6 +431,7 @@ function frame(now) {
   const realMs = Math.max(0, now - last), real = Math.min(0.05, realMs / 1000);
   last = now;
   // Do not run the rig, solver, or director with dt=0 while waiting for audio.
+  if(launchSelectionActive){if(launchSelectionDirty||launchSelectionSize!==W+'x'+H){launchSelectionDirty=false;launchSelectionSize=W+'x'+H;cam.width=W;cam.height=H;try{draw(now);}catch(e){console.warn('Selection preview unavailable',e);}}requestAnimationFrame(frame);return;}
   if(scoreGate){requestAnimationFrame(frame);return;}
   if (screen === 'imprint') { imprint.frame(real); requestAnimationFrame(frame); return; }
   if(director&&!director.active&&document.body.classList.contains('overture'))clearIntro();
@@ -697,7 +699,7 @@ $('lightBtn').onclick=()=>{canonLighting=!canonLighting;syncLight();};syncLight(
 // Palette choice is live presentation only; no ride reset or lighting change.
 const chromaPanel=document.createElement('section');
 chromaPanel.setAttribute('aria-label','World colorway');
-chromaPanel.innerHTML='<h3>WORLD COLORWAY</h3><p class="note">Independent of your board. Changes apply immediately.</p>';
+chromaPanel.innerHTML='<h3>WORLD COLORWAY</h3><p class="note">Selecting a world loads its signature board. Override the board anytime.</p>';
 const chromaGrid=document.createElement('div');
 chromaGrid.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 18px';
 const chromaButtons=COLORWAYS.map(p=>{
@@ -706,7 +708,7 @@ const chromaButtons=COLORWAYS.map(p=>{
   const swatches=document.createElement('span');swatches.style.cssText='display:flex;gap:2px;height:16px;overflow:hidden;border-radius:3px';
   for(const hex of p.colors){const chip=document.createElement('span');chip.style.cssText='flex:1;background:'+hex;swatches.append(chip);}
   const name=document.createElement('span');name.textContent=p.name;b.append(swatches,name);
-  b.onclick=()=>{if(setColorway(p.id))syncChroma();};
+  b.onclick=()=>{if(selectWorldSignature(p.id)){syncChroma();syncBoard();}};
   chromaGrid.append(b);return [p,b];
 });
 function syncChroma(){for(const [p,b] of chromaButtons){const active=getColorway()===p.id;b.classList.toggle('on',active);b.setAttribute('aria-pressed',String(active));}}
@@ -727,6 +729,47 @@ const boardButtons=BOARD_COLORWAYS.map(p=>{
 });
 function syncBoard(){for(const [p,b] of boardButtons){const active=getBoardColorway()===p.id;b.classList.toggle('on',active);b.setAttribute('aria-pressed',String(active));}}
 boardPanel.append(boardGrid);chromaPanel.before(boardPanel);syncBoard();
+// A presentation-only launch gate. No physics, director clock or score progression while choosing.
+let launchSelectionActive=false,launchSelectionDirty=false,launchSelectionSize='';
+function openLaunchSelection(){
+ if(launchParams.get('selection')==='off'||launchParams.has('review')||launchParams.has('perf'))return;
+ const scoreWasOpen=scoreGate;
+ $('scoreGate').hidden=true;launchSelectionActive=true;launchSelectionDirty=true;
+ const style=document.createElement('style');
+ style.textContent=`
+ #launchSelection{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;justify-content:space-between;touch-action:pan-y;pointer-events:auto;color:#ede5d7;background:linear-gradient(180deg,rgba(12,13,14,.87),transparent 34%,transparent 55%,rgba(12,13,14,.92));}
+ #launchSelection .ls-head{padding:calc(env(safe-area-inset-top) + 19px) max(22px,env(safe-area-inset-left)) 0;text-shadow:0 2px 14px #0f0b06}
+ #launchSelection .ls-kicker{font:500 10px var(--mono);letter-spacing:.16em;opacity:.78}
+ #launchSelection h1{font:500 clamp(28px,7vw,56px)/1 var(--sans);letter-spacing:-.055em;margin:9px 0}
+ #launchSelection .ls-sub{font:400 12px/1.4 var(--sans);opacity:.82;margin:0}
+ #launchSelection .ls-panel{width:min(680px,100%);box-sizing:border-box;align-self:center;background:rgba(18,17,16,.94);border:1px solid #ffffff24;border-bottom:0;border-radius:20px 20px 0 0;padding:15px 18px calc(env(safe-area-inset-bottom) + 15px);max-height:56%;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;backdrop-filter:blur(16px)}
+ #launchSelection .ls-label{display:flex;justify-content:space-between;align-items:center;font:500 10px var(--mono);letter-spacing:.12em;margin:0 0 9px;color:#c8beaf}
+ #launchSelection .ls-worlds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ #launchSelection button.ls-world{border-radius:8px;padding:8px;display:grid;gap:6px;text-align:left;font-size:9px;letter-spacing:.045em;min-width:0;touch-action:manipulation}
+ #launchSelection .ls-swatches{height:20px;display:flex;overflow:hidden;border-radius:3px;gap:1px}
+ #launchSelection .ls-swatches span{flex:1}
+ #launchSelection button[aria-pressed=true]{outline:1px solid #e9dfcf;border-color:#e9dfcf;background:#ffffff16}
+ #launchSelection .ls-board{display:flex;align-items:center;gap:9px;margin:12px 0 8px}
+ #launchSelection select{min-width:0;flex:1;border-radius:8px;border:1px solid #ffffff28;background:#25231f;color:#f1e8da;padding:10px;font:500 11px var(--mono)}
+ #launchSelection .ls-status{font:400 10px/1.4 var(--mono);color:#c8beaf;margin:7px 0 12px}
+ #launchSelection .ls-enter{width:100%;border-radius:8px;background:#e9dfcf;color:#171513;font:600 12px var(--mono);padding:13px}
+ @media (orientation:landscape){#launchSelection .ls-panel{max-height:76%;width:min(410px,48%);align-self:flex-end;border-radius:18px 0 0 0}#launchSelection .ls-head{max-width:48%;position:absolute;top:0;left:0}#launchSelection{justify-content:flex-end}}
+ `;
+ document.head.append(style);
+ const gate=document.createElement('div');gate.id='launchSelection';gate.setAttribute('role','dialog');gate.setAttribute('aria-modal','true');gate.setAttribute('aria-label','Choose your world and board');
+ gate.innerHTML='<header class="ls-head"><div class="ls-kicker">MAPO DOFU™ INDUSTRIES / HOVER BONE</div><h1 id="ls-title">Choose your world.</h1><p class="ls-sub">One instrument. Many moods.</p></header><section class="ls-panel"><div class="ls-label"><span>01 / WORLD</span><span id="ls-worldname"></span></div><div class="ls-worlds"></div><div class="ls-board"><div class="ls-label" style="margin:0;flex:none">02 / BOARD</div><select aria-label="Board edition"></select><button type="button" class="ls-match">MATCH</button></div><div class="ls-status" aria-live="polite"></div><button type="button" class="ls-enter">ENTER EXPERIENCE ↗</button></section>';
+ const worldGrid=gate.querySelector('.ls-worlds'),boardSelect=gate.querySelector('select');
+ const worldButtons=COLORWAYS.map(p=>{const b=document.createElement('button');b.type='button';b.className='ls-world';const chips=document.createElement('span');chips.className='ls-swatches';for(const color of p.colors){const chip=document.createElement('span');chip.style.background=color;chips.append(chip);}const name=document.createElement('span');name.textContent=p.name;b.append(chips,name);b.onclick=()=>{selectWorldSignature(p.id);sync();};worldGrid.append(b);return [p,b];});
+ for(const p of BOARD_COLORWAYS){const option=document.createElement('option');option.value=p.id;option.textContent=p.name;boardSelect.append(option);}
+ function sync(){const world=getColorway(),board=getBoardColorway(),matched=SIGNATURE_BOARDS[world]===board;for(const [p,b] of worldButtons)b.setAttribute('aria-pressed',String(p.id===world));boardSelect.value=board;gate.querySelector('#ls-worldname').textContent=COLORWAYS.find(p=>p.id===world).name;gate.querySelector('.ls-status').textContent=(matched?'SIGNATURE PAIRING':'CUSTOM PAIRING')+' / '+BOARD_COLORWAYS.find(p=>p.id===board).name;syncChroma();syncBoard();launchSelectionDirty=true;}
+ boardSelect.onchange=()=>{setBoardColorway(boardSelect.value);sync();};
+ gate.querySelector('.ls-match').onclick=()=>{setBoardColorway(SIGNATURE_BOARDS[getColorway()]);sync();};
+ gate.querySelector('.ls-enter').onclick=()=>{launchSelectionActive=false;gate.remove();style.remove();$('scoreGate').hidden=!scoreWasOpen;last=performance.now();acc=0;};
+ // Explicit deep-link board overrides remain valid. Otherwise a new selected world gets its signature board.
+ if(launchParams.has('chroma')&&!launchParams.has('board'))setBoardColorway(SIGNATURE_BOARDS[getColorway()]);
+ document.body.append(gate);sync();
+}
+
 function syncIgnition(){const b=$('ignitionModeBtn');b.textContent=ignitionMode==='manual'?'RELEASE · IGNITION':'RELEASE · RESONANCE';b.setAttribute('aria-pressed',String(ignitionMode==='manual'));b.classList.toggle('on',ignitionMode==='manual');b.disabled=!faceEnabled;}
 $('ignitionModeBtn').onclick=()=>{ignitionMode=ignitionMode==='manual'?'resonance':'manual';cancelRecoil(recoil);resetResonance(resonance);ignition.reset();syncIgnition();};syncIgnition();
 // Camera presentation A/B: A = rotation-bounded orientation + HOLE (33096b8) · B = coupled shot + GHOST.

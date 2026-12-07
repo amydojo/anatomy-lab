@@ -11,6 +11,7 @@ import {createWorldType} from './world-type.mjs';
 // CHROMATIC 003: environment-only swatches; instrument and energy materials remain unchanged.
 export const COLORWAYS = Object.freeze([
   {id:'original',name:'ORIGINAL',colors:['#DCC7A8','#0E0F12','#B9A78F']},
+  {id:'ceremonial',name:'CEREMONIAL',colors:['#D0C5B2','#615140','#C8877F']},
   {id:'parchment',name:'PARCHMENT',colors:['#D7C0A3','#615140','#C78C42']},
   {id:'celadon',name:'CELADON',colors:['#A7B4A7','#0F0B06','#BCC3B3']},
   {id:'lilac',name:'LILAC',colors:['#C4AFB0','#615140','#E191A1']},
@@ -36,7 +37,8 @@ export const BOARD_COLORWAYS=Object.freeze([
   ['ivory','IVORY',['#D0C5B2','#615140','#D7C0A3','#DC402C','#A7B4A7','#9F8C75','#0F0B06']],
   ['terracotta','TERRACOTTA',['#CB9371','#0F0B06','#C8AB87','#DC402C','#D19A8D','#615140','#0F0B06']],
   ['ink','INK',['#0F0B06','#615140','#7D7767','#DC402C','#C78C42','#0F0B06','#0F0B06']],
-  ['ochre','OCHRE',['#C78C42','#0F0B06','#D7C0A3','#DC402C','#BBB38F','#615140','#0F0B06']]
+  ['ochre','OCHRE',['#C78C42','#0F0B06','#D7C0A3','#DC402C','#BBB38F','#615140','#0F0B06']],
+  ['sage','SAGE',['#BBB38F','#615140','#BCC3B3','#DC402C','#D7C0A3','#7D7767','#0F0B06']]
 ].map(([id,name,colors])=>Object.freeze({id,name,colors:Object.freeze(colors)})));
 const boardLinear=hex=>rgb(hex).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
 const boardMaps=Object.fromEntries(BOARD_COLORWAYS.map(p=>[p.id,Object.fromEntries(boardRoles.map((role,i)=>[role,boardLinear(p.colors[i])]))]));
@@ -45,6 +47,9 @@ try{const q=new URLSearchParams(globalThis.location?.search??'').get('board');bo
 export const getBoardColorway=()=>boardEdition.id;
 export function setBoardColorway(id){const p=BOARD_COLORWAYS.find(p=>p.id===id);if(!p)return false;boardEdition=p;try{localStorage.setItem('hoverbone.board004',id)}catch{}return true;}
 export function boardMaterialColor(material){return boardEdition.id==='afterburn'?material.color:(boardMaps[boardEdition.id][material.name]||material.color);}
+// The signature pairing is independent of the optional board override.
+export const SIGNATURE_BOARDS=Object.freeze({original:'afterburn',ceremonial:'ceremonial',parchment:'ivory',celadon:'celadon',lilac:'lilac',terracotta:'terracotta',vermilion:'vermilion',sage:'sage',ink:'ink'});
+export function selectWorldSignature(id){if(!SIGNATURE_BOARDS[id]||!setColorway(id))return false;return setBoardColorway(SIGNATURE_BOARDS[id]);}
 const VERT = `#version 300 es
 precision highp float;
 in vec3 aPosition; in vec3 aNormal; in vec2 aUV;
