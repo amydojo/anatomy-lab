@@ -27,7 +27,7 @@ const regulated=visualChoice!=='classic';
 const aligned=visualChoice!=='classic'&&visualChoice!=='regulation'&&visualChoice!=='receptivity';
 const regulatedVisual=visualChoice==='regulation'?regulation002:aligned?alignment004:receptivity003;
 const {createResonance,resetResonance,advanceResonance,drawResonance}=regulated?regulatedVisual:classicVisual;
-import { createRenderer, frameMatrix, COLORWAYS, getColorway, setColorway, BOARD_COLORWAYS, getBoardColorway, setBoardColorway, SIGNATURE_BOARDS, selectWorldSignature } from './renderer.mjs';
+import { createRenderer, frameMatrix, COLORWAYS, getColorway, setColorway, BOARD_COLORWAYS, getBoardColorway, setBoardColorway, SIGNATURE_BOARDS, SIGNATURE_NOTES, selectWorldSignature } from './renderer.mjs';
 import { linkEnergy, DEG } from '../caster/plant.mjs';
 import { MATERIALS } from '../caster/afterburn.mjs';
 import { afterburnPose, advanceSpin, rigFor } from '../hoverbone-afterburn/afterburn-pose.mjs';
@@ -748,6 +748,10 @@ function openLaunchSelection(){
  #launchSelection button.ls-world{border-radius:8px;padding:8px;display:grid;gap:6px;text-align:left;font-size:9px;letter-spacing:.045em;min-width:0;touch-action:manipulation}
  #launchSelection .ls-swatches{height:20px;display:flex;overflow:hidden;border-radius:3px;gap:1px}
  #launchSelection .ls-swatches span{flex:1}
+ #launchSelection .ls-world .ls-pair{display:block;font:400 8px/1.3 var(--mono);letter-spacing:0;opacity:.76;white-space:normal}
+ #launchSelection .ls-world .ls-swatches span:first-child{flex:3}
+ #launchSelection .ls-world .ls-swatches .ls-boardchip{flex:2;border-left:2px solid #181613}
+ #launchSelection .ls-match{font-size:9px;padding:10px 8px;letter-spacing:.02em}
  #launchSelection button[aria-pressed=true]{outline:1px solid #e9dfcf;border-color:#e9dfcf;background:#ffffff16}
  #launchSelection .ls-board{display:flex;align-items:center;gap:9px;margin:12px 0 8px}
  #launchSelection select{min-width:0;flex:1;border-radius:8px;border:1px solid #ffffff28;background:#25231f;color:#f1e8da;padding:10px;font:500 11px var(--mono)}
@@ -757,11 +761,11 @@ function openLaunchSelection(){
  `;
  document.head.append(style);
  const gate=document.createElement('div');gate.id='launchSelection';gate.setAttribute('role','dialog');gate.setAttribute('aria-modal','true');gate.setAttribute('aria-label','Choose your world and board');
- gate.innerHTML='<header class="ls-head"><div class="ls-kicker">MAPO DOFU™ INDUSTRIES / HOVER BONE</div><h1 id="ls-title">Choose your world.</h1><p class="ls-sub">One instrument. Many moods.</p></header><section class="ls-panel"><div class="ls-label"><span>01 / WORLD</span><span id="ls-worldname"></span></div><div class="ls-worlds"></div><div class="ls-board"><div class="ls-label" style="margin:0;flex:none">02 / BOARD</div><select aria-label="Board edition"></select><button type="button" class="ls-match">MATCH</button></div><div class="ls-status" aria-live="polite"></div><button type="button" class="ls-enter">ENTER EXPERIENCE ↗</button></section>';
+ gate.innerHTML='<header class="ls-head"><div class="ls-kicker">MAPO DOFU™ INDUSTRIES / HOVER BONE</div><h1 id="ls-title">Choose your world.</h1><p class="ls-sub">A world and its instrument, composed together.</p></header><section class="ls-panel"><div class="ls-label"><span>01 / WORLD</span><span id="ls-worldname"></span></div><div class="ls-worlds"></div><div class="ls-board"><div class="ls-label" style="margin:0;flex:none">02 / BOARD</div><select aria-label="Board edition"></select><button type="button" class="ls-match">SIGNATURE</button></div><div class="ls-status" aria-live="polite"></div><button type="button" class="ls-enter">ENTER EXPERIENCE ↗</button></section>';
  const worldGrid=gate.querySelector('.ls-worlds'),boardSelect=gate.querySelector('select');
- const worldButtons=COLORWAYS.map(p=>{const b=document.createElement('button');b.type='button';b.className='ls-world';const chips=document.createElement('span');chips.className='ls-swatches';for(const color of p.colors){const chip=document.createElement('span');chip.style.background=color;chips.append(chip);}const name=document.createElement('span');name.textContent=p.name;b.append(chips,name);b.onclick=()=>{selectWorldSignature(p.id);sync();};worldGrid.append(b);return [p,b];});
+ const worldButtons=COLORWAYS.map(p=>{const b=document.createElement('button');b.type='button';b.className='ls-world';const chips=document.createElement('span');chips.className='ls-swatches';for(const color of p.colors){const chip=document.createElement('span');chip.style.background=color;chips.append(chip);}const paired=BOARD_COLORWAYS.find(x=>x.id===SIGNATURE_BOARDS[p.id]);for(const [i,color] of [paired.colors[0],paired.colors[3]].entries()){const chip=document.createElement('span');chip.style.background=color;if(i===0)chip.className='ls-boardchip';chips.append(chip);}const name=document.createElement('span');name.textContent=p.name;const pair=document.createElement('span');pair.className='ls-pair';pair.textContent='+ '+paired.name;b.append(chips,name,pair);b.title=SIGNATURE_NOTES[p.id];b.onclick=()=>{selectWorldSignature(p.id);sync();};worldGrid.append(b);return [p,b];});
  for(const p of BOARD_COLORWAYS){const option=document.createElement('option');option.value=p.id;option.textContent=p.name;boardSelect.append(option);}
- function sync(){const world=getColorway(),board=getBoardColorway(),matched=SIGNATURE_BOARDS[world]===board;for(const [p,b] of worldButtons)b.setAttribute('aria-pressed',String(p.id===world));boardSelect.value=board;gate.querySelector('#ls-worldname').textContent=COLORWAYS.find(p=>p.id===world).name;gate.querySelector('.ls-status').textContent=(matched?'SIGNATURE PAIRING':'CUSTOM PAIRING')+' / '+BOARD_COLORWAYS.find(p=>p.id===board).name;syncChroma();syncBoard();launchSelectionDirty=true;}
+ function sync(){const world=getColorway(),board=getBoardColorway(),matched=SIGNATURE_BOARDS[world]===board;for(const [p,b] of worldButtons)b.setAttribute('aria-pressed',String(p.id===world));boardSelect.value=board;gate.querySelector('#ls-worldname').textContent=COLORWAYS.find(p=>p.id===world).name;gate.querySelector('.ls-status').textContent=(matched?'SIGNATURE PAIRING':'CUSTOM PAIRING')+' / '+BOARD_COLORWAYS.find(p=>p.id===board).name+(matched?' · '+SIGNATURE_NOTES[world]:' · Your own composition.');syncChroma();syncBoard();launchSelectionDirty=true;}
  boardSelect.onchange=()=>{setBoardColorway(boardSelect.value);sync();};
  gate.querySelector('.ls-match').onclick=()=>{setBoardColorway(SIGNATURE_BOARDS[getColorway()]);sync();};
  gate.querySelector('.ls-enter').onclick=()=>{launchSelectionActive=false;gate.remove();style.remove();$('scoreGate').hidden=!scoreWasOpen;last=performance.now();acc=0;};
