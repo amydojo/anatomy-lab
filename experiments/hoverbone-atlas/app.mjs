@@ -39,6 +39,7 @@ import { createTrailLayer, fillLayer, ghostPoseAt } from './drawing.mjs';
 import { fidelity } from './lines.mjs';
 import { createImprint } from './imprint.mjs';
 import { createContinuity,project } from './continuity.mjs';
+import {createIgnition,ignitionVisual,buttonTarget} from './face-value.mjs';
 import {createDirector,copyCamera,drawInvitation} from './director.mjs';
 import {createKineticDirector,createScore} from './kinetic-director.mjs';
 import {createKineticDirector as createInvitationDirector} from './invitation-director.mjs';
@@ -99,6 +100,8 @@ const fmtScale = (s) => `${s < 1 ? s.toFixed(2) : s.toFixed(s % 1 ? 2 : 1)}×`;
 
 // ---------------- thumbs: the accepted CASTER controls, unchanged ----------------
 const canvas = $('arena');
+const faceEnabled=new URLSearchParams(location.search).get('face')!=='off';
+const ignition=createIgnition();let faceTarget=null,faceVisual=null;
 let W = innerWidth, H = innerHeight, screen = 'ride';
 const resonanceEnabled=new URLSearchParams(location.search).get('resonance')!=='off';
 const recoil=createRecoil(),resonance=createResonance(phaseArm);let releaseSnapshot=null;
@@ -111,8 +114,9 @@ let touched = false;
 function firstTouch() { if (touched) return; touched = true; setTimeout(() => $('hint').classList.add('gone'), 2200); }
 canvas.addEventListener('pointerdown', (e) => {
   if (screen !== 'ride'||introLoading||scoreGate) return;
-  director?.touch();
+  const allowFace=faceAllowed();director?.touch();
   e.preventDefault();
+  if(ignition.begin(e,faceTarget,allowFace,performance.now())){try{canvas.setPointerCapture(e.pointerId);}catch{}return;}
   const i = e.clientX >= W / 2 ? 0 : 1, t = thumbs[i];
   if (t.id !== null) return;
   if(recoil.pending)cancelRecoil(recoil);
@@ -121,9 +125,11 @@ canvas.addEventListener('pointerdown', (e) => {
   firstTouch();
 });
 canvas.addEventListener('pointermove', (e) => {
+  if(ignition.move(e)){e.preventDefault();return;}
   for (const t of thumbs) { if (t.id !== e.pointerId) continue; e.preventDefault(); t.px=e.clientX; t.y = e.clientY; t.u = clamp((t.ay - t.y) / travel(), -1, 1); }
 });
 const lift = (e) => {
+ if(ignition.finish(e,performance.now(),faceAllowed(),()=>requestLaunch('face-value')))return;
  const t=thumbs.find(t=>t.active&&t.id===e.pointerId);if(!t)return;
  if(e.type==='pointerup'&&Number.isFinite(e.clientX)&&Number.isFinite(e.clientY)){t.px=e.clientX;t.y=e.clientY;}
  const event=resonanceEnabled?liftRecoil(recoil,thumbs,e.pointerId,e.type,Math.min(W,H),canRelease(),performance.now()):null;
@@ -148,6 +154,7 @@ function readInput() {
 const env = () => ({ VHF: globalThis.BodyVHF, Marrow: globalThis.BodyMarrow, MarrowRide: globalThis.BodyMarrowRide, MarrowSurface: globalThis.BodyMarrowSurface,
   fetchBytes: async (path) => { const r = await fetch(path, { credentials: 'same-origin' }); if (!r.ok) throw Error(`${path} · HTTP ${r.status}`); return r.arrayBuffer(); } });
 let qualification = null, renderer, rider, rig, continuity, cutaway = 0, rigCut = false, T = null, wedge = createWedgeWatch(), loadedBones = null, spawns = [], spawn = null, presetName = '';
+function faceAllowed(){return faceEnabled&&!!rider&&screen==='ride'&&!director?.active&&!introLoading&&!scoreGate&&!thumbs.some(t=>t.active)&&!recoil.pending&&canRelease();}
 function canRelease(){return !!rider&&screen==='ride'&&resonanceEnabled&&rider.m.overdrive.enabled&&!rider.m.overdrive.boost&&rider.m.overdrive.stored>=MIN_CHARGE&&rider.speed()<8;}
 function requestLaunch(source,profile){
  if(!canRelease()||!rider.launch(profile))return false;
@@ -158,7 +165,7 @@ function requestLaunch(source,profile){
  return true;
 }
 function interruptRelease(reason){
- clearResonance();
+ ignition.reset();faceTarget=null;clearResonance();
  if(rider?.m.overdrive.boost){rider.cancelDischarge();recorder.event('overdrive-interrupt',{reason,stored:rider.m.overdrive.stored});}
 }
 $('chargeBtn').onclick=()=>requestLaunch('tap');
@@ -552,8 +559,12 @@ function draw(now) {
     if (ghost.fid.exact && ghost.articulated) ghostPose = ghostPoseAt(ghost.sp, ghost.t, rider.m.p);
   }
   presentedLighting=lightingProfile({enabled:canonLighting,screen,performing,mode:directorFrame?.mode,fullTrailer,threshold:directorFrame?.threshold||0});
+  const embodiedPose=afterburn?afterburnPose(actor,renderT.world,poseSpin,tension):null;
+  faceVisual=faceEnabled&&!performing&&screen==='ride'&&!director?.active?ignitionVisual(actor.m.overdrive,CAPACITY,MIN_CHARGE,ignition.pending,now-ignition.age):null;
+  if(faceVisual&&embodiedPose){const m=embodiedPose.matrices[1],n=embodiedPose.frames[1].Y;for(let i=0;i<3;i++)m[12+i]-=n[i]*.004*SCALE*faceVisual.press;}
+  faceTarget=faceAllowed()&&embodiedPose?buttonTarget(cam,embodiedPose,W,H,SCALE,project,renderT.world):null;
   renderer.frame(cam, { width: W, height: H }, {
-    models: afterburn ? null : vehicleModels(b), afterburnPose: afterburn ? afterburnPose(actor, renderT.world, poseSpin, tension) : null,
+    models: afterburn ? null : vehicleModels(b), afterburnPose: embodiedPose, ignition:faceVisual,
     ghostPose, tension, glowColorRuns: runs, trails, boneModel: boneModel(renderT.scale),
     lighting:presentedLighting?{...viewLighting(renderT,cam,b,presentedLighting.mix,presentedLighting.ride),grade:performing&&directorFrame?.mode==='overture'?cinematicGrade(director?.elapsed,presentedLighting.ride,continuityGrade):[0,0,0,0]}:null,
     typography:thresholdTrailer&&!spatialType&&directorFrame?.copy?{text:directorFrame.copy,opacity:directorFrame.opacity??1,y:directorFrame.invite?-.62:-.60,behind:directorFrame.copy.startsWith("You've")}:null,
@@ -726,5 +737,5 @@ const app = {
     return enterTerritory(line.territory, line.scale, null, sp);
   },
 };
-window.__atlas = { get photometric(){const t=directorFrame?.scene?.T||T;return {enabled:canonLighting,active:!!presentedLighting,profile:presentedLighting,territory:t?.id,scale:t?.scale,stations:t?installation(t):[],shot:directorFrame?.shot,elapsed:director?.elapsed};}, get typography(){return spatialTitles.diagnostics;}, get audio(){return localScore.diagnostics;}, get phaseAlignment(){return aligned?{arm:phaseArm,phase:resonance.phase,receptive:resonance.receptive,returning:resonance.returning,connected:resonance.connected}:null;}, get invitation(){return departureEvidence;}, get director(){return director;}, get loop() { return { acc, last, physMs, screen }; }, get rider() { return rider; }, get T() { return T; }, get screen() { return screen; }, get ghost() { return ghost; }, get drawing() { return drawing; }, recorder, storeReady, thumbs, readInput, app, get imprint() { return imprint; }, get continuity() { return continuity; }, get cam() { return cam; }, get wedge() { return wedge; }, perfLog, get anatomy() { return { quality: anatomyQuality, picked: anatomyPick, note: anatomyNote, triangles: renderer.boneTriangles }; } };
+window.__atlas = { get faceValue(){return {enabled:faceEnabled,target:faceTarget,visual:faceVisual,pending:ignition.pending,eligible:faceAllowed()};}, get photometric(){const t=directorFrame?.scene?.T||T;return {enabled:canonLighting,active:!!presentedLighting,profile:presentedLighting,territory:t?.id,scale:t?.scale,stations:t?installation(t):[],shot:directorFrame?.shot,elapsed:director?.elapsed};}, get typography(){return spatialTitles.diagnostics;}, get audio(){return localScore.diagnostics;}, get phaseAlignment(){return aligned?{arm:phaseArm,phase:resonance.phase,receptive:resonance.receptive,returning:resonance.returning,connected:resonance.connected}:null;}, get invitation(){return departureEvidence;}, get director(){return director;}, get loop() { return { acc, last, physMs, screen }; }, get rider() { return rider; }, get T() { return T; }, get screen() { return screen; }, get ghost() { return ghost; }, get drawing() { return drawing; }, recorder, storeReady, thumbs, readInput, app, get imprint() { return imprint; }, get continuity() { return continuity; }, get cam() { return cam; }, get wedge() { return wedge; }, perfLog, get anatomy() { return { quality: anatomyQuality, picked: anatomyPick, note: anatomyNote, triangles: renderer.boneTriangles }; } };
 boot();
