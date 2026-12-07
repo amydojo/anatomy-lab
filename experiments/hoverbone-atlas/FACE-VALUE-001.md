@@ -1,0 +1,2 @@
+# FACE VALUE / IGNITION 001
+Isolated on continuity 007. Actual IGNITION_BUTTON emits charge-dependent orange and depresses on deliberate press. Visible projected target with anatomy ray guard; only eligible when both thumbs released and no pending recoil. Delegates to existing requestLaunch('face-value'); no new energy. HUD and bimanual release unchanged. Cinematic actor not interactive. face=off restores prior behavior. No native haptic claim; no production merge.

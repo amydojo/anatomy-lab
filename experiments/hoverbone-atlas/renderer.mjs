@@ -35,7 +35,7 @@ uniform int uMode; uniform vec3 uColor; uniform float uAlpha; uniform highp floa
 uniform sampler2D uBase, uORM, uNormalMap, uEmission;
 uniform vec3 uBaseFactor, uEmissionFactor; uniform vec4 uFactors; uniform vec3 uUp; uniform float uFog;
 uniform highp vec4 uCut;   // sightline treatment: xyz = board point in view space, w = strength 0..1
-uniform float uLightMix,uRideLight; uniform vec4 uCinemaGrade; uniform highp vec4 uLampPos[4],uLampTarget[4]; uniform highp vec4 uShadowBody[3]; uniform vec3 uFixedKey;
+uniform float uLightMix,uRideLight; uniform vec4 uCinemaGrade; uniform float uIgnition; uniform highp vec4 uLampPos[4],uLampTarget[4]; uniform highp vec4 uShadowBody[3]; uniform vec3 uFixedKey;
 uniform int uCutPass;      // 0 off · 1 HOLE (hard cutaway) · 2 GHOST opaque pass · 3 GHOST translucent pass
 out vec4 outColor;
 const float PI = 3.14159265;
@@ -164,6 +164,7 @@ void main(){
       if(uCinemaGrade.z>0.)lit+=afterburnLight(N,V,normalize(-uFixedKey),vec3(.72,.80,.94)*uCinemaGrade.z*3.,uColor,metal,rough);
       c=mix(c,lit,uLightMix);
     }
+    c+=vec3(1.,.31,.045)*uIgnition;
     c = c / (1. + c * .45);
     outColor = vec4(pow(max(c, 0.), vec3(1. / 2.2)), 1.);
     return;
@@ -185,7 +186,7 @@ export function createRenderer(canvas, { profileGpu = false } = {}) {
   gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(prog));
   const U = {};
-  for (const n of ['uViewport', 'uAnchorX', 'uAnchorY', 'uZoom', 'uFrameSpan', 'uDistance', 'uBasis', 'uTarget', 'uModel', 'uMode', 'uColor', 'uAlpha', 'uBase', 'uORM', 'uNormalMap', 'uEmission', 'uBaseFactor', 'uEmissionFactor', 'uFactors', 'uUp', 'uFog', 'uCut', 'uCutPass', 'uLightMix','uRideLight','uCinemaGrade','uLampPos[0]','uLampTarget[0]','uShadowBody[0]','uFixedKey']) U[n] = gl.getUniformLocation(prog, n);
+  for (const n of ['uViewport', 'uAnchorX', 'uAnchorY', 'uZoom', 'uFrameSpan', 'uDistance', 'uBasis', 'uTarget', 'uModel', 'uMode', 'uColor', 'uAlpha', 'uBase', 'uORM', 'uNormalMap', 'uEmission', 'uBaseFactor', 'uEmissionFactor', 'uFactors', 'uUp', 'uFog', 'uCut', 'uCutPass', 'uLightMix','uRideLight','uCinemaGrade','uIgnition','uLampPos[0]','uLampTarget[0]','uShadowBody[0]','uFixedKey']) U[n] = gl.getUniformLocation(prog, n);
 
   function mesh(positions, normals, indices, uv = null) {
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
@@ -277,7 +278,7 @@ export function createRenderer(canvas, { profileGpu = false } = {}) {
     setAfterburn(rig, materials) { afterburn.length = 0; for (const m of rig) afterburn.push({ name: m.name, ...soup(m.parts) }); this.materials = materials; },
     setGlow(p, n) { glow.set(p, n); },
     setMetal(p, n) { metal.set(p, n); },
-    frame(cam, view, { models, afterburnPose = null, ghostPose = null, ghostAlpha = 0.55, tension = 0, glowColorRuns = [], trails = [], boneModel = IDENT, boneAlpha = 1, background = [.055, .06, .07], fog = 1, cut = null, typography = null, worldTypography = null, lighting = null } = {}) {
+    frame(cam, view, { models, afterburnPose = null, ghostPose = null, ghostAlpha = 0.55, tension = 0, glowColorRuns = [], trails = [], boneModel = IDENT, boneAlpha = 1, background = [.055, .06, .07], fog = 1, cut = null, typography = null, worldTypography = null, lighting = null, ignition = null } = {}) {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const W = Math.round(view.width * dpr), H = Math.round(view.height * dpr);
       if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
@@ -330,6 +331,7 @@ export function createRenderer(canvas, { profileGpu = false } = {}) {
         gl.uniform1i(U.uMode, 4);
         gl.uniform3f(U.uUp, n[0] * B[0] + n[1] * B[1] + n[2] * B[2], n[0] * B[3] + n[1] * B[4] + n[2] * B[5], n[0] * B[6] + n[1] * B[7] + n[2] * B[8]);
         afterburn.forEach((a, i) => {
+          gl.uniform1f(U.uIgnition,a.name==='IGNITION_BUTTON'?(ignition?.emission||0):0);
           gl.uniformMatrix4fv(U.uModel, false, afterburnPose.matrices[i]);
           gl.bindVertexArray(a.vao);
           for (const r of a.runs) { const mt = this.materials[r.mat]; gl.uniform3fv(U.uColor, mt.color); gl.uniform4f(U.uFactors, mt.roughness, mt.metallic, 0, 0); gl.drawArrays(gl.TRIANGLES, r.first, r.count); }
