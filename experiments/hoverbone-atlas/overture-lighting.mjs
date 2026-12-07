@@ -209,10 +209,21 @@ export function createInstallation(T){
  return records.map(l=>{const s=T.scale/l.scale;return {...l,p:mul(l.p,s),q:mul(l.q,s),r:l.r*s};});
 }
 export function installation(T){let x=cache.get(T);if(!x){x=createInstallation(T);cache.set(T,x);}return x;}
-export function viewLighting(T,cam,board,mix=1){
+export function viewLighting(T,cam,board,mix=1,ride=0){
  const lights=installation(T),B=cam.marrowBasis,origin=[cam.target.x,cam.target.y,cam.target.z],view=p=>{const d=sub(p,origin);return [dot(d,B.slice(0,3)),dot(d,B.slice(3,6)),dot(d,B.slice(6,9))];};
  const pos=[],target=[],power=[];
  for(const l of lights){pos.push(...view(l.p),l.r);target.push(...view(l.q),l.power);}
  const shadow=[board.gimbal,...board.decks.map(d=>d.pod)].map((p,i)=>[...view(p),i===0?.012:.018]).flat();
- const fixedKey=unit([-.55,.8,.65]);return {mix,pos,target,shadow,key:[dot(fixedKey,B.slice(0,3)),dot(fixedKey,B.slice(3,6)),dot(fixedKey,B.slice(6,9))]};
+ const fixedKey=unit([-.55,.8,.65]);return {mix,ride,pos,target,shadow,key:[dot(fixedKey,B.slice(0,3)),dot(fixedKey,B.slice(3,6)),dot(fixedKey,B.slice(6,9))]};
+}
+
+// Shared world-space installation; RIDE retains a bounded navigation fill and its existing contact shade.
+export function lightingProfile({enabled,screen,performing,mode,fullTrailer,threshold=0}){
+ if(!enabled||!['ride','territory'].includes(screen))return null;
+ if(performing&&mode==='overture'){
+  if(!fullTrailer)return null;
+  const ride=Math.max(0,Math.min(1,threshold));return {mix:1-.38*ride,ride};
+ }
+ if(mode==='overture'||mode==='handoff')return null;
+ return {mix:.62,ride:1};
 }

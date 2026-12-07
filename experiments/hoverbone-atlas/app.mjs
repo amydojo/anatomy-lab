@@ -48,8 +48,9 @@ import {createKineticDirector as createFullTrailer,DURATION as FULL_TRAILER_DURA
 import {createKineticDirector as createThresholdTrailer} from './threshold-trailer.mjs';
 const trailerParam=new URLSearchParams(location.search).get('trailer');
 const fullTrailer=trailerParam==='full';
-import {viewLighting,installation} from './overture-lighting.mjs';
-const overtureLighting=fullTrailer&&new URLSearchParams(location.search).get('light')!=='original';
+import {viewLighting,installation,lightingProfile} from './overture-lighting.mjs';
+let canonLighting=new URLSearchParams(location.search).get('light')!=='original';
+let presentedLighting=null;
 const thresholdTrailer=fullTrailer&&new URLSearchParams(location.search).get('ending')!=='003';
 const spatialType=thresholdTrailer&&new URLSearchParams(location.search).get('type')!=='004';
 const horizonType=spatialType&&new URLSearchParams(location.search).get('type')!=='005';
@@ -549,10 +550,11 @@ function draw(now) {
     trails.push(...ghost.layers[0].items(ghost.t, 0.7), ...ghost.layers[1].items(ghost.t, 0.7));
     if (ghost.fid.exact && ghost.articulated) ghostPose = ghostPoseAt(ghost.sp, ghost.t, rider.m.p);
   }
+  presentedLighting=lightingProfile({enabled:canonLighting,screen,performing,mode:directorFrame?.mode,fullTrailer,threshold:directorFrame?.threshold||0});
   renderer.frame(cam, { width: W, height: H }, {
     models: afterburn ? null : vehicleModels(b), afterburnPose: afterburn ? afterburnPose(actor, renderT.world, poseSpin, tension) : null,
     ghostPose, tension, glowColorRuns: runs, trails, boneModel: boneModel(renderT.scale),
-    lighting:overtureLighting&&performing&&directorFrame?.mode==='overture'?viewLighting(renderT,cam,b,1-(directorFrame.threshold||0)):null,
+    lighting:presentedLighting?viewLighting(renderT,cam,b,presentedLighting.mix,presentedLighting.ride):null,
     typography:thresholdTrailer&&!spatialType&&directorFrame?.copy?{text:directorFrame.copy,opacity:directorFrame.opacity??1,y:directorFrame.invite?-.62:-.60,behind:directorFrame.copy.startsWith("You've")}:null,
     worldTypography:spatialType&&directorFrame?.mode==='overture'?spatialTitles.frame(director.elapsed,cam,renderT.world,{arrivalCamera:directorFrame.arrivalCamera}):null,
     cut: performing?(directorFrame.cut?{point:actor.visual().p,strength:.9,style:'ghost'}:null):cutaway > 0 && (!directorFrame||directorFrame.invite||directorFrame.mode==='handoff') ? { point: rider.visual().p, strength: cutaway, style: shotMode === 'B' ? 'ghost' : 'hole' } : null,
@@ -657,6 +659,8 @@ $('navTerritory').onclick = () => go(screen === 'territory' ? 'ride' : 'territor
 $('navImprint').onclick = () => go(screen === 'imprint' ? 'ride' : 'imprint');
 $('navRide').onclick = () => go('ride');
 $('territoryClose').onclick = () => go('ride');
+function syncLight(){const b=$('lightBtn');b.textContent=canonLighting?'LIGHT · CANON':'LIGHT · ORIGINAL';b.classList.toggle('on',canonLighting);b.setAttribute('aria-pressed',String(canonLighting));}
+$('lightBtn').onclick=()=>{canonLighting=!canonLighting;syncLight();};syncLight();
 // Camera presentation A/B: A = rotation-bounded orientation + HOLE (33096b8) · B = coupled shot + GHOST.
 function applyShot() {
   $('shotBtn').innerHTML = `SHOT <b>${shotMode}</b> · ${shotMode === 'B' ? 'GHOST' : 'HOLE'}`;
@@ -721,5 +725,5 @@ const app = {
     return enterTerritory(line.territory, line.scale, null, sp);
   },
 };
-window.__atlas = { get photometric(){const t=directorFrame?.scene?.T||T;return {enabled:overtureLighting,active:!!(overtureLighting&&directorFrame?.actor&&directorFrame.actor!==rider&&directorFrame.mode==='overture'),territory:t?.id,stations:t?installation(t):[],shot:directorFrame?.shot,elapsed:director?.elapsed};}, get typography(){return spatialTitles.diagnostics;}, get audio(){return localScore.diagnostics;}, get phaseAlignment(){return aligned?{arm:phaseArm,phase:resonance.phase,receptive:resonance.receptive,returning:resonance.returning,connected:resonance.connected}:null;}, get invitation(){return departureEvidence;}, get director(){return director;}, get loop() { return { acc, last, physMs, screen }; }, get rider() { return rider; }, get T() { return T; }, get screen() { return screen; }, get ghost() { return ghost; }, get drawing() { return drawing; }, recorder, storeReady, thumbs, readInput, app, get imprint() { return imprint; }, get continuity() { return continuity; }, get cam() { return cam; }, get wedge() { return wedge; }, perfLog, get anatomy() { return { quality: anatomyQuality, picked: anatomyPick, note: anatomyNote, triangles: renderer.boneTriangles }; } };
+window.__atlas = { get photometric(){const t=directorFrame?.scene?.T||T;return {enabled:canonLighting,active:!!presentedLighting,profile:presentedLighting,territory:t?.id,scale:t?.scale,stations:t?installation(t):[],shot:directorFrame?.shot,elapsed:director?.elapsed};}, get typography(){return spatialTitles.diagnostics;}, get audio(){return localScore.diagnostics;}, get phaseAlignment(){return aligned?{arm:phaseArm,phase:resonance.phase,receptive:resonance.receptive,returning:resonance.returning,connected:resonance.connected}:null;}, get invitation(){return departureEvidence;}, get director(){return director;}, get loop() { return { acc, last, physMs, screen }; }, get rider() { return rider; }, get T() { return T; }, get screen() { return screen; }, get ghost() { return ghost; }, get drawing() { return drawing; }, recorder, storeReady, thumbs, readInput, app, get imprint() { return imprint; }, get continuity() { return continuity; }, get cam() { return cam; }, get wedge() { return wedge; }, perfLog, get anatomy() { return { quality: anatomyQuality, picked: anatomyPick, note: anatomyNote, triangles: renderer.boneTriangles }; } };
 boot();
