@@ -35,7 +35,7 @@ uniform int uMode; uniform vec3 uColor; uniform float uAlpha; uniform highp floa
 uniform sampler2D uBase, uORM, uNormalMap, uEmission;
 uniform vec3 uBaseFactor, uEmissionFactor; uniform vec4 uFactors; uniform vec3 uUp; uniform float uFog;
 uniform highp vec4 uCut;   // sightline treatment: xyz = board point in view space, w = strength 0..1
-uniform float uLightMix; uniform highp vec4 uLampPos[4],uLampTarget[4]; uniform highp vec4 uShadowBody[3]; uniform vec3 uFixedKey;
+uniform float uLightMix,uRideLight; uniform highp vec4 uLampPos[4],uLampTarget[4]; uniform highp vec4 uShadowBody[3]; uniform vec3 uFixedKey;
 uniform int uCutPass;      // 0 off · 1 HOLE (hard cutaway) · 2 GHOST opaque pass · 3 GHOST translucent pass
 out vec4 outColor;
 const float PI = 3.14159265;
@@ -49,12 +49,15 @@ vec3 afterburnLight(vec3 n, vec3 v, vec3 l, vec3 radiance, vec3 C, float metal, 
 }
 // World-locked pools expressed in view coordinates; no per-frame lamp motion.
 float pool(int i, highp vec3 p, out vec3 L){
+ highp float r=uLampPos[i].w;
+ highp float radial=distance(p,uLampTarget[i].xyz);
+ if(radial>=r*1.35){L=vec3(0.,1.,0.);return 0.;}
  highp vec3 d=uLampPos[i].xyz-p;
- highp float D=length(d),r=uLampPos[i].w;
+ highp float D=length(d);
  L=vec3(d/max(D,1e-5));
  highp vec3 axis=normalize(uLampTarget[i].xyz-uLampPos[i].xyz);
  float cone=smoothstep(.50,.92,dot(axis,-L));
- float region=1.-smoothstep(r*.42,r*1.35,distance(p,uLampTarget[i].xyz));
+ float region=1.-smoothstep(r*.42,r*1.35,radial);
  return cone*region*uLampTarget[i].w/(1.+.65*D*D/(r*r));
 }
 // Soft projected body proxy: not a mesh shadow map. Occlusion only between light and receiver.
@@ -92,8 +95,8 @@ void main(){
     vec3 color = base * shade + vec3(.90, .85, .76) * (edge + .025 * key * key * key);
     if(uLightMix>0.){
       vec3 nn=normalize(vViewNormal);
-      vec3 lit=base*(.135+.23*max(dot(nn,uFixedKey),0.));
-      for(int i=0;i<4;i++){vec3 L;float w=pool(i,vView,L);if(w>.005){float nd=max(dot(nn,L),0.);lit+=base*vec3(1.,.91,.76)*w*nd*bodyShadow(i,vView)*.61;}}
+      vec3 lit=base*(mix(.135,.37,uRideLight)+mix(.23,.32,uRideLight)*max(dot(nn,uFixedKey),0.)+.13*uRideLight*max(dot(nn,-uFixedKey),0.));
+      for(int i=0;i<4;i++){vec3 L;float w=pool(i,vView,L);if(w>.005){float nd=max(dot(nn,L),0.);float occlusion=uRideLight>=.999?1.:mix(bodyShadow(i,vView),1.,uRideLight);lit+=base*vec3(1.,.91,.76)*w*nd*occlusion*mix(.61,.40,uRideLight);}}
       lit=lit/(1.+lit*.36);
       color=mix(color,lit,uLightMix);
     }
@@ -151,9 +154,9 @@ void main(){
     c += afterburnLight(N, V, normalize(vec3(-.55, .72, .56)), vec3(3.1, 3.0, 2.8), uColor, metal, rough);
     c += afterburnLight(N, V, normalize(vec3(.78, -.25, .56)), vec3(.8, 1.05, 1.35), uColor, metal, rough);
     if(uLightMix>0.){
-      vec3 lit=uColor*(.055+.06*up)+mix(vec3(.015),uColor*.20,metal)*(.3+.7*up);
+      vec3 lit=uColor*(mix(.055,.20,uRideLight)+.10*up)+mix(vec3(.015),uColor*mix(.20,.35,uRideLight),metal)*(.3+.7*up);
       lit+=afterburnLight(N,V,normalize(uFixedKey),vec3(.68,.73,.86),uColor,metal,rough);
-      for(int i=0;i<4;i++){vec3 L;float w=pool(i,vView,L);if(w>.005)lit+=afterburnLight(N,V,L,vec3(2.6,2.3,1.9)*w,uColor,metal,rough);}
+      for(int i=0;i<4;i++){vec3 L;float w=pool(i,vView,L);if(w>.005)lit+=afterburnLight(N,V,L,vec3(2.6,2.3,1.9)*w*mix(1.,.76,uRideLight),uColor,metal,rough);}
       c=mix(c,lit,uLightMix);
     }
     c = c / (1. + c * .45);
@@ -177,7 +180,7 @@ export function createRenderer(canvas, { profileGpu = false } = {}) {
   gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(prog));
   const U = {};
-  for (const n of ['uViewport', 'uAnchorX', 'uAnchorY', 'uZoom', 'uFrameSpan', 'uDistance', 'uBasis', 'uTarget', 'uModel', 'uMode', 'uColor', 'uAlpha', 'uBase', 'uORM', 'uNormalMap', 'uEmission', 'uBaseFactor', 'uEmissionFactor', 'uFactors', 'uUp', 'uFog', 'uCut', 'uCutPass', 'uLightMix','uLampPos[0]','uLampTarget[0]','uShadowBody[0]','uFixedKey']) U[n] = gl.getUniformLocation(prog, n);
+  for (const n of ['uViewport', 'uAnchorX', 'uAnchorY', 'uZoom', 'uFrameSpan', 'uDistance', 'uBasis', 'uTarget', 'uModel', 'uMode', 'uColor', 'uAlpha', 'uBase', 'uORM', 'uNormalMap', 'uEmission', 'uBaseFactor', 'uEmissionFactor', 'uFactors', 'uUp', 'uFog', 'uCut', 'uCutPass', 'uLightMix','uRideLight','uLampPos[0]','uLampTarget[0]','uShadowBody[0]','uFixedKey']) U[n] = gl.getUniformLocation(prog, n);
 
   function mesh(positions, normals, indices, uv = null) {
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
@@ -278,7 +281,7 @@ export function createRenderer(canvas, { profileGpu = false } = {}) {
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
       gl.useProgram(prog);
       gl.uniform1f(U.uFog, fog);
-      gl.uniform1f(U.uLightMix,lighting?.mix||0);
+      gl.uniform1f(U.uLightMix,lighting?.mix||0);gl.uniform1f(U.uRideLight,lighting?.ride||0);
       if(lighting){gl.uniform4fv(U['uLampPos[0]'],lighting.pos);gl.uniform4fv(U['uLampTarget[0]'],lighting.target);gl.uniform4fv(U['uShadowBody[0]'],lighting.shadow);gl.uniform3fv(U.uFixedKey,lighting.key);}
       gl.uniform2f(U.uViewport, view.width, view.height);
       gl.uniform1f(U.uAnchorX, cam.anchorX); gl.uniform1f(U.uAnchorY, cam.anchorY);
