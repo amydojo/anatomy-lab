@@ -37,6 +37,7 @@ export function createImprint({ app, renderer, storeReady }) {
   let full = null, part = null, legacyLayer = null, t = 0, playing = false, tIn = 0, tOut = 0, duration = 0;
   let show = [true, true], anatomy = 'VISIBLE', vehicle = true, style = 'DUAL TRACE', rangeTimer = 0;
   let studio=false, pinned=[], includeActive=true, backdrop='world', busy=false;
+  let page='library',syncWorkspace=()=>{};
   const view = { yaw: 0.7, pitch: 0.55, zoom: 1, target: [0, 0, 0], radius: 0.3 };
   const io = (text, bad = false) => { const el = $('ioStatus'); el.textContent = text; el.classList.toggle('bad', bad); clearTimeout(io.t); io.t = setTimeout(() => { el.textContent = ''; }, 4200); };
 
@@ -138,7 +139,7 @@ export function createImprint({ app, renderer, storeReady }) {
   $('lines').onclick = async (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const id = b.closest('.item').dataset.line, st = await storeReady, line = await st.loadLine(id); if (!line) return io('Line not found', true);
-    if (b.dataset.act === 'view') await select('line', line);
+    if (b.dataset.act === 'view') {await select('line', line);if(sel?.line===line){page=studio?'layers':'review';syncWorkspace();$('imprint').scrollTop=0;}}
     else if (b.dataset.act === 'ghost') { await select('line', line); app.setGhost(line, `“${line.title}”`); app.go('ride'); }
     else if (b.dataset.act === 'start') { await app.rideFromLine(line); app.setGhost(line, `“${line.title}”`); app.go('ride'); }
     else if (b.dataset.act === 'export') download(`${slug(line.title)}.hoverbone-line.json`, lineToJson(line), 'application/json');
@@ -148,7 +149,7 @@ export function createImprint({ app, renderer, storeReady }) {
     const b = e.target.closest('button'); if (!b) return;
     const item = b.closest('.item'), id = item.dataset.ride, legacy = item.dataset.legacy === '1', st = await storeReady;
     const rec = legacy ? await st.loadLegacy(id) : await st.loadRide(id); if (!rec) return io('Ride not found', true);
-    if (b.dataset.act === 'view') await select('ride', rec, legacy);
+    if (b.dataset.act === 'view') {await select('ride', rec, legacy);if(sel?.rec===rec){page=studio?'layers':'review';syncWorkspace();$('imprint').scrollTop=0;}}
     else if (b.dataset.act === 'ghost') { await select('ride', rec); app.setGhost(rec, `RIDE ${clock(rec.summary.duration)}`); app.go('ride'); }
     else if (b.dataset.act === 'del' && confirm('Delete this ride?')) { await st.removeRide(id); if (sel?.rec?.summary?.id === id) sel = null; renderLists(); }
   };
@@ -181,8 +182,9 @@ export function createImprint({ app, renderer, storeReady }) {
   function activeLayer(){if(!sel?.sp||!includeActive)return null;return {sp:sel.sp,source:sel.line?.id||sel.rec?.summary?.id,title:sel.line?.title||TERRITORIES[sel.sp.identity.territory].name+' / '+clock(duration),range:[tIn,clamp(t,tIn,tOut)],show:[...show],material:getTrailStyle(),expression:getTrailExpression()};}
   function makePinned(l){const layers=l.sp.contacts.map((c,i)=>{const layer=createTrailLayer(renderer,{color:i?ORCHID:ORANGE,alpha:.95,width:.00075,budget:1e9});const ids=[];for(let j=0;j<c.t.length;j++)if(c.t[j]>=l.range[0]&&c.t[j]<=l.range[1])ids.push(j);fillLayer(layer,Object.fromEntries(Object.entries(c).map(([k,v])=>[k,ids.map(j=>v[j])])));return layer;});return {...l,layers};}
   function releaseLayers(){for(const l of pinned)l.layers.forEach(x=>x.clear());pinned=[];}
-  function syncStudio(){studioPanel.hidden=!studio;studioToggle.classList.toggle('on',studio);header.querySelector('h2').textContent=studio?'IMPRINT / STUDIO':'IMPRINT';$('stActive').textContent='SELECTED · '+(includeActive?'ON':'OFF');$('stPin').disabled=!sel?.sp||!includeActive||pinned.length>=4;$('stInfo').textContent=pinned.length+' pinned layer(s) · '+(includeActive&&sel?.sp?'selected ride included':'selected ride excluded')+' · max 4 pinned layers';const target=$('stLayers');target.replaceChildren();for(const [i,l] of pinned.entries()){const row=document.createElement('div');row.className='studio-layer';const head=document.createElement('div');head.className='studio-layer-head';const name=document.createElement('span');name.textContent=String(i+1).padStart(2,'0')+' / '+l.title;const remove=document.createElement('button');remove.textContent='REMOVE';remove.onclick=()=>{l.layers.forEach(x=>x.clear());pinned.splice(i,1);syncStudio();};head.append(name,remove);row.append(head);const grid=document.createElement('div');grid.className='studio-grid';for(const [key,opts] of [['material',TRAIL_STYLES],['expression',TRAIL_EXPRESSIONS]]){const label=document.createElement('label');label.textContent=key.toUpperCase();const picker=document.createElement('select');for(const p of opts){const option=document.createElement('option');option.value=p.id;option.textContent=p.name;picker.append(option);}picker.value=l[key];picker.onchange=()=>{l[key]=picker.value;};label.append(picker);grid.append(label);}row.append(grid);target.append(row);}}
-  studioToggle.onclick=()=>{if(!studio&&pinned.length&&(!sel?.sp||!compatible(pinned[0].sp.identity,sel.sp.identity)||!fidelity(pinned[0].sp.identity,app.T).exact)){return io('Return to the composition anatomy or clear its layers before changing territory',true);}studio=!studio;if(studio){chooseStyle('EDITION');vehicle=false;$('iVehicle').classList.remove('on');}syncStudio();};
+  function syncStudio(){studioPanel.hidden=!studio;studioToggle.classList.toggle('on',studio);header.querySelector('h2').textContent=studio?'Studio':'Archive';$('stActive').textContent='SELECTED · '+(includeActive?'ON':'OFF');$('stPin').disabled=!sel?.sp||!includeActive||pinned.length>=4;$('stInfo').textContent=pinned.length+' pinned layer(s) · '+(includeActive&&sel?.sp?'selected ride included':'selected ride excluded')+' · max 4 pinned layers';const target=$('stLayers');target.replaceChildren();for(const [i,l] of pinned.entries()){const row=document.createElement('div');row.className='studio-layer';const head=document.createElement('div');head.className='studio-layer-head';const name=document.createElement('span');name.textContent=String(i+1).padStart(2,'0')+' / '+l.title;const remove=document.createElement('button');remove.textContent='REMOVE';remove.onclick=()=>{l.layers.forEach(x=>x.clear());pinned.splice(i,1);syncStudio();};head.append(name,remove);row.append(head);const grid=document.createElement('div');grid.className='studio-grid';for(const [key,opts] of [['material',TRAIL_STYLES],['expression',TRAIL_EXPRESSIONS]]){const label=document.createElement('label');label.textContent=key.toUpperCase();const picker=document.createElement('select');for(const p of opts){const option=document.createElement('option');option.value=p.id;option.textContent=p.name;picker.append(option);}picker.value=l[key];picker.onchange=()=>{l[key]=picker.value;};label.append(picker);grid.append(label);}row.append(grid);target.append(row);}syncWorkspace();}
+  function setWorkspace(mode){if(mode==='studio'&&!studio&&pinned.length&&(!sel?.sp||!compatible(pinned[0].sp.identity,sel.sp.identity)||!fidelity(pinned[0].sp.identity,app.T).exact)){return io('Return to the composition anatomy or clear its layers before changing territory',true);}studio=mode==='studio';page=studio?'layers':'library';if(studio){chooseStyle('EDITION');vehicle=false;$('iVehicle').classList.remove('on');}syncStudio();}
+  studioToggle.onclick=()=>setWorkspace(studio?'archive':'studio');
   $('stPin').onclick=()=>{const l=activeLayer();if(!l||l.range[1]<=l.range[0]||pinned.length>=4)return io('Choose a nonempty range first',true);if(pinned.length&&!compatible(pinned[0].sp.identity,l.sp.identity))return io('Incompatible source anatomy',true);pinned.push(makePinned(l));includeActive=false;syncStudio();io('Layer added');};
   $('stActive').onclick=()=>{includeActive=!includeActive;syncStudio();};
   $('stClear').onclick=()=>{releaseLayers();includeActive=true;syncStudio();};
@@ -243,6 +245,58 @@ export function createImprint({ app, renderer, storeReady }) {
     } catch (err) { io(err.message, true); }
   };
   $('iClear').onclick = async () => { if (!confirm('Delete every ATLAS ride on this device? Lines stay.')) return; const st = await storeReady; for (const r of await st.listRides()) await st.removeRide(r.id); sel = null; clearLayers(); renderLists(); };
+  // INTERFACE 001 — separate collection, inspection, authorship and publication.
+  {
+    const sheet=$('imprint');sheet.classList.add('workspace');
+    const tabBar=document.createElement('div');tabBar.className='workspace-tabs';tabBar.setAttribute('role','tablist');tabBar.setAttribute('aria-label','Workspace tools');
+    const tabs={},panes={};const heading=title=>{const el=document.createElement('h3');el.textContent=title;return el;};
+    const group=(...nodes)=>{const el=document.createElement('div');el.className='toggles';el.append(...nodes);return el;};
+    const linesTitle=$('lines').previousElementSibling,ridesTitle=$('rides').previousElementSibling;
+    const sourceRow=$('iRideJson').parentElement,formats=$('sDual').parentElement,actions=$('iGhost').parentElement,viewButtons=$('iPlay').parentElement;
+    const drawingTitle=actions.previousElementSibling;
+    const libraryActions=$('iImport').parentElement;
+    const status=$('ioStatus');status.classList.add('workspace-status');status.setAttribute('aria-live','polite');
+    const info=$('iInfo');
+    const studioGrid=studioPanel.querySelector('.studio-grid'),artHeading=studioGrid.previousElementSibling;
+    const artActions=$('stFrame').parentElement;
+    const backgroundLabel=$('stBg').parentElement,aspectLabel=$('stAspect').parentElement,resLabel=$('stRes').parentElement;
+    const lookGrid=document.createElement('div');lookGrid.className='studio-grid';lookGrid.append(backgroundLabel);
+    const publishGrid=document.createElement('div');publishGrid.className='studio-grid';publishGrid.append(aspectLabel,resLabel);
+    const studioLook=document.createElement('section');studioLook.append(heading('Artwork background'),lookGrid,group($('stFrame')));
+    const pngButton=$('stPng'),glbButton=$('stGlb');pngButton.classList.add('workspace-primary');glbButton.classList.add('workspace-primary');
+    const studioPublish=document.createElement('section');studioPublish.append(heading('Artwork format'),publishGrid,group(pngButton,glbButton));
+    artHeading.remove();studioGrid.remove();artActions.remove();
+    const add=(id,nodes)=>{const pane=document.createElement('section');pane.className='workspace-page';pane.id='imprint-'+id;pane.setAttribute('role','tabpanel');pane.append(...nodes);sheet.append(pane);panes[id]=pane;const button=document.createElement('button');button.type='button';button.setAttribute('role','tab');button.setAttribute('aria-controls',pane.id);button.onclick=()=>{page=id;syncWorkspace();sheet.scrollTop=0;};tabBar.append(button);tabs[id]=button;};
+    const archivePublish=document.createElement('section');archivePublish.append(heading('Sculpture format'),formats,group($('iPng')));
+    const dataGroup=group($('iRideJson'),$('iCsv'),$('iCamCsv'),$('iClear'));
+    const importGroup=group($('iImport'));
+    const note=document.createElement('p');note.className='note';note.textContent='Raw ride files preserve movement for future editions. Diagnostics and archive maintenance are separate from creative exports.';
+    const choose=document.createElement('button');choose.type='button';choose.textContent='OPEN IN STUDIO';choose.className='workspace-primary';choose.onclick=()=>setWorkspace('studio');
+    const back=document.createElement('button');back.type='button';back.textContent='BROWSE ARCHIVE';back.onclick=()=>{page='library';syncWorkspace();sheet.scrollTop=0;};
+    const studioLayerNote=document.createElement('p');studioLayerNote.className='note';studioLayerNote.textContent='Select a ride in Library, choose its material in Look, then add it as a layer. Each layer keeps its own treatment.';
+    const pinForm=group(back);
+    add('library',[importGroup,ridesTitle,$('rides'),linesTitle,$('lines')]);
+    add('review',[heading('Playback & range'),$('timeline'),viewButtons,heading('Material & expression'),controls,studioLook,group($('iGhost'),$('iSaveLine'),choose)]);
+    add('layers',[studioLayerNote,pinForm,studioPanel]);
+    add('publish',[archivePublish,studioPublish]);
+    // Raw movement data and diagnostics belong to the developer lab.
+    const clearComposition=document.createElement('button');clearComposition.type='button';clearComposition.textContent='CLEAR STUDIO LAYERS';clearComposition.onclick=()=>{if(!pinned.length)return io('No pinned layers');if(confirm('Clear the current studio composition? Original rides stay.')){releaseLayers();includeActive=true;syncStudio();io('Studio layers cleared');}};
+    add('lab',[heading('Developer lab / archive data'),note,dataGroup,group(clearComposition)]);
+    for(const el of [sourceRow,actions,libraryActions,drawingTitle])el.remove();
+    header.append(tabBar);header.after(info,status);info.style.margin='6px 0 8px';
+    studioToggle.hidden=true;
+    syncWorkspace=()=>{
+      const order=studio?['layers','review','publish','library','lab']:['library','review','publish','lab'];
+      if(!order.includes(page))page=order[0];
+      const labels={library:'Library',review:studio?'Look':'Review',layers:'Layers',publish:'Publish',lab:'Lab'};
+      for(const id of order)tabBar.append(tabs[id]);
+      for(const [id,button] of Object.entries(tabs)){button.hidden=!order.includes(id);button.textContent=labels[id];button.setAttribute('aria-selected',String(page===id));panes[id].hidden=page!==id;}
+      studioLook.hidden=!studio;studioPublish.hidden=!studio;archivePublish.hidden=studio;choose.hidden=studio;
+      const visible=document.body.classList.contains('imprint');$('navImprint').classList.toggle('on',visible&&!studio);$('navStudio').classList.toggle('on',visible&&studio);
+    };
+    syncWorkspace();
+  }
+
 
   // ---------- render ----------
   function render(artwork=null) {
@@ -278,6 +332,7 @@ export function createImprint({ app, renderer, storeReady }) {
 
   return {
     open() { if(pinned.length&&!fidelity(pinned[0].sp.identity,app.T).exact){studio=false;io('Return to the pinned composition territory to resume it',true);}syncStudio();materialPicker.value=getTrailStyle();expressionPicker.value=getTrailExpression();if(getTrailStyle()!=='classic'||getTrailExpression()!=='original')chooseStyle('EDITION');renderLists(); if (!sel) $('iInfo').textContent = 'Select a ride or a line. The most recent ride is at the top.'; },
+    setWorkspace,
     close() { playing = false; },
     refresh() { renderLists(); },
     frame(dt) {

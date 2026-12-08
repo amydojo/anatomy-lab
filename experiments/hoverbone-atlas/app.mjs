@@ -382,7 +382,7 @@ async function boot() {
     last=performance.now();
     openLaunchSelection();
     requestAnimationFrame(frame);
-  } catch (e) { status('Unavailable · ' + e.message); console.error(e); }
+  } catch (e) { document.body.classList.remove('cinematic-load'); status('Unavailable · ' + e.message); console.error(e); }
 }
 // ---------------- loop ----------------
 let metroAt = 0, trailItemsMs = 0, trailDrawCount = 0;
@@ -680,8 +680,10 @@ function go(next) {
   else { document.body.classList.remove('imprint'); if (screen === 'imprint') { imprint.close(); renderer.showBones(`${T.id}:${anatomyQuality}`); } }
   $('territory').classList.toggle('open', next === 'territory');
   screen = next;
+  document.body.classList.toggle('interface-panel',next!=='ride');
+  if(next==='territory'){syncChroma();syncBoard();syncTrail();syncExpression();}
   $('navRide').style.display = next === 'ride' ? 'none' : '';
-  $('navTerritory').classList.toggle('on', next === 'territory'); $('navImprint').classList.toggle('on', next === 'imprint');
+  $('navTerritory').classList.toggle('on', next === 'territory'); if(next!=='imprint'){$('navImprint').classList.remove('on');$('navStudio').classList.remove('on');}
   last = performance.now(); acc = 0;
 }
 function startCinema(){scoreGate=false;$('scoreGate').hidden=true;last=performance.now();$('introSound').style.display='block';$('introSound').textContent=localScore.playing?'SOUND ON':'SOUND';}
@@ -691,7 +693,8 @@ $('scoreSilent').onclick=()=>{localScore.silence();startCinema();};
 $('introSound').onclick=async()=>{try{const on=invitationIntro?await localScore.toggle(director?.elapsed||0):await score.toggle();$('introSound').textContent=on?'SOUND ON':'SOUND';}catch{$('introSound').textContent='SOUND UNAVAILABLE';}};
 $('experienceMenu').onclick=()=>document.body.classList.toggle('experience');
 $('navTerritory').onclick = () => go(screen === 'territory' ? 'ride' : 'territory');
-$('navImprint').onclick = () => go(screen === 'imprint' ? 'ride' : 'imprint');
+$('navImprint').onclick = () => { if(screen!=='imprint')go('imprint');imprint.setWorkspace('archive'); };
+$('navStudio').onclick = () => { if(screen!=='imprint')go('imprint');imprint.setWorkspace('studio'); };
 $('navRide').onclick = () => go('ride');
 $('territoryClose').onclick = () => go('ride');
 function syncLight(){const b=$('lightBtn');b.textContent=canonLighting?'LIGHT · CANON':'LIGHT · ORIGINAL';b.classList.toggle('on',canonLighting);b.setAttribute('aria-pressed',String(canonLighting));}
@@ -745,6 +748,28 @@ expressionGrid.style.cssText='display:grid;grid-template-columns:repeat(2,minmax
 const expressionButtons=TRAIL_EXPRESSIONS.map(p=>{const b=document.createElement('button');b.type='button';b.style.cssText='border-radius:9px;padding:10px;text-align:left;min-height:48px;touch-action:manipulation';b.textContent=p.name;b.title=p.note;b.onclick=()=>{setTrailExpression(p.id);syncExpression();};expressionGrid.append(b);return[p,b];});
 function syncExpression(){for(const [p,b] of expressionButtons){const active=getTrailExpression()===p.id;b.classList.toggle('on',active);b.setAttribute('aria-pressed',String(active));}}
 expressionPanel.append(expressionGrid);trailPanel.after(expressionPanel);syncExpression();
+// Consolidate existing controls by intent; move original nodes rather than clone handlers.
+{
+ const sheet=$('territory'),header=sheet.querySelector('header');
+ sheet.classList.add('workspace');
+ const tabs=document.createElement('div');tabs.className='workspace-tabs';tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Ride setup');
+ const pages={};
+ const heading=(id)=>Array.from(sheet.children).find(el=>el.tagName==='H3'&&el.textContent.trim().startsWith(id));
+ const release=heading('RELEASE'),releaseRow=release.nextElementSibling,releaseNote=releaseRow.nextElementSibling;
+ const lighting=heading('LIGHTING'),lightingRow=lighting.nextElementSibling,lightingNote=Array.from(sheet.children).find(el=>el.classList.contains('note')&&el.textContent.startsWith('Stationary environmental light'));
+ const scale=heading('SCALE'),spawn=heading('SPAWN');
+ const add=(id,label,nodes)=>{const pane=document.createElement('section');pane.className='workspace-page';pane.id='setup-'+id;pane.setAttribute('role','tabpanel');pane.append(...nodes.filter(Boolean));sheet.append(pane);const button=document.createElement('button');button.type='button';button.textContent=label;button.setAttribute('role','tab');button.setAttribute('aria-controls',pane.id);button.onclick=()=>show(id);tabs.append(button);pages[id]={pane,button};};
+ const show=id=>{for(const [key,{pane,button}] of Object.entries(pages)){pane.hidden=key!==id;button.setAttribute('aria-selected',String(key===id));}header.querySelector('h2').textContent=({territory:'Territory',world:'Atelier / World',board:'Atelier / Board',trail:'Atelier / Trail',settings:'Ride settings'})[id];sheet.scrollTop=0;};
+ const camRow=document.createElement('div');camRow.className='toggles';const cameraHeading=document.createElement('h3');cameraHeading.textContent='CAMERA & ANATOMY';const cameraButton=$('camBtn');cameraButton.classList.remove('ridehud');camRow.append(cameraButton,$('shotBtn'),$('anatomyBtn'));
+ add('territory','Territory',[$('cards'),scale,$('presets'),$('scaleSlider').parentElement,$('scaleInfo'),spawn,$('spawns'),$('territoryGo').parentElement,$('sourceNote')]);
+ $('territoryGo').classList.add('workspace-primary');
+ add('world','World',[chromaPanel]);
+ add('board','Board',[boardPanel]);
+ add('trail','Trail',[trailPanel,expressionPanel]);
+ add('settings','Settings',[release,releaseRow,releaseNote,lighting,lightingRow,lightingNote,cameraHeading,camRow]);
+ header.append(tabs);show('territory');
+}
+
 // A presentation-only launch gate. No physics, director clock or score progression while choosing.
 let launchSelectionActive=false,launchSelectionDirty=false,launchSelectionSize='';
 function openLaunchSelection(){
@@ -782,7 +807,7 @@ function openLaunchSelection(){
  `;
  document.head.append(style);
  const gate=document.createElement('div');gate.id='launchSelection';gate.setAttribute('role','dialog');gate.setAttribute('aria-modal','true');gate.setAttribute('aria-label','Choose your world and board');
- gate.innerHTML='<header class="ls-head"><div class="ls-kicker">MAPO DOFU™ INDUSTRIES / HOVER BONE</div><h1 id="ls-title">Choose your world.</h1><p class="ls-sub">A world and its instrument, composed together.</p></header><section class="ls-panel"><div class="ls-scroll"><div class="ls-label"><span>01 / WORLD</span><span id="ls-worldname"></span></div><div class="ls-worlds"></div><div class="ls-board"><div class="ls-label" style="margin:0;flex:none">02 / BOARD</div><select aria-label="Board edition"></select><button type="button" class="ls-match">SIGNATURE</button></div><div class="ls-board"><div class="ls-label" style="margin:0;flex:none">03 / TRAIL</div><select aria-label="Trail material" class="ls-trail"></select></div><div class="ls-board"><div class="ls-label" style="margin:0;flex:none">04 / EXPRESSION</div><select aria-label="Trail expression" class="ls-expression"></select></div><div class="ls-status" aria-live="polite"></div></div><footer class="ls-footer"><button type="button" class="ls-enter">ENTER EXPERIENCE ↗</button></footer></section>';
+ gate.innerHTML='<header class="ls-head"><div class="ls-kicker">MAPO DOFU™ INDUSTRIES / HOVER BONE</div><h1 id="ls-title">Choose your world.</h1><p class="ls-sub">Atelier · world, instrument and expression.</p></header><section class="ls-panel"><div class="ls-scroll"><div class="ls-label"><span>01 / WORLD</span><span id="ls-worldname"></span></div><div class="ls-worlds"></div><div class="ls-board"><div class="ls-label" style="margin:0;flex:none">02 / BOARD</div><select aria-label="Board edition"></select><button type="button" class="ls-match">SIGNATURE</button></div><div class="ls-board"><div class="ls-label" style="margin:0;flex:none">03 / TRAIL</div><select aria-label="Trail material" class="ls-trail"></select></div><div class="ls-board"><div class="ls-label" style="margin:0;flex:none">04 / EXPRESSION</div><select aria-label="Trail expression" class="ls-expression"></select></div><div class="ls-status" aria-live="polite"></div></div><footer class="ls-footer"><button type="button" class="ls-enter">ENTER EXPERIENCE ↗</button></footer></section>';
  const worldGrid=gate.querySelector('.ls-worlds'),boardSelect=gate.querySelector('select'),trailSelect=gate.querySelector('.ls-trail'),expressionSelect=gate.querySelector('.ls-expression');
  const worldButtons=COLORWAYS.map(p=>{const b=document.createElement('button');b.type='button';b.className='ls-world';const chips=document.createElement('span');chips.className='ls-swatches';for(const color of p.colors){const chip=document.createElement('span');chip.style.background=color;chips.append(chip);}const paired=BOARD_COLORWAYS.find(x=>x.id===SIGNATURE_BOARDS[p.id]);for(const [i,color] of [paired.colors[0],paired.colors[3]].entries()){const chip=document.createElement('span');chip.style.background=color;if(i===0)chip.className='ls-boardchip';chips.append(chip);}const name=document.createElement('span');name.textContent=p.name;const pair=document.createElement('span');pair.className='ls-pair';pair.textContent='+ '+paired.name;b.append(chips,name,pair);b.title=SIGNATURE_NOTES[p.id];b.onclick=()=>{selectWorldSignature(p.id);sync();};worldGrid.append(b);return [p,b];});
  for(const p of BOARD_COLORWAYS){const option=document.createElement('option');option.value=p.id;option.textContent=p.name;boardSelect.append(option);}
