@@ -38,7 +38,7 @@ export function createImprint({ app, renderer, storeReady }) {
   let show = [true, true], anatomy = 'VISIBLE', vehicle = true, style = 'DUAL TRACE', rangeTimer = 0;
   let studio=false, pinned=[], includeActive=true, backdrop='world', busy=false;
   let page='library',syncWorkspace=()=>{};
-  let focus=false,focusMix=0,restoring=false,saveTimer=0,projectLoaded=false;
+  let focus=false,focusMix=0,restoring=false,saveTimer=0,projectLoaded=false,viewTransition=null;
   const projectKey='hoverbone.studio004';
   const view = { yaw: 0.7, pitch: 0.55, zoom: 1, target: [0, 0, 0], radius: 0.3 };
   const io = (text, bad = false) => { const el = $('ioStatus'); el.textContent = text; el.classList.toggle('bad', bad); clearTimeout(io.t); io.t = setTimeout(() => { el.textContent = ''; }, 4200); };
@@ -49,14 +49,15 @@ export function createImprint({ app, renderer, storeReady }) {
   canvas.addEventListener('pointerdown', (e) => { if (!document.body.classList.contains('imprint')) return; pointers.set(e.pointerId, [e.clientX, e.clientY]); try { canvas.setPointerCapture(e.pointerId); } catch {} });
   canvas.addEventListener('pointermove', (e) => {
     if (!pointers.has(e.pointerId) || !document.body.classList.contains('imprint')) return;
+    viewTransition=null;
     const [x, y] = pointers.get(e.pointerId); pointers.set(e.pointerId, [e.clientX, e.clientY]);
     if (pointers.size === 1) { view.yaw -= (e.clientX - x) * 0.008; view.pitch = clamp(view.pitch + (e.clientY - y) * 0.008, -1.45, 1.45); }
     else if (pointers.size === 2) { const [a, b] = [...pointers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) view.zoom = clamp(view.zoom * (d / pinch), 0.25, 12); pinch = d; }
   });
   const up = (e) => { pointers.delete(e.pointerId); if (pointers.size < 2) pinch = 0; };
   for (const ty of ['pointerup', 'pointercancel']) canvas.addEventListener(ty, up);
-  canvas.addEventListener('wheel', (e) => { if (!document.body.classList.contains('imprint')) return; e.preventDefault(); view.zoom = clamp(view.zoom * Math.exp(-e.deltaY * 0.0015), 0.25, 12); }, { passive: false });
-  canvas.addEventListener('dblclick', () => { if (document.body.classList.contains('imprint')) { view.zoom = 1; view.yaw = 0.7; view.pitch = 0.55; } });
+  canvas.addEventListener('wheel', (e) => { if (!document.body.classList.contains('imprint')) return; e.preventDefault(); viewTransition=null; view.zoom = clamp(view.zoom * Math.exp(-e.deltaY * 0.0015), 0.25, 12); }, { passive: false });
+  canvas.addEventListener('dblclick', () => { if (document.body.classList.contains('imprint')) { viewTransition=null;view.zoom = 1; view.yaw = 0.7; view.pitch = 0.55; } });
 
   // Cache actual inspector dimensions outside the frame loop.
   let panelSize=null;
@@ -75,15 +76,18 @@ export function createImprint({ app, renderer, storeReady }) {
     return {w,h,x:edge+w/2,y:top+h/2};
   }
   function camera(W, H, artwork=false) {
+    const blend=artwork||!viewTransition?1:Math.min(1,viewTransition.age/.34),q=blend*blend*(3-2*blend);
+    const from=viewTransition?.from||view;
+    const target=view.target.map((v,k)=>from.target[k]+(v-from.target[k])*q),radius=from.radius+(view.radius-from.radius)*q,visualZoom=from.zoom+(view.zoom-from.zoom)*q;
     const cp = Math.cos(view.pitch), back = [cp * Math.sin(view.yaw), Math.sin(view.pitch), cp * Math.cos(view.yaw)];
     const right = unit(cross([0, 1, 0], back)), vertical = cross(back, right);
     // Only the review/studio orbit camera is reframed. Exports retain their full canvas.
     const normal=studioViewport(W,H,panelSize),whole={w:W,h:H,x:W/2,y:H/2};
     const frame=artwork?whole:Object.fromEntries(Object.keys(whole).map(k=>[k,normal[k]+(whole[k]-normal[k])*focusMix]));
-    const ext = Math.max(view.radius, 0.02);
-    const zoom = (0.85 * Math.min(frame.w,frame.h) / 2) / (ext * Math.min(W / 3.25, H / 3.25)) * view.zoom;
+    const ext = Math.max(radius, 0.02);
+    const zoom = (0.85 * Math.min(frame.w,frame.h) / 2) / (ext * Math.min(W / 3.25, H / 3.25)) * visualZoom;
     return {
-      marrowBasis: [...right, ...vertical, ...back], target: { x: view.target[0], y: view.target[1], z: view.target[2] },
+      marrowBasis: [...right, ...vertical, ...back], target: { x: target[0], y: target[1], z: target[2] },
       marrowDistance: clamp(ext * 4, 0.25, 14), zoom, frameSpan: 3.25,
       anchorX: frame.x/W, anchorY: frame.y/H,
     };
@@ -111,7 +115,8 @@ export function createImprint({ app, renderer, storeReady }) {
       fillLayer(l, sub); return l;
     });
   }
-  function frameView() {
+  function frameView(animate=false) {
+    const from={target:[...view.target],radius:view.radius,zoom:view.zoom};
     let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
     const grow = (x, y, z) => { if (!Number.isFinite(x)) return; lo = [Math.min(lo[0], x), Math.min(lo[1], y), Math.min(lo[2], z)]; hi = [Math.max(hi[0], x), Math.max(hi[1], y), Math.max(hi[2], z)]; };
     if (sel.sp) for (const sp of [sel.sp,...(studio?pinned.map(l=>l.sp):[])]) for (const c of sp.contacts) for (let i = 0; i < c.t.length; i += 4) grow(c.x[i], c.y[i], c.z[i]);
@@ -119,11 +124,13 @@ export function createImprint({ app, renderer, storeReady }) {
     if (!Number.isFinite(lo[0])) { const T = app.T; lo = T.parts[0].min.map((v) => v * T.scale); hi = T.parts[0].max.map((v) => v * T.scale); }
     view.target = lo.map((v, k) => (v + hi[k]) / 2); view.radius = Math.max(0.05, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2);
     view.zoom = 1;
+    viewTransition=animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches?{from,age:0}:null;
   }
 
   // ---------- selection ----------
   async function select(kind, obj, legacy = false) {
     const sp = obj.spatial;
+    const sameScene=!!(sel?.sp&&sp&&compatible(sel.sp.identity,sp.identity));
     if(pinned.length&&(!sp||!compatible(pinned[0].sp.identity,sp.identity)))return io('Layers must share the same anatomy and scale. Clear layers to switch.',true);
     includeActive=true;
     const id = sp ? sp.identity.territory : 'femur', scale = sp ? sp.identity.scale : 1;
@@ -134,7 +141,7 @@ export function createImprint({ app, renderer, storeReady }) {
     duration = sp ? sp.pose.t[sp.pose.t.length - 1] : obj.columns.t[obj.columns.t.length - 1];
     t = duration; tIn = 0; tOut = duration; playing = false;
     $('tScrub').value = '1000'; $('tIn').value = '0'; $('tOut').value = '1000';
-    buildLayers(); frameView(); syncInfo(fid);
+    buildLayers(); frameView(sameScene&&!restoring); syncInfo(fid);
     for (const b of ['iGhost', 'iSaveLine', 'iGlb']) $(b).disabled = !sp || (b === 'iSaveLine' && kind === 'line');
     renderLists();syncStudio();queueSave();
   }
@@ -268,7 +275,7 @@ export function createImprint({ app, renderer, storeReady }) {
       chooseStyle(Object.values(styles).includes(saved.style)?saved.style:'EDITION');
       if(saved.view&&[saved.view.yaw,saved.view.pitch,saved.view.zoom,saved.view.radius,...(saved.view.target||[])].every(Number.isFinite)&&saved.view.target?.length===3)Object.assign(view,saved.view);
       $('tIn').value=String(Math.round(tIn/Math.max(duration,1e-9)*1000));$('tOut').value=String(Math.round(tOut/Math.max(duration,1e-9)*1000));$('iNose').classList.toggle('on',show[0]);$('iTail').classList.toggle('on',show[1]);$('iVehicle').classList.toggle('on',vehicle);$('iAnatomy').textContent='ANATOMY: '+anatomy;$('stBg').value=backdrop;$('stAspect').value=saved.aspect||'square';$('stRes').value=saved.res||'2048';
-      buildRange();page=saved.page||'layers';projectLoaded=true;syncStudio();io('Studio restored');return true;
+      viewTransition=null;buildRange();page=saved.page||'layers';projectLoaded=true;syncStudio();io('Studio restored');return true;
     }catch(e){projectLoaded=false;io(e.message,true);return false;}
     finally{restoring=false;document.body.classList.remove('studio-restoring');}
   }
@@ -291,7 +298,7 @@ export function createImprint({ app, renderer, storeReady }) {
   $('stActive').onclick=()=>{includeActive=!includeActive;syncStudio();};
   $('stClear').onclick=()=>{releaseLayers();includeActive=true;syncStudio();};
   $('stBg').onchange=e=>{backdrop=e.target.value;};
-  $('stFrame').onclick=()=>{if(sel)frameView();};
+  $('stFrame').onclick=()=>{if(sel)frameView(true);};
   $('stPng').onclick=async()=>{if(busy||(!sel?.sp&&!pinned.length))return;busy=true;try{const size=+$('stRes').value,aspect=$('stAspect').value,W=aspect==='portrait'?Math.round(size*.8):size,H=aspect==='landscape'?Math.round(size*9/16):size;const blob=await artworkPng(W,H);download('hoverbone-studio-'+fileStamp(new Date().toISOString())+'.png',blob,'image/png');io(W+' × '+H+' PNG');}catch(e){io(e.message,true);}finally{busy=false;}};
   $('stGlb').onclick=()=>{if(busy)return;busy=true;try{exportComposition();}catch(e){io(e.message,true);}finally{busy=false;}};
   function exportComposition(){const active=activeLayer(),layers=[...pinned,...(active?[active]:[])];if(!layers.length)return io('Add a ride first.',true);const T=app.T;if(layers.some(l=>!compatible(layers[0].sp.identity,l.sp.identity)||!fidelity(l.sp.identity,T).exact))return io('Layers must share the original anatomy.',true);
@@ -444,10 +451,11 @@ export function createImprint({ app, renderer, storeReady }) {
   return {
     open() { if(pinned.length&&!fidelity(pinned[0].sp.identity,app.T).exact){studio=false;io('Return to the original anatomy to resume your composition.',true);}syncStudio();materialPicker.value=getTrailStyle();expressionPicker.value=getTrailExpression();if(getTrailStyle()!=='classic'||getTrailExpression()!=='original')chooseStyle('EDITION');renderLists(); if (!sel) $('iInfo').textContent = 'Select a ride or line.'; },
     setWorkspace,
-    close() { playing = false;saveProject();setFocus(false);focusMix=0;if(studio){releaseLayers();studio=false;projectLoaded=false;} },
+    close() { playing = false;saveProject();setFocus(false);focusMix=0;viewTransition=null;if(studio){releaseLayers();studio=false;projectLoaded=false;} },
     get restoring(){return restoring;},
     refresh() { renderLists(); },
     frame(dt) {
+      if(viewTransition){viewTransition.age+=Math.max(0,dt);if(viewTransition.age>=.34)viewTransition=null;}
       focusMix+=(Number(focus)-focusMix)*(1-Math.exp(-Math.max(0,dt)*14));
       if(Math.abs(Number(focus)-focusMix)<.001)focusMix=Number(focus);
       if (playing) { t = Math.min(tOut, t + dt); if (t >= tOut) { playing = false; $('iPlay').textContent = 'PLAY';queueSave(); } }
