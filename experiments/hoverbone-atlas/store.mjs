@@ -44,10 +44,11 @@ export async function createStore() {
         // Issue dependent writes inside the request callback (Safari transaction lifetime).
         let stale=false;
         const req=rides.get(id);
-        req.onsuccess=()=>{const prev=req.result;if(older(prev?{summary:prev}:null,rec)){stale=true;return;}
+        req.onsuccess=()=>{try{const prev=req.result;if(older(prev?{summary:prev}:null,rec)){stale=true;return;}
           rides.put(rec.summary);
           tx.objectStore('samples').put({id,columns:rec.columns,spatial:rec.spatial,camera:rec.camera||null,format:rec.format,version:rec.version});
-        };
+        }catch(e){try{tx.abort();}catch{} }};
+
         await completion;
         if(memory.rides.get(id)===rec)memory.rides.delete(id);
         return {persistent:true,id,stale};
