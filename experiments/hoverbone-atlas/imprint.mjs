@@ -177,8 +177,8 @@ export function createImprint({ app, renderer, storeReady }) {
   function queueThumbnails(store,revision){
     thumbObserver?.disconnect();const nodes=Array.from($('rides').querySelectorAll('img[data-trace]'));
     const pending=[];let running=false;
-    async function drain(){if(running)return;running=true;try{while(pending.length&&revision===listRevision){const img=pending.shift(),id=img.dataset.trace;if(!img.isConnected)continue;let src=thumbCache.get(id);if(src===undefined){try{src=traceThumbnail((await store.loadRide(id))?.spatial)||null;thumbCache.set(id,src);if(thumbCache.size>60)thumbCache.delete(thumbCache.keys().next().value);}catch{src=null;}}
-      if(revision===listRevision&&img.isConnected&&src){img.src=src;img.hidden=false;}await new Promise(r=>setTimeout(r,20));
+    async function drain(){if(running)return;running=true;try{while(pending.length&&revision===listRevision){const img=pending.shift(),id=img.dataset.trace;if(!img.isConnected)continue;const key=id+'|'+img.dataset.revision;let src=thumbCache.get(key);if(src===undefined){try{src=traceThumbnail((await store.loadRide(id))?.spatial)||null;if(src)thumbCache.set(key,src);if(thumbCache.size>60)thumbCache.delete(thumbCache.keys().next().value);}catch{src=null;}}
+      if(revision===listRevision&&img.isConnected){if(src){img.src=src;img.hidden=false;}else{img.hidden=true;}}await new Promise(r=>setTimeout(r,20));
     }}finally{running=false;}}
     if(typeof IntersectionObserver==='function'){thumbObserver=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){thumbObserver.unobserve(e.target);pending.push(e.target);}drain();},{root:$('imprint'),rootMargin:'100px'});for(const img of nodes)thumbObserver.observe(img);}
     else{pending.push(...nodes.slice(0,8));drain();}
@@ -186,11 +186,13 @@ export function createImprint({ app, renderer, storeReady }) {
   async function renderLists() {
     const revision=++listRevision;
     const st = await storeReady.catch(() => null); if (!st) return;
-    const [rides, lines, legacy] = await Promise.all([st.listRides().catch(() => []), st.listLines().catch(() => []), st.listLegacy().catch(() => [])]);
+    let rides;try{rides=await st.listRides();}catch(e){io('Archive read failed: '+(e.message||'device storage unavailable'),true);return;}const [lines,legacy]=await Promise.all([st.listLines().catch(()=>[]),st.listLegacy().catch(()=>[])]);
     if(revision!==listRevision)return;
+    const health=$('archiveHealth'),pending=app.archiveStatus?.pending||0,unsaved=rides.filter(r=>r.sessionOnly).length;
+    if(health){health.textContent=pending?'Saving ride…':unsaved?unsaved+' ride(s) in session memory — export or retry before closing.':!st.persistent?'Device storage unavailable — rides are not durable.':rides.length+' saved ride'+(rides.length===1?'':'s');health.classList.toggle('bad',!!unsaved||!st.persistent);}
     const cur = sel ? (sel.line ? sel.line.id : sel.rec.summary.id) : null;
     $('lines').innerHTML = lines.length ? lines.map((l) => `<div class="item${l.id === cur ? ' on' : ''}" data-line="${l.id}"><span>${l.preview ? `<img src="${l.preview}" alt="" style="width:72px;height:44px;object-fit:cover;border-radius:6px;float:left;margin-right:8px">` : ''}<b>${escapeHtml(l.title)}</b><br>${TERRITORIES[l.territory]?.name || l.territory} · ${fmtScale(l.scale)} · ${l.duration.toFixed(1)} s · ${l.distance.toFixed(1)} m</span><span class="acts"><button data-act="view">OPEN</button><button data-act="ghost">GHOST</button><button data-act="start" title="Ride from this line’s starting point">RIDE</button><button data-act="export" aria-label="Export line JSON">JSON</button><button data-act="del" aria-label="Delete">✕</button></span></div>`).join('') : '<p class="note" style="margin:0">No saved lines yet.</p>';
-    const row = (r, legacyRow) => `<div class="item${r.id === cur ? ' on' : ''}" data-ride="${r.id}" data-legacy="${legacyRow ? 1 : 0}"><span>${legacyRow?'':`<img class="trace-thumb" data-trace="${escapeHtml(r.id)}" alt="Recorded contact paths" width="120" height="72">`}<b>${TERRITORIES[r.territory]?.name || 'FEMUR'} · ${fmtScale(r.scale || 1)}${legacyRow ? ' · LEGACY' : r.imported ? ' · IMPORTED' : ''}</b><br>${stamp(r.startedAt)} · ${clock(r.duration)} · ${r.distance.toFixed(1)} m${legacyRow ? ' · Path only' : ''}</span><span class="acts"><button data-act="view">OPEN</button>${legacyRow ? '' : '<button data-act="ghost">GHOST</button><button data-act="del" aria-label="Delete">✕</button>'}</span></div>`;
+    const row = (r, legacyRow) => `<div class="item${r.id === cur ? ' on' : ''}" data-ride="${r.id}" data-legacy="${legacyRow ? 1 : 0}"><span>${legacyRow?'':`<img class="trace-thumb" data-trace="${escapeHtml(r.id)}" data-revision="${escapeHtml(String(r.endedAt||'')+'|'+r.duration+'|'+(r.drawingPoints||[]).join(','))}" alt="Recorded contact paths" width="120" height="72">`}<b>${TERRITORIES[r.territory]?.name || 'FEMUR'} · ${fmtScale(r.scale || 1)}${legacyRow ? ' · LEGACY' : r.sessionOnly ? ' · NOT SAVED' : r.endReason==='interrupted' ? ' · CHECKPOINT' : r.imported ? ' · IMPORTED' : ''}</b><br>${stamp(r.startedAt)} · ${clock(r.duration)} · ${r.distance.toFixed(1)} m${legacyRow ? ' · Path only' : ''}</span><span class="acts"><button data-act="view">OPEN</button>${legacyRow ? '' : '<button data-act="ghost">GHOST</button><button data-act="del" aria-label="Delete">✕</button>'}</span></div>`;
     $('rides').innerHTML = (rides.length || legacy.length) ? rides.map((r) => row(r, false)).join('') + legacy.map((r) => row(r, true)).join('') : '<p class="note" style="margin:0">Rides are saved automatically.</p>';
     queueThumbnails(st,revision);
   }
@@ -349,8 +351,9 @@ export function createImprint({ app, renderer, storeReady }) {
     const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
     try {
       const text = await f.text(), j = JSON.parse(text), st = await storeReady;
+      if(j.format==='mapo-dofu/hoverbone-archive'){if(j.version!==1||!Array.isArray(j.rides)||!Array.isArray(j.lines))throw Error('Invalid archive file');let n=0,unsaved=0;for(const entry of j.rides)for(const r of rideFromJson(entry)){const result=await st.putRide(r);n++;if(!result.persistent)unsaved++;}for(const l of j.lines)await st.putLine(lineFromJson(l));io(n+' rides restored'+(unsaved?' · '+unsaved+' not saved to device':''),!!unsaved);renderLists();return;}
       if (j.format === 'mapo-dofu/hoverbone-atlas-line') { const line = lineFromJson(j); line.id = line.id || `line-import-${Date.now()}`; await st.putLine(line); io(`Imported line “${line.title}”`); renderLists(); await select('line', line); }
-      else { const recs = rideFromJson(j); for (const r of recs) { r.summary.imported = true; await st.putRide(r); } io(`Imported ${recs.length} ride${recs.length > 1 ? 's' : ''}${recs[0].legacy ? ' (legacy: gimbal path only)' : ''}`); renderLists(); await select('ride', recs[0], !!recs[0].legacy); }
+      else { const recs = rideFromJson(j); let unsaved=0;for (const r of recs) { r.summary.imported = true;const result=await st.putRide(r);if(!result.persistent)unsaved++; } io(`Imported ${recs.length} ride${recs.length > 1 ? 's' : ''}${recs[0].legacy ? ' (legacy: gimbal path only)' : ''}${unsaved?' · not saved to device':''}`,!!unsaved); renderLists(); await select('ride', recs[0], !!recs[0].legacy); }
     } catch (err) { io(err.message, true); }
   };
   $('iClear').onclick = async () => { if (!confirm('Delete every ATLAS ride on this device? Lines stay.')) return; const st = await storeReady; for (const r of await st.listRides()) await st.removeRide(r.id); sel = null; clearLayers(); renderLists(); };
@@ -379,12 +382,13 @@ export function createImprint({ app, renderer, storeReady }) {
     const archivePublish=document.createElement('section');archivePublish.append(heading('Sculpture format'),formats,group($('iPng')));
     const dataGroup=group($('iRideJson'),$('iCsv'),$('iCamCsv'),$('iClear'));
     const importGroup=group($('iImport'));
+    const health=document.createElement('p');health.id='archiveHealth';health.className='note';health.setAttribute('role','status');
     const note=document.createElement('p');note.className='note';note.textContent='JSON preserves the original movement.';
     const choose=document.createElement('button');choose.type='button';choose.textContent='OPEN IN STUDIO';choose.className='workspace-primary';choose.onclick=()=>setWorkspace('studio',true);
     const back=document.createElement('button');back.type='button';back.textContent='CHOOSE RIDE';back.onclick=()=>{page='library';syncWorkspace();sheet.scrollTop=0;};
     const studioLayerNote=document.createElement('p');studioLayerNote.className='note';studioLayerNote.textContent='Choose a ride, style it in Look, then add a layer.';
     const pinForm=group(back);
-    add('library',[importGroup,ridesTitle,$('rides'),linesTitle,$('lines')]);
+    add('library',[health,importGroup,ridesTitle,$('rides'),linesTitle,$('lines')]);
     add('review',[heading('Playback'),$('timeline'),viewButtons,heading('Material & expression'),controls,studioLook,group($('iGhost'),$('iSaveLine'),choose)]);
     add('layers',[studioLayerNote,pinForm,studioPanel]);
     add('publish',[archivePublish,studioPublish]);
@@ -392,7 +396,9 @@ export function createImprint({ app, renderer, storeReady }) {
     const clearComposition=document.createElement('button');clearComposition.type='button';clearComposition.textContent='CLEAR STUDIO LAYERS';clearComposition.onclick=()=>{if(!pinned.length)return io('No pinned layers');if(confirm('Clear the current studio composition? Original rides stay.')){releaseLayers();includeActive=true;syncStudio();io('Studio layers cleared');}};
     const retryProject=document.createElement('button');retryProject.type='button';retryProject.textContent='RESUME SAVED PROJECT';retryProject.onclick=()=>{const saved=readProject();if(!saved)return io('No saved project');if(!studio)setWorkspace('studio');else resumeProject(saved);};
     const resetProject=document.createElement('button');resetProject.type='button';resetProject.textContent='NEW STUDIO PROJECT';resetProject.onclick=()=>{if(!confirm('Replace saved Studio settings? Original rides and lines stay.'))return;try{localStorage.removeItem(projectKey);}catch{}releaseLayers();projectLoaded=true;includeActive=true;if(!studio)setWorkspace('studio');syncStudio();queueSave();};
-    add('lab',[heading('Data & maintenance'),note,dataGroup,group(clearComposition),heading('Studio project'),group(retryProject,resetProject)]);
+    const retrySaves=document.createElement('button');retrySaves.type='button';retrySaves.textContent='RETRY UNSAVED RIDES';retrySaves.onclick=async()=>{try{const st=await storeReady;const results=await st.retryRides();io(results.some(x=>!x.persistent)?'Device storage still unavailable':results.length?'Pending rides saved':'No pending rides',results.some(x=>!x.persistent));renderLists();}catch(e){io(e.message,true);}};
+    const backup=document.createElement('button');backup.type='button';backup.textContent='BACK UP ARCHIVE';backup.onclick=async()=>{try{const st=await storeReady,parts=['{"format":"mapo-dofu/hoverbone-archive","version":1,"rides":['];let n=0;for(const r of await st.listRides()){const rec=await st.loadRide(r.id);if(!rec)throw Error('Cannot read ride '+r.id);if(n++)parts.push(',');parts.push(rideToJson(rec));}parts.push('],"lines":[');let m=0;for(const l of await st.listLines()){if(m++)parts.push(',');parts.push(lineToJson(l));}parts.push(']}');download('hoverbone-archive-'+fileStamp(new Date().toISOString())+'.json',new Blob(parts,{type:'application/json'}),'application/json');io(n+' rides and '+m+' lines backed up');}catch(e){io(e.message,true);}};
+    add('lab',[heading('Data & maintenance'),note,group(backup,retrySaves),dataGroup,group(clearComposition),heading('Studio project'),group(retryProject,resetProject)]);
     for(const el of [sourceRow,actions,libraryActions,drawingTitle])el.remove();
     const focusButton=document.createElement('button');focusButton.id='stFocus';focusButton.type='button';focusButton.textContent='FOCUS';focusButton.onclick=()=>setFocus(true);header.append(focusButton);
     const returnButton=document.createElement('button');returnButton.id='stReturn';returnButton.type='button';returnButton.textContent='BACK TO STUDIO';returnButton.hidden=true;returnButton.onclick=()=>setFocus(false);document.body.append(returnButton);
