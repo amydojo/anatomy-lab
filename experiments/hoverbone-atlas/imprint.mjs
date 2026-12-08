@@ -148,13 +148,44 @@ export function createImprint({ app, renderer, storeReady }) {
   }
 
   // ---------- lists ----------
+  // A thumbnail is a bounded projection of the real dual-contact paths, not a generated image.
+  const thumbCache=new Map();let thumbObserver=null,listRevision=0;
+  function traceThumbnail(sp){
+    if(!sp?.contacts?.length)return null;
+    const traces=sp.contacts.map(c=>{
+      const n=c.t.length,step=Math.max(1,Math.ceil(n/2400)),points=[];
+      const co=Math.cos(.7),si=Math.sin(.7),cp=Math.cos(.45),st=Math.sin(.45);
+      for(let i=0;i<n;i+=step){const x=c.x[i],y=c.y[i],z=c.z[i],u=co*x-si*z,v=cp*y-st*(si*x+co*z);
+        if(Number.isFinite(u)&&Number.isFinite(v))points.push({u,v,seg:c.seg[i]});
+      }return points;
+    });
+    const pts=traces.flat();if(pts.length<2)return null;
+    let loX=Infinity,loY=Infinity,hiX=-Infinity,hiY=-Infinity;for(const p of pts){loX=Math.min(loX,p.u);hiX=Math.max(hiX,p.u);loY=Math.min(loY,p.v);hiY=Math.max(hiY,p.v);}
+    const c=document.createElement('canvas');c.width=240;c.height=144;const ctx=c.getContext('2d');if(!ctx)return null;
+    ctx.fillStyle='#24211D';ctx.fillRect(0,0,c.width,c.height);
+    const k=Math.min(210/Math.max(hiX-loX,1e-7),114/Math.max(hiY-loY,1e-7));
+    traces.forEach((points,i)=>{ctx.strokeStyle=i?'#F11F89':'#F9731C';ctx.globalAlpha=.8;ctx.lineWidth=1;ctx.lineJoin='round';ctx.lineCap='round';ctx.beginPath();let prev=null;for(const p of points){const x=120+(p.u-(loX+hiX)/2)*k,y=72-(p.v-(loY+hiY)/2)*k;if(!prev||prev.seg!==p.seg)ctx.moveTo(x,y);else ctx.lineTo(x,y);prev=p;}ctx.stroke();});
+    return c.toDataURL('image/png');
+  }
+  function queueThumbnails(store,revision){
+    thumbObserver?.disconnect();const nodes=Array.from($('rides').querySelectorAll('img[data-trace]'));
+    const pending=[];let running=false;
+    async function drain(){if(running)return;running=true;try{while(pending.length&&revision===listRevision){const img=pending.shift(),id=img.dataset.trace;if(!img.isConnected)continue;let src=thumbCache.get(id);if(src===undefined){try{src=traceThumbnail((await store.loadRide(id))?.spatial)||null;thumbCache.set(id,src);if(thumbCache.size>60)thumbCache.delete(thumbCache.keys().next().value);}catch{src=null;}}
+      if(revision===listRevision&&img.isConnected&&src){img.src=src;img.hidden=false;}await new Promise(r=>setTimeout(r,20));
+    }}finally{running=false;}}
+    if(typeof IntersectionObserver==='function'){thumbObserver=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){thumbObserver.unobserve(e.target);pending.push(e.target);}drain();},{root:$('imprint'),rootMargin:'100px'});for(const img of nodes)thumbObserver.observe(img);}
+    else{pending.push(...nodes.slice(0,8));drain();}
+  }
   async function renderLists() {
+    const revision=++listRevision;
     const st = await storeReady.catch(() => null); if (!st) return;
     const [rides, lines, legacy] = await Promise.all([st.listRides().catch(() => []), st.listLines().catch(() => []), st.listLegacy().catch(() => [])]);
+    if(revision!==listRevision)return;
     const cur = sel ? (sel.line ? sel.line.id : sel.rec.summary.id) : null;
     $('lines').innerHTML = lines.length ? lines.map((l) => `<div class="item${l.id === cur ? ' on' : ''}" data-line="${l.id}"><span>${l.preview ? `<img src="${l.preview}" alt="" style="width:72px;height:44px;object-fit:cover;border-radius:6px;float:left;margin-right:8px">` : ''}<b>${escapeHtml(l.title)}</b><br>${TERRITORIES[l.territory]?.name || l.territory} · ${fmtScale(l.scale)} · ${l.duration.toFixed(1)} s · ${l.distance.toFixed(1)} m</span><span class="acts"><button data-act="view">OPEN</button><button data-act="ghost">GHOST</button><button data-act="start" title="Ride from this line’s starting point">RIDE</button><button data-act="export" aria-label="Export line JSON">JSON</button><button data-act="del" aria-label="Delete">✕</button></span></div>`).join('') : '<p class="note" style="margin:0">No saved lines yet.</p>';
-    const row = (r, legacyRow) => `<div class="item${r.id === cur ? ' on' : ''}" data-ride="${r.id}" data-legacy="${legacyRow ? 1 : 0}"><span><b>${TERRITORIES[r.territory]?.name || 'FEMUR'} · ${fmtScale(r.scale || 1)}${legacyRow ? ' · LEGACY' : r.imported ? ' · IMPORTED' : ''}</b><br>${stamp(r.startedAt)} · ${clock(r.duration)} · ${r.distance.toFixed(1)} m${legacyRow ? ' · Path only' : ''}</span><span class="acts"><button data-act="view">OPEN</button>${legacyRow ? '' : '<button data-act="ghost">GHOST</button><button data-act="del" aria-label="Delete">✕</button>'}</span></div>`;
+    const row = (r, legacyRow) => `<div class="item${r.id === cur ? ' on' : ''}" data-ride="${r.id}" data-legacy="${legacyRow ? 1 : 0}"><span>${legacyRow?'':`<img class="trace-thumb" data-trace="${escapeHtml(r.id)}" alt="Recorded contact paths" width="120" height="72">`}<b>${TERRITORIES[r.territory]?.name || 'FEMUR'} · ${fmtScale(r.scale || 1)}${legacyRow ? ' · LEGACY' : r.imported ? ' · IMPORTED' : ''}</b><br>${stamp(r.startedAt)} · ${clock(r.duration)} · ${r.distance.toFixed(1)} m${legacyRow ? ' · Path only' : ''}</span><span class="acts"><button data-act="view">OPEN</button>${legacyRow ? '' : '<button data-act="ghost">GHOST</button><button data-act="del" aria-label="Delete">✕</button>'}</span></div>`;
     $('rides').innerHTML = (rides.length || legacy.length) ? rides.map((r) => row(r, false)).join('') + legacy.map((r) => row(r, true)).join('') : '<p class="note" style="margin:0">Rides are saved automatically.</p>';
+    queueThumbnails(st,revision);
   }
   const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   $('lines').onclick = async (e) => {
@@ -352,7 +383,9 @@ export function createImprint({ app, renderer, storeReady }) {
     add('publish',[archivePublish,studioPublish]);
     // Raw movement data and diagnostics belong to the developer lab.
     const clearComposition=document.createElement('button');clearComposition.type='button';clearComposition.textContent='CLEAR STUDIO LAYERS';clearComposition.onclick=()=>{if(!pinned.length)return io('No pinned layers');if(confirm('Clear the current studio composition? Original rides stay.')){releaseLayers();includeActive=true;syncStudio();io('Studio layers cleared');}};
-    add('lab',[heading('Data & maintenance'),note,dataGroup,group(clearComposition)]);
+    const retryProject=document.createElement('button');retryProject.type='button';retryProject.textContent='RESUME SAVED PROJECT';retryProject.onclick=()=>{const saved=readProject();if(!saved)return io('No saved project');if(!studio)setWorkspace('studio');else resumeProject(saved);};
+    const resetProject=document.createElement('button');resetProject.type='button';resetProject.textContent='NEW STUDIO PROJECT';resetProject.onclick=()=>{if(!confirm('Replace saved Studio settings? Original rides and lines stay.'))return;try{localStorage.removeItem(projectKey);}catch{}releaseLayers();projectLoaded=true;includeActive=true;if(!studio)setWorkspace('studio');syncStudio();queueSave();};
+    add('lab',[heading('Data & maintenance'),note,dataGroup,group(clearComposition),heading('Studio project'),group(retryProject,resetProject)]);
     for(const el of [sourceRow,actions,libraryActions,drawingTitle])el.remove();
     const focusButton=document.createElement('button');focusButton.id='stFocus';focusButton.type='button';focusButton.textContent='FOCUS';focusButton.onclick=()=>setFocus(true);header.append(focusButton);
     const returnButton=document.createElement('button');returnButton.id='stReturn';returnButton.type='button';returnButton.textContent='BACK TO STUDIO';returnButton.hidden=true;returnButton.onclick=()=>setFocus(false);document.body.append(returnButton);
