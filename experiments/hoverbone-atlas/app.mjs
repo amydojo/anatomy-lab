@@ -225,7 +225,7 @@ async function enterTerritory(id, scale, spawnName = null, explicitSpawn = null)
     if (loadedBones !== id) { renderer.clearBones(); loadedBones = id; }
     status('Shading anatomy');
     await applyAnatomy(anatomyPick);
-    status('Finding spawns in the anatomy');
+    status('Preparing starting points');
     spawns = namedSpawns(T, survey(T, 160));
     if (!spawns.length) throw Error(`No validated spawn on ${TERRITORIES[id].name} at ${fmtScale(scale)}`);
     let chosen = explicitSpawn && validateSpawn(T, explicitSpawn).ok ? { name: explicitSpawn.name || 'LINE START', spawn: explicitSpawn } : null;
@@ -242,7 +242,7 @@ async function enterTerritory(id, scale, spawnName = null, explicitSpawn = null)
 function syncWhere() {
   const q = qualification?.territories?.[T.id];
   presetName = q ? (Object.entries(q.presets).find(([, v]) => Math.abs(v - T.scale) < 1e-9)?.[0] || 'CUSTOM') : '';
-  $('where2').textContent = `${T.def.name} / ${T.def.feature} · ${presetName} ${fmtScale(T.scale)} · ${spawn.name} · ${body}`;
+  $('where2').textContent = `${T.def.name} · ${fmtScale(T.scale)}`;
   $('terrain').textContent = `${T.def.name} · ${fmtScale(T.scale)}`;
 }
 
@@ -275,7 +275,7 @@ function rebuildGhost() {
   if (ghost.fid.remap) ghost.sp.contacts.forEach((c, i) => fillLayer(ghost.layers[i], c, { T, part: T.def.part, remap: !ghost.fid.exact }));
   ghost.duration = ghost.sp.pose.t[ghost.sp.pose.t.length - 1] || 0;
   const tag = ghost.fid.exact ? '<b>EXACT</b>' : ghost.fid.remap ? '<b style="color:var(--orchid)">REMAPPED</b>' : '<b style="color:var(--dim)">ELSEWHERE</b>';
-  $('ghostLabel').innerHTML = `GHOST · ${ghost.label} · ${tag}`;
+  $('ghostLabel').innerHTML = `GHOST · ${ghost.label}`;
   $('ghostMode').disabled = !ghost.fid.exact;
   $('ghostMode').textContent = ghost.fid.exact && ghost.articulated ? 'BODY' : 'TRAIL';
 }
@@ -320,7 +320,7 @@ async function boot() {
     renderer = createRenderer(canvas, { profileGpu: new URLSearchParams(location.search).get('perf') === 'gpu' });
     renderer.setAfterburn(rigFor((await import('../caster/plant.mjs')).presetParams('rider002')), MATERIALS);
     if(introLoading)document.body.classList.add('cinematic-load');
-    status('Reading territory qualification');
+    status('Loading territories');
     qualification = await (await fetch('./qualification.json', { cache: 'no-store' })).json();
     const saved = (() => { try { return JSON.parse(store('atlas.territory') || 'null'); } catch { return null; } })();
     const ok = saved && qualification.territories[saved.id]?.admitted && saved.scale >= qualification.territories[saved.id].min && saved.scale <= qualification.territories[saved.id].max;
@@ -336,7 +336,7 @@ async function boot() {
         if(takeSafety){const loader=$('loader');loader.classList.remove('done');loader.classList.add('veil');status('Rehearsing cranial takes');takeBanks.cranium=await prepareTakes(T,spawns.filter(s=>s.spawn!==demoSpawn).concat(spawns.filter(s=>s.spawn===demoSpawn)),4);if(reviewAt===null||reviewAt>=88){status('Qualifying arrival takes');takeBanks.arrival=await prepareTakes(T,spawns.filter(s=>s.name==='VERTEX'||s.name==='PARIETAL').concat(spawns.filter(s=>s.name!=='VERTEX'&&s.name!=='PARIETAL')),84,true);}}
         if(noseRescue&&(reviewAt===null||reviewAt>=39.5)){status('Rehearsing cranial continuation');takeBanks.nose=await rehearseTakes({candidates:spawns.filter(s=>['VERTEX','PARIETAL','FRONTAL'].includes(s.name)),make:s=>createResonantRider({world:T.world,surface:T.surface,spawn:s}),input:noseInput,at:40,limit:3,yieldWork:trialYield});}
         if(fullTrailer&&(reviewAt===null||reviewAt>=44))fullScenes=await prepareTrailerScenes();
-        if(departureGate&&artDirected&&!kineticScore&&(reviewAt===null||reviewAt>=88)){status('Qualifying open departure surfaces');departureBank=prepareDepartures(T,spawns,s=>createResonantRider({world:T.world,surface:T.surface,spawn:s},{enabled:resonanceEnabled}),validateSpawn);}
+        if(departureGate&&artDirected&&!kineticScore&&(reviewAt===null||reviewAt>=88)){status('Preparing arrival');departureBank=prepareDepartures(T,spawns,s=>createResonantRider({world:T.world,surface:T.surface,spawn:s},{enabled:resonanceEnabled}),validateSpawn);}
         director=(takeSafety?createTakeTrailer:kineticScore?createKineticScoreTrailer:artDirected?createArtDirectedTrailer:composedType?createComposedTrailer:horizonType?createHorizonTrailer:thresholdTrailer?createThresholdTrailer:fullTrailer?createFullTrailer:authoredTrailer?createAuthoredTrailer:trailerMode?createTrailerDirector:invitationIntro?createInvitationDirector:createKineticDirector)({T,actor,scenes:fullScenes,ride:copyCamera(cam),onDispose:clearDemo,getTrail:()=>demoTrace,spatialType,takeBanks,noseRescue,noseBank:takeBanks.nose?.takes||[],getFallbackActor:()=>rider,
           onTake:(scene,t,take)=>{if(scene.id==='cranium'){demoLast=[null,null];demoSeg=demoSeg.map(x=>x+1);demoSpin=[0,0];portalRig=null;portalActor=null;}else scene.onCut?.();},
           getLiveCamera:(a,dt,live)=>{
@@ -369,7 +369,7 @@ async function boot() {
           advanceSpin(demoSpin,a.m,dt);if(k%6!==0)return;
           a.regions().forEach((g,i)=>{if(!g.supported){if(demoLast[i])demoSeg[i]++;demoLast[i]=null;return;}if(demoLast[i]){const d=Math.hypot(...sub(g.point,demoLast[i]));if(d<SPACING)return;if(d>BREAK*SPACING)demoSeg[i]++;}demoDrawing[i].add(g.point,g.normal,takeSafety?k/240:a.m.time,demoSeg[i]);if(invitationIntro&&demoTrace.length<12000)demoTrace.push([...g.point]);demoLast[i]=g.point;});
         }});
-        if(reviewAt!==null){scoreGate=false;$('scoreGate').hidden=true;}else if(invitationIntro){if(trailerMode){$('scoreStatus').textContent=fullTrailer?'Select the 96-second trailer edit or full original WAV.':'Select the 48-second trailer edit or full original WAV.';$('scoreStart').textContent='PLAY TRAILER';$('scoreSilent').textContent='WATCH SILENTLY';$('scoreGate').querySelector('small').textContent=fullTrailer?'MAPO DOFU™ INDUSTRIES / ATLAS REVEAL':'MAPO DOFU™ INDUSTRIES / TRAILER';}scoreGate=true;$('scoreGate').hidden=false;localScore.restore().then(()=>{if(localScore.ready&&scoreGate&&!scoreBusy){$('scoreStatus').textContent=localScore.hosted?'Original soundtrack ready.':localScore.name+' · saved on this device';$('scoreAudio').hidden=localScore.hosted;$('scoreStart').disabled=false;if(localScore.hosted)$('scoreFile').hidden=true;}});}else $('introSound').style.display='block';
+        if(reviewAt!==null){scoreGate=false;$('scoreGate').hidden=true;}else if(invitationIntro){if(trailerMode){$('scoreStatus').textContent=fullTrailer?'Choose a soundtrack for the 96-second trailer.':'Choose a soundtrack for the 48-second trailer.';$('scoreStart').textContent='PLAY TRAILER';$('scoreSilent').textContent='WATCH SILENTLY';$('scoreGate').querySelector('small').textContent=fullTrailer?'MAPO DOFU™ INDUSTRIES / ATLAS REVEAL':'MAPO DOFU™ INDUSTRIES / TRAILER';}scoreGate=true;$('scoreGate').hidden=false;localScore.restore().then(()=>{if(localScore.ready&&scoreGate&&!scoreBusy){$('scoreStatus').textContent=localScore.hosted?'Original soundtrack ready.':localScore.name+' · saved on this device';$('scoreAudio').hidden=localScore.hosted;$('scoreStart').disabled=false;if(localScore.hosted)$('scoreFile').hidden=true;}});}else $('introSound').style.display='block';
       }else director=createDirector({T,pose:rider.pose(),ride:copyCamera(cam)});
       document.body.classList.add('overture','director-enabled');
       document.body.classList.add('experience');
@@ -667,7 +667,7 @@ function hud(now) {
   $('contact').classList.toggle('on', now < flashUntil + 400);
   const cur = recorder.current, rec = $('rec');
   rec.classList.toggle('on', !!cur || now < flashTextUntil);
-  rec.textContent = now < flashTextUntil ? flashText : cur ? `● REC · RIDE ${cur.sequence} · ${clock(cur.time)} · ${recorder.distance(rider).toFixed(1)} m` : '';
+  rec.textContent = now < flashTextUntil ? flashText : cur ? `● REC ${clock(cur.time)}` : '';
   $('perf').textContent = `RIDER 002 · 240 HZ · ${fmtScale(T.scale)} · ${physMs.toFixed(1)} MS${drawing[0].stride > 1 ? ' · TRAIL LOD ' + drawing[0].stride : ''}`;
 }
 
@@ -687,7 +687,7 @@ function go(next) {
   last = performance.now(); acc = 0;
 }
 function startCinema(){scoreGate=false;$('scoreGate').hidden=true;last=performance.now();$('introSound').style.display='block';$('introSound').textContent=localScore.playing?'SOUND ON':'SOUND';}
-$('scoreFile').onchange=e=>{const f=e.target.files?.[0];if(!f)return;try{localScore.select(f);$('scoreStatus').textContent=localScore.name+' · preview below, then play trailer';$('scoreAudio').hidden=false;$('scoreStart').disabled=false;localScore.save();}catch(e){$('scoreStatus').textContent=e.message;}};
+$('scoreFile').onchange=e=>{const f=e.target.files?.[0];if(!f)return;try{localScore.select(f);$('scoreStatus').textContent=localScore.name+' · ready to preview';$('scoreAudio').hidden=false;$('scoreStart').disabled=false;localScore.save();}catch(e){$('scoreStatus').textContent=e.message;}};
 $('scoreStart').onclick=async()=>{if(scoreBusy)return;scoreBusy=true;$('scoreStatus').textContent='Starting audio…';$('scoreStart').disabled=true;let timer;try{const started=await Promise.race([localScore.start(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Audio did not start within 8 seconds')),8000);})]);if(started&&scoreGate)startCinema();}catch(e){localScore.silence();if(scoreGate)$('scoreStatus').textContent=(e.message||'Playback unavailable')+' · Try again or enter silently.';}finally{clearTimeout(timer);scoreBusy=false;$('scoreStart').disabled=!localScore.ready;}};
 $('scoreSilent').onclick=()=>{localScore.silence();startCinema();};
 $('introSound').onclick=async()=>{try{const on=invitationIntro?await localScore.toggle(director?.elapsed||0):await score.toggle();$('introSound').textContent=on?'SOUND ON':'SOUND';}catch{$('introSound').textContent='SOUND UNAVAILABLE';}};
@@ -702,7 +702,7 @@ $('lightBtn').onclick=()=>{canonLighting=!canonLighting;syncLight();};syncLight(
 // Palette choice is live presentation only; no ride reset or lighting change.
 const chromaPanel=document.createElement('section');
 chromaPanel.setAttribute('aria-label','World colorway');
-chromaPanel.innerHTML='<h3>WORLD COLORWAY</h3><p class="note">Selecting a world loads its signature board. Override the board anytime.</p>';
+chromaPanel.innerHTML='<p class="note">Each world includes a signature board.</p>';
 const chromaGrid=document.createElement('div');
 chromaGrid.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 18px';
 const chromaButtons=COLORWAYS.map(p=>{
@@ -718,7 +718,7 @@ function syncChroma(){for(const [p,b] of chromaButtons){const active=getColorway
 chromaPanel.append(chromaGrid);$('lightBtn').closest('.toggles').after(chromaPanel);syncChroma();
 const boardPanel=document.createElement('section');
 boardPanel.setAttribute('aria-label','Board colorway');
-boardPanel.innerHTML='<h3>BOARD COLORWAY</h3><p class="note">Choose your instrument edition. Same ride, different material colors.</p>';
+boardPanel.innerHTML='';
 const boardGrid=document.createElement('div');
 boardGrid.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 18px';
 const boardButtons=BOARD_COLORWAYS.map(p=>{
@@ -734,7 +734,7 @@ function syncBoard(){for(const [p,b] of boardButtons){const active=getBoardColor
 boardPanel.append(boardGrid);chromaPanel.before(boardPanel);syncBoard();
 const trailPanel=document.createElement('section');
 trailPanel.setAttribute('aria-label','Trail material');
-trailPanel.innerHTML='<h3>TRAIL MATERIAL</h3><p class="note">Restyle the same recorded path. Original orange and pink pigments.</p>';
+trailPanel.innerHTML='<h3>Material</h3>';
 const trailGrid=document.createElement('div');
 trailGrid.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 18px';
 const trailButtons=TRAIL_STYLES.map(p=>{const b=document.createElement('button');b.type='button';b.style.cssText='border-radius:9px;padding:10px;text-align:left;min-height:48px;touch-action:manipulation';b.textContent=p.name;b.title=p.note;b.onclick=()=>{setTrailStyle(p.id);syncTrail();};trailGrid.append(b);return[p,b];});
@@ -742,7 +742,7 @@ function syncTrail(){for(const [p,b] of trailButtons){const active=getTrailStyle
 trailPanel.append(trailGrid);chromaPanel.after(trailPanel);syncTrail();
 const expressionPanel=document.createElement('section');
 expressionPanel.setAttribute('aria-label','Trail expression');
-expressionPanel.innerHTML='<h3>TRAIL EXPRESSION</h3><p class="note">Change the geometry of your marks independently of material.</p>';
+expressionPanel.innerHTML='<h3>Expression</h3>';
 const expressionGrid=document.createElement('div');
 expressionGrid.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 18px';
 const expressionButtons=TRAIL_EXPRESSIONS.map(p=>{const b=document.createElement('button');b.type='button';b.style.cssText='border-radius:9px;padding:10px;text-align:left;min-height:48px;touch-action:manipulation';b.textContent=p.name;b.title=p.note;b.onclick=()=>{setTrailExpression(p.id);syncExpression();};expressionGrid.append(b);return[p,b];});
@@ -756,12 +756,13 @@ expressionPanel.append(expressionGrid);trailPanel.after(expressionPanel);syncExp
  const pages={};
  const heading=(id)=>Array.from(sheet.children).find(el=>el.tagName==='H3'&&el.textContent.trim().startsWith(id));
  const release=heading('RELEASE'),releaseRow=release.nextElementSibling,releaseNote=releaseRow.nextElementSibling;
- const lighting=heading('LIGHTING'),lightingRow=lighting.nextElementSibling,lightingNote=Array.from(sheet.children).find(el=>el.classList.contains('note')&&el.textContent.startsWith('Stationary environmental light'));
+ const lighting=heading('LIGHTING'),lightingRow=lighting.nextElementSibling,lightingNote=Array.from(sheet.children).find(el=>el.classList.contains('note')&&el.textContent.startsWith('Canon: cinematic lighting'));
  const scale=heading('SCALE'),spawn=heading('SPAWN');
  const add=(id,label,nodes)=>{const pane=document.createElement('section');pane.className='workspace-page';pane.id='setup-'+id;pane.setAttribute('role','tabpanel');pane.append(...nodes.filter(Boolean));sheet.append(pane);const button=document.createElement('button');button.type='button';button.textContent=label;button.setAttribute('role','tab');button.setAttribute('aria-controls',pane.id);button.onclick=()=>show(id);tabs.append(button);pages[id]={pane,button};};
- const show=id=>{for(const [key,{pane,button}] of Object.entries(pages)){pane.hidden=key!==id;button.setAttribute('aria-selected',String(key===id));}header.querySelector('h2').textContent=({territory:'Territory',world:'Atelier / World',board:'Atelier / Board',trail:'Atelier / Trail',settings:'Ride settings'})[id];sheet.scrollTop=0;};
+ const show=id=>{for(const [key,{pane,button}] of Object.entries(pages)){pane.hidden=key!==id;button.setAttribute('aria-selected',String(key===id));}header.querySelector('h2').textContent=({territory:'Territory',world:'World',board:'Board',trail:'Trail',settings:'Ride settings'})[id];sheet.scrollTop=0;};
  const camRow=document.createElement('div');camRow.className='toggles';const cameraHeading=document.createElement('h3');cameraHeading.textContent='CAMERA & ANATOMY';const cameraButton=$('camBtn');cameraButton.classList.remove('ridehud');camRow.append(cameraButton,$('shotBtn'),$('anatomyBtn'));
- add('territory','Territory',[$('cards'),scale,$('presets'),$('scaleSlider').parentElement,$('scaleInfo'),spawn,$('spawns'),$('territoryGo').parentElement,$('sourceNote')]);
+ const details=document.createElement('details');const summary=document.createElement('summary');summary.textContent='Anatomy details';details.append(summary,$('scaleInfo'),$('sourceNote'));
+ add('territory','Territory',[$('cards'),scale,$('presets'),$('scaleSlider').parentElement,spawn,$('spawns'),$('territoryGo').parentElement,details]);
  $('territoryGo').classList.add('workspace-primary');
  add('world','World',[chromaPanel]);
  add('board','Board',[boardPanel]);
@@ -807,7 +808,7 @@ function openLaunchSelection(){
  `;
  document.head.append(style);
  const gate=document.createElement('div');gate.id='launchSelection';gate.setAttribute('role','dialog');gate.setAttribute('aria-modal','true');gate.setAttribute('aria-label','Choose your world and board');
- gate.innerHTML='<header class="ls-head"><div class="ls-kicker">MAPO DOFU™ INDUSTRIES / HOVER BONE</div><h1 id="ls-title">Choose your world.</h1><p class="ls-sub">Atelier · world, instrument and expression.</p></header><section class="ls-panel"><div class="ls-scroll"><div class="ls-label"><span>01 / WORLD</span><span id="ls-worldname"></span></div><div class="ls-worlds"></div><div class="ls-board"><div class="ls-label" style="margin:0;flex:none">02 / BOARD</div><select aria-label="Board edition"></select><button type="button" class="ls-match">SIGNATURE</button></div><div class="ls-board"><div class="ls-label" style="margin:0;flex:none">03 / TRAIL</div><select aria-label="Trail material" class="ls-trail"></select></div><div class="ls-board"><div class="ls-label" style="margin:0;flex:none">04 / EXPRESSION</div><select aria-label="Trail expression" class="ls-expression"></select></div><div class="ls-status" aria-live="polite"></div></div><footer class="ls-footer"><button type="button" class="ls-enter">ENTER EXPERIENCE ↗</button></footer></section>';
+ gate.innerHTML='<header class="ls-head"><div class="ls-kicker">MAPO DOFU™ INDUSTRIES / HOVER BONE</div><h1 id="ls-title">Choose your world.</h1></header><section class="ls-panel"><div class="ls-scroll"><div class="ls-label"><span>World</span><span id="ls-worldname" hidden></span></div><div class="ls-worlds"></div><div class="ls-board"><div class="ls-label" style="margin:0;flex:none">Board</div><select aria-label="Board edition"></select><button type="button" class="ls-match">SIGNATURE</button></div><div class="ls-board"><div class="ls-label" style="margin:0;flex:none">Material</div><select aria-label="Trail material" class="ls-trail"></select></div><div class="ls-board"><div class="ls-label" style="margin:0;flex:none">Expression</div><select aria-label="Trail expression" class="ls-expression"></select></div><div class="ls-status" aria-live="polite"></div></div><footer class="ls-footer"><button type="button" class="ls-enter">ENTER ↗</button></footer></section>';
  const worldGrid=gate.querySelector('.ls-worlds'),boardSelect=gate.querySelector('select'),trailSelect=gate.querySelector('.ls-trail'),expressionSelect=gate.querySelector('.ls-expression');
  const worldButtons=COLORWAYS.map(p=>{const b=document.createElement('button');b.type='button';b.className='ls-world';const chips=document.createElement('span');chips.className='ls-swatches';for(const color of p.colors){const chip=document.createElement('span');chip.style.background=color;chips.append(chip);}const paired=BOARD_COLORWAYS.find(x=>x.id===SIGNATURE_BOARDS[p.id]);for(const [i,color] of [paired.colors[0],paired.colors[3]].entries()){const chip=document.createElement('span');chip.style.background=color;if(i===0)chip.className='ls-boardchip';chips.append(chip);}const name=document.createElement('span');name.textContent=p.name;const pair=document.createElement('span');pair.className='ls-pair';pair.textContent='+ '+paired.name;b.append(chips,name,pair);b.title=SIGNATURE_NOTES[p.id];b.onclick=()=>{selectWorldSignature(p.id);sync();};worldGrid.append(b);return [p,b];});
  for(const p of BOARD_COLORWAYS){const option=document.createElement('option');option.value=p.id;option.textContent=p.name;boardSelect.append(option);}
@@ -815,7 +816,7 @@ function openLaunchSelection(){
  trailSelect.onchange=()=>{setTrailStyle(trailSelect.value);sync();};
  for(const p of TRAIL_EXPRESSIONS){const option=document.createElement('option');option.value=p.id;option.textContent=p.name;expressionSelect.append(option);}
  expressionSelect.onchange=()=>{setTrailExpression(expressionSelect.value);sync();};
- function sync(){trailSelect.value=getTrailStyle();syncTrail();expressionSelect.value=getTrailExpression();syncExpression();const world=getColorway(),board=getBoardColorway(),matched=SIGNATURE_BOARDS[world]===board;for(const [p,b] of worldButtons)b.setAttribute('aria-pressed',String(p.id===world));boardSelect.value=board;gate.querySelector('#ls-worldname').textContent=COLORWAYS.find(p=>p.id===world).name;gate.querySelector('.ls-status').textContent=(matched?'SIGNATURE PAIRING':'CUSTOM PAIRING')+' / '+BOARD_COLORWAYS.find(p=>p.id===board).name+(matched?' · '+SIGNATURE_NOTES[world]:' · Your own composition.');syncChroma();syncBoard();launchSelectionDirty=true;}
+ function sync(){trailSelect.value=getTrailStyle();syncTrail();expressionSelect.value=getTrailExpression();syncExpression();const world=getColorway(),board=getBoardColorway(),matched=SIGNATURE_BOARDS[world]===board;for(const [p,b] of worldButtons)b.setAttribute('aria-pressed',String(p.id===world));boardSelect.value=board;gate.querySelector('#ls-worldname').textContent=COLORWAYS.find(p=>p.id===world).name;gate.querySelector('.ls-status').textContent=matched?'':'Custom pairing';syncChroma();syncBoard();launchSelectionDirty=true;}
  boardSelect.onchange=()=>{setBoardColorway(boardSelect.value);sync();};
  gate.querySelector('.ls-match').onclick=()=>{setBoardColorway(SIGNATURE_BOARDS[getColorway()]);sync();};
  gate.querySelector('.ls-enter').onclick=()=>{launchSelectionActive=false;document.body.classList.remove('launch-selecting');gate.remove();style.remove();$('scoreGate').hidden=!scoreWasOpen;last=performance.now();acc=0;};
@@ -828,16 +829,16 @@ function syncIgnition(){const b=$('ignitionModeBtn');b.textContent=ignitionMode=
 $('ignitionModeBtn').onclick=()=>{ignitionMode=ignitionMode==='manual'?'resonance':'manual';cancelRecoil(recoil);resetResonance(resonance);ignition.reset();syncIgnition();};syncIgnition();
 // Camera presentation A/B: A = rotation-bounded orientation + HOLE (33096b8) · B = coupled shot + GHOST.
 function applyShot() {
-  $('shotBtn').innerHTML = `SHOT <b>${shotMode}</b> · ${shotMode === 'B' ? 'GHOST' : 'HOLE'}`;
+  $('shotBtn').innerHTML = `OCCLUSION · ${shotMode === 'B' ? 'GHOST' : 'CUTAWAY'}`;
   $('shotBtn').setAttribute('aria-pressed', shotMode === 'B' ? 'true' : 'false');
   if (continuity) continuity.configure({ coupled: shotMode === 'B' ? 1 : 0 });
 }
 $('anatomyBtn').onclick = async () => {
-  if (!T || T.id !== 'cranium') { flash('ANATOMY FULL · NO DERIVATIVE HERE'); return; }
+  if (!T || T.id !== 'cranium') { flash('FULL ANATOMY ONLY'); return; }
   anatomyPick = QUALITIES[(QUALITIES.indexOf(anatomyQuality) + 1) % QUALITIES.length]; store('atlas.anatomy', anatomyPick);
   const q = await applyAnatomy(anatomyPick);
   recorder.event('anatomy', { quality: q, picked: anatomyPick, triangles: renderer.boneTriangles });
-  flash(anatomyNote ? anatomyNote.toUpperCase() : `ANATOMY ${q} · ${Math.round(renderer.boneTriangles / 1000)}K TRIANGLES`);
+  flash(anatomyNote ? anatomyNote.toUpperCase() : `ANATOMY · ${q}`);
 };
 $('shotBtn').onclick = () => { shotMode = shotMode === 'B' ? 'A' : 'B'; store('atlas.shot', shotMode); applyShot(); recorder.event('shot', { shot: shotMode, label: SHOT_LABEL[shotMode] }); flash(`SHOT ${SHOT_LABEL[shotMode]}`); };
 applyShot();
@@ -856,7 +857,7 @@ function buildTerritorySheet() {
   for (const [id, def] of Object.entries(TERRITORIES)) {
     const q = qualification.territories[id], b = document.createElement('button');
     b.className = 'card'; b.dataset.id = id; b.disabled = !q?.admitted;
-    b.innerHTML = `<b>${def.name} <i>/ ${def.feature}</i></b><span>${def.blurb}</span><span>${q?.admitted ? `Qualified ${fmtScale(q.min)} – ${fmtScale(q.max)} · ${q.triangles.toLocaleString()} triangles` : 'Not qualified'}</span>`;
+    b.innerHTML = `<b>${def.name} <i>/ ${def.feature}</i></b><span>${def.blurb}</span><span>${q?.admitted ? `${fmtScale(q.min)} – ${fmtScale(q.max)}` : 'Unavailable'}</span>`;
     b.onclick = () => { pick.id = id; pick.scale = q.presets[q.default]; pick.spawn = null; syncTerritorySheet(); };
     cards.append(b);
   }
@@ -872,7 +873,7 @@ function syncTerritorySheet(moveSlider = true) {
   $('scaleMin').textContent = fmtScale(q.min); $('scaleMax').textContent = fmtScale(q.max); $('scaleValue').textContent = fmtScale(pick.scale);
   if (moveSlider) $('scaleSlider').value = String(toSlider(q, pick.scale));
   const m = q.measured.find((x) => Math.abs(x.scale - pick.scale) < 1e-9);
-  $('scaleNote').textContent = pick.id === 'femur' && pick.scale === 1 ? 'ACCEPTED RUNWAY' : m ? 'MEASURED' : 'WITHIN QUALIFIED BAND';
+  $('scaleNote').textContent = '';
   $('scaleInfo').textContent = m ? `Measured here: ${m.meanSpeed.toFixed(2)} m/s mean, ${(m.support * 100).toFixed(1)}% support, ${m.rejectionsPerSecond.toFixed(1)} rejections/s, ${(m.contactImmobileFraction * 100).toFixed(1)}% contact-immobile. The instrument never changes; the anatomy does.` : `Between measured scales of a contiguous qualified band (${fmtScale(q.min)} – ${fmtScale(q.max)}). The instrument never changes; the anatomy does.`;
   const sp = $('spawns'); sp.innerHTML = '';
   const names = pick.id === T.id && Math.abs(pick.scale - T.scale) < 1e-9 ? spawns.map((s) => s.name) : q.spawns;

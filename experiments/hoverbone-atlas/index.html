@@ -203,12 +203,12 @@ body.overture .workspace,body.launch-selecting .workspace{visibility:hidden}
 <body>
 <canvas id="arena" aria-label="HOVER BONE / ATLAS. Ride anatomy with both thumbs: left half drives the tail deck, right half the nose deck."></canvas>
 <canvas id="overlay" aria-hidden="true"></canvas>
-<div id="introVeil" aria-hidden="true"></div><div id="trailerTitle"><small>MAPO DOFU™ INDUSTRIES</small><strong>HOVER <i>BONE</i></strong><em>ANATOMICAL FREESTYLE</em></div><div id="introCopy" aria-live="off"></div><div id="introPrompt">PLACE YOUR THUMBS</div><button id="introSound" aria-label="Enable original cinematic sound">SOUND</button><button id="experienceMenu" aria-label="Toggle ride controls">☰</button><div id="scoreGate" hidden><div class="scorepanel"><small>MAPO DOFU™ INDUSTRIES / OVERTURE</small><h1>THE FLOOR IS BREATHING</h1><p id="scoreStatus">Choose the supplied track or the 34-second intro edit. Stored only on this device.</p><button id="scoreAlternate" type="button" onclick="document.getElementById('scoreFile').hidden=false">CHOOSE DIFFERENT SOUNDTRACK</button><input aria-label="Select soundtrack" id="scoreFile" type="file" accept=".mp3,.wav,.m4a,audio/*"><audio id="scoreAudio" controls preload="metadata" hidden></audio><p id="scoreAudioHint">Use the player above to check sound before starting. The trailer restarts the track from the beginning.</p><button id="scoreStart" disabled>ENTER WITH SOUND</button><button id="scoreSilent">ENTER SILENTLY</button></div></div>
+<div id="introVeil" aria-hidden="true"></div><div id="trailerTitle"><small>MAPO DOFU™ INDUSTRIES</small><strong>HOVER <i>BONE</i></strong><em>ANATOMICAL FREESTYLE</em></div><div id="introCopy" aria-live="off"></div><div id="introPrompt">PLACE YOUR THUMBS</div><button id="introSound" aria-label="Enable original cinematic sound">SOUND</button><button id="experienceMenu" aria-label="Toggle ride controls">☰</button><div id="scoreGate" hidden><div class="scorepanel"><small>MAPO DOFU™ INDUSTRIES / OVERTURE</small><h1>THE FLOOR IS BREATHING</h1><p id="scoreStatus">Choose a soundtrack.</p><button id="scoreAlternate" type="button" onclick="document.getElementById('scoreFile').hidden=false">CHANGE SOUNDTRACK</button><input aria-label="Select soundtrack" id="scoreFile" type="file" accept=".mp3,.wav,.m4a,audio/*"><audio id="scoreAudio" controls preload="metadata" hidden></audio><p id="scoreAudioHint">Preview audio before entering.</p><button id="scoreStart" disabled>PLAY WITH SOUND</button><button id="scoreSilent">PLAY SILENTLY</button></div></div>
 <div class="scrim top ridehud"></div><div class="scrim bottom ridehud"></div>
 
 <div class="hud brand">
   <small>MAPO DOFU™ INDUSTRIES</small>
-  <strong>HOVER BONE <i>/ ATLAS</i></strong>
+  <strong>HOVER BONE</strong>
   <small id="where2">—</small>
 </div>
 <div class="hud telemetry ridehud">
@@ -235,9 +235,9 @@ body.overture .workspace,body.launch-selecting .workspace{visibility:hidden}
   <button id="ghostClose" aria-label="Remove the ghost">✕</button>
 </div>
 <div class="hud shotchip anatomychip ridehud"><button id="anatomyBtn" aria-label="Switch anatomy rendering quality: FULL, 200K, 100K or 40K triangles. Contact, collision and recordings always use the full mesh">ANATOMY <b>100K</b></button></div>
-<div class="hud shotchip ridehud"><button id="shotBtn" aria-label="Switch camera presentation: A is rotation-bounded orientation with the hard cutaway (33096b8), B is the coupled shot with ghost translucency">SHOT <b>B</b> · GHOST</button></div>
-<div class="hud wedge ridehud" id="wedge" role="status" aria-live="polite">WEDGED IN A CREASE<small>TAP RESPAWN TO RIDE ON</small></div>
-<div class="hud hint ridehud" id="hint"><u>LEFT THUMB · TAIL</u>&nbsp;&nbsp;&nbsp;<b>RIGHT THUMB · NOSE</b><br>PUMP · STRETCH WHEN CHARGED · LIFT BOTH TO RELEASE</div>
+<div class="hud shotchip ridehud"><button id="shotBtn" aria-label="Switch camera occlusion between cutaway and translucent anatomy">SHOT <b>B</b> · GHOST</button></div>
+<div class="hud wedge ridehud" id="wedge" role="status" aria-live="polite">STUCK<small>TAP RESPAWN</small></div>
+<div class="hud hint ridehud" id="hint"><u>LEFT THUMB · TAIL</u>&nbsp;&nbsp;&nbsp;<b>RIGHT THUMB · NOSE</b><br>PUMP TO BUILD CHARGE</div>
 <canvas class="hud ridehud" id="scope" width="160" height="160" aria-hidden="true"></canvas>
 <div class="hud foot ridehud" id="perf">RIDER 002 · 240 HZ</div>
 
@@ -247,15 +247,15 @@ body.overture .workspace,body.launch-selecting .workspace{visibility:hidden}
   <h3>SCALE <span id="scaleNote" class="badge"></span></h3>
   <div class="toggles" id="presets"></div>
   <div class="scale"><span id="scaleMin">—</span><input id="scaleSlider" type="range" min="0" max="1000" value="500" aria-label="World scale"><span id="scaleMax">—</span><b id="scaleValue">1.00×</b></div>
-  <p class="note" id="scaleInfo">The instrument never changes. The anatomy does.</p>
+  <p class="note" id="scaleInfo"></p>
   <h3>RELEASE</h3>
   <div class="toggles"><button id="ignitionModeBtn" aria-pressed="false">RELEASE · RESONANCE</button></div>
-  <p class="note">RESONANCE releases on the existing two-thumb gesture. IGNITION stores energy when you lift; tap the glowing orange button to discharge.</p>
+  <p class="note">Resonance: lift both thumbs. Ignition: tap the glowing button after charging.</p>
   <h3>LIGHTING</h3>
   <div class="toggles"><button id="lightBtn" class="on" aria-pressed="true" aria-label="Compare CANON and original lighting">LIGHT · CANON</button></div>
-  <p class="note">Stationary environmental light, with navigational fill in RIDE. Switch instantly to the original renderer treatment.</p>
+  <p class="note">Canon: cinematic lighting. Original: baseline lighting.</p>
   <h3>SPAWN</h3>
-  <div class="toggles" id="spawns"><span class="note" style="margin:0">Chosen on arrival from the anatomy, validated at the selected scale.</span></div>
+  <div class="toggles" id="spawns"><span class="note" style="margin:0">Choose a starting point.</span></div>
   <div class="toggles" style="margin-top:14px"><button id="territoryGo" class="on">RIDE HERE</button><span class="io" id="territoryStatus" role="status"></span></div>
   <p class="note" id="sourceNote"></p>
 </section>
@@ -270,26 +270,26 @@ body.overture .workspace,body.launch-selecting .workspace{visibility:hidden}
   <div class="toggles" style="margin-top:8px">
     <button id="iPlay">PLAY</button>
     <button id="iNose" class="on">NOSE</button><button id="iTail" class="orchid on">TAIL</button>
-    <button id="iAnatomy">ANATOMY · VISIBLE</button><button id="iVehicle" class="on">BODY</button>
+    <button id="iAnatomy">ANATOMY: VISIBLE</button><button id="iVehicle" class="on" aria-label="Show or hide the board">BOARD</button>
   </div>
-  <h3>THIS DRAWING</h3>
+  <h3>Actions</h3>
   <div class="toggles">
-    <button id="iGhost">RIDE WITH GHOST</button><button id="iSaveLine">SAVE LINE</button><button id="iPng">PNG</button>
+    <button id="iGhost">RIDE WITH GHOST</button><button id="iSaveLine">SAVE LINE</button><button id="iPng">EXPORT PNG</button>
   </div>
   <div class="toggles" style="margin-top:6px">
-    <button id="sDual" class="on">DUAL TRACE</button><button id="sKinetic">KINETIC</button><button id="sOsteo">OSTEOLOGY</button><button id="iGlb">EXPORT .GLB</button>
+    <button id="sDual" class="on">DUAL TRACE</button><button id="sKinetic">KINETIC</button><button id="sOsteo">OSTEOLOGY</button><button id="iGlb">EXPORT GLB</button>
   </div>
-  <div class="toggles" style="margin-top:6px"><button id="iRideJson">RIDE .JSON</button><button id="iCsv">DIAGNOSTICS .CSV</button><button id="iCamCsv">CAMERA .CSV</button><span class="io" id="ioStatus" role="status"></span></div>
+  <div class="toggles" style="margin-top:6px"><button id="iRideJson">RIDE JSON</button><button id="iCsv">RIDE CSV</button><button id="iCamCsv">CAMERA CSV</button><span class="io" id="ioStatus" role="status"></span></div>
   <p class="note" id="iInfo">Select a ride or a line.</p>
   <h3>LINES</h3>
   <div class="list" id="lines"></div>
   <h3>RIDES</h3>
   <div class="list" id="rides"></div>
-  <div class="toggles"><button id="iImport">IMPORT .JSON</button><button id="iClear">CLEAR RIDES</button></div>
+  <div class="toggles"><button id="iImport">IMPORT JSON</button><button id="iClear">DELETE ALL RIDES</button></div>
   <input type="file" id="importFile" accept=".json,application/json" style="display:none">
 </section>
 
-<div id="loader"><small>MAPO DOFU™ INDUSTRIES</small><strong>HOVER BONE <i>/ ATLAS</i></strong><div id="loadState">Loading legacy contact</div></div>
+<div id="loader"><small>MAPO DOFU™ INDUSTRIES</small><strong>HOVER BONE</strong><div id="loadState">Loading anatomy</div></div>
 
 <!-- Existing qualified HOVER BONE modules, loaded read-only -->
 <script src="/assets/atlas/vhf-source.js"></script>
