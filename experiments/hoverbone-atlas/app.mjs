@@ -382,7 +382,7 @@ async function boot() {
     last=performance.now();
     openLaunchSelection();
     requestAnimationFrame(frame);
-  } catch (e) { status('Unavailable · ' + e.message); console.error(e); }
+  } catch (e) { document.body.classList.remove('cinematic-load'); status('Unavailable · ' + e.message); console.error(e); }
 }
 // ---------------- loop ----------------
 let metroAt = 0, trailItemsMs = 0, trailDrawCount = 0;
@@ -760,8 +760,7 @@ expressionPanel.append(expressionGrid);trailPanel.after(expressionPanel);syncExp
  const scale=heading('SCALE'),spawn=heading('SPAWN');
  const add=(id,label,nodes)=>{const pane=document.createElement('section');pane.className='workspace-page';pane.id='setup-'+id;pane.setAttribute('role','tabpanel');pane.append(...nodes.filter(Boolean));sheet.append(pane);const button=document.createElement('button');button.type='button';button.textContent=label;button.setAttribute('role','tab');button.setAttribute('aria-controls',pane.id);button.onclick=()=>show(id);tabs.append(button);pages[id]={pane,button};};
  const show=id=>{for(const [key,{pane,button}] of Object.entries(pages)){pane.hidden=key!==id;button.setAttribute('aria-selected',String(key===id));}header.querySelector('h2').textContent=({territory:'Territory',world:'Atelier / World',board:'Atelier / Board',trail:'Atelier / Trail',settings:'Ride settings'})[id];sheet.scrollTop=0;};
- const camRow=document.createElement('div');camRow.className='toggles';const cameraHeading=document.createElement('h3');cameraHeading.textContent='CAMERA & ANATOMY';camRow.append($('camBtn'),$('shotBtn'),$('anatomyBtn'));
- $('camBtn').classList.remove('ridehud');
+ const camRow=document.createElement('div');camRow.className='toggles';const cameraHeading=document.createElement('h3');cameraHeading.textContent='CAMERA & ANATOMY';const cameraButton=$('camBtn');cameraButton.classList.remove('ridehud');camRow.append(cameraButton,$('shotBtn'),$('anatomyBtn'));
  add('territory','Territory',[$('cards'),scale,$('presets'),$('scaleSlider').parentElement,$('scaleInfo'),spawn,$('spawns'),$('territoryGo').parentElement,$('sourceNote')]);
  $('territoryGo').classList.add('workspace-primary');
  add('world','World',[chromaPanel]);
