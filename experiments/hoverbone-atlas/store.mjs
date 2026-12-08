@@ -40,8 +40,12 @@ export async function createStore() {
     async listRides() {
       const all = db ? await get(db.transaction('rides').objectStore('rides').getAll()) : [...memory.rides.values()].map((r) => r.summary);
       all.sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
-      if (all.length > KEEP) for (const old of all.slice(KEEP)) await this.removeRide(old.id);
-      return all.slice(0, KEEP);
+      // Keep the latest 40 plus any rides referenced by the saved Studio composition.
+      let protectedIds=new Set();
+      try {const d=JSON.parse(localStorage.getItem('hoverbone.studio004')||'null');for(const r of [d?.selected,...(Array.isArray(d?.layers)?d.layers:[])])if(r?.kind==='ride'&&typeof r.id==='string')protectedIds.add(r.id);}catch{}
+      const keep=all.filter((r,i)=>i<KEEP||protectedIds.has(r.id));
+      for(const old of all.slice(KEEP))if(!protectedIds.has(old.id))await this.removeRide(old.id);
+      return keep;
     },
     async loadRide(id) {
       if (!db) return memory.rides.get(id) || null;
