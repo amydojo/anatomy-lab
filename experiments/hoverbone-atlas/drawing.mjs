@@ -15,17 +15,17 @@ const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a
 // Ribbon triangles for one strip of points (6 vertices per segment); seg times returned for
 // partial (scrubbed) drawing.
 export function ribbonStrip(pts, width, lift = 0.0007) {
-  const P = [], N = [], times = [];
+  const P = [], N = [], times = [], offsets = [], stamps = [];
   for (let k = 1; k < pts.length; k++) {
     const a = pts[k - 1], b = pts[k], dir = sub(b.p, a.p);
     if (dot(dir, dir) < 1e-14) continue;
     const pa = add(a.p, mul(a.n, lift)), pb = add(b.p, mul(b.n, lift));
     const sa = mul(unit(cross(a.n, dir)), width), sb = mul(unit(cross(b.n, dir)), width);
     const q = [sub(pa, sa), add(pa, sa), add(pb, sb), sub(pb, sb)];
-    for (const v of [q[0], q[1], q[2], q[0], q[2], q[3]]) { P.push(...v); N.push(...a.n); }
+    for (const j of [0,1,2,0,2,3]) { const v=q[j], end=j>=2; P.push(...v); N.push(...a.n); offsets.push(...sub(v,end?pb:pa),j===0||j===3?-1:1); stamps.push(end?b.t:a.t); }
     times.push(b.t);
   }
-  return { P, N, times };
+  return { P, N, times, offsets, stamps };
 }
 
 // Trail layer: contact paths as ribbons. Finished chunks of the path are appended into a few large
@@ -43,7 +43,7 @@ export function createTrailLayer(renderer, { color, alpha = 0.42, width = 0.0006
       let pg = pages[pages.length - 1];
       if (!pg || pg.count + 6 > page) { pg = { gpu: renderer.trailPage(page), count: 0, times: [], ends: [] }; pages.push(pg); }
       const n = Math.min(Math.floor((page - pg.count) / 6), segs - i);
-      pg.gpu.write(pg.count, new Float32Array(g.P.slice(i * 18, (i + n) * 18)), new Float32Array(g.N.slice(i * 18, (i + n) * 18)));
+      pg.gpu.write(pg.count, new Float32Array(g.P.slice(i * 18, (i + n) * 18)), new Float32Array(g.N.slice(i * 18, (i + n) * 18)), new Float32Array(g.offsets.slice(i*24,(i+n)*24)),new Float32Array(g.stamps.slice(i*6,(i+n)*6)));
       for (let k = 0; k < n; k++) { pg.count += 6; pg.times.push(g.times[i + k]); pg.ends.push(pg.count); }
       i += n;
     }
@@ -75,19 +75,20 @@ export function createTrailLayer(renderer, { color, alpha = 0.42, width = 0.0006
     },
     clear() { for (const pg of pages) pg.gpu.dispose(); if (tail) tail.dispose(); pages = []; tail = null; tailTimes = []; tailCount = 0; strips = []; total = 0; stride = 1; lastSeg = null; },
     // Items for renderer.frame({ trails }), optionally drawn only up to time tLimit.
-    items(tLimit = Infinity, a = alpha) {
+    items(tLimit = Infinity, a = alpha, clock = Infinity) {
       const s = strips[strips.length - 1];
+      const lastTime=s?.pts[s.pts.length-1]?.t??0, styleClock=Math.min(tLimit,Number.isFinite(clock)?clock:lastTime);
       tailTimes = []; tailCount = 0;
       if (s && s.pts.length - s.done >= 2) {
         const g = ribbonStrip(s.pts.slice(s.done), width, lift);
         if (g.times.length) {
           if (!tail) tail = renderer.trailPage((chunk + 2) * 6);
-          tail.write(0, new Float32Array(g.P), new Float32Array(g.N)); tailTimes = g.times; tailCount = g.times.length * 6;
+          tail.write(0, new Float32Array(g.P), new Float32Array(g.N),new Float32Array(g.offsets),new Float32Array(g.stamps)); tailTimes = g.times; tailCount = g.times.length * 6;
         }
       }
       const out = [];
-      for (const pg of pages) { const n = cut(pg.times, pg.ends, pg.count, tLimit); if (n) out.push({ chunk: { vao: pg.gpu.vao, count: n }, color, alpha: a }); }
-      if (tailCount) { const n = cut(tailTimes, tailTimes.map((_, k) => (k + 1) * 6), tailCount, tLimit); if (n) out.push({ chunk: { vao: tail.vao, count: n }, color, alpha: a }); }
+      for (const pg of pages) { const n = cut(pg.times, pg.ends, pg.count, tLimit); if (n) out.push({ chunk: { vao: pg.gpu.vao, count: n, styled:true }, color, alpha: a, styleClock }); }
+      if (tailCount) { const n = cut(tailTimes, tailTimes.map((_, k) => (k + 1) * 6), tailCount, tLimit); if (n) out.push({ chunk: { vao: tail.vao, count: n, styled:true }, color, alpha: a, styleClock }); }
       return out;
     },
   };

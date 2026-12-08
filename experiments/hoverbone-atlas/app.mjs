@@ -27,7 +27,7 @@ const regulated=visualChoice!=='classic';
 const aligned=visualChoice!=='classic'&&visualChoice!=='regulation'&&visualChoice!=='receptivity';
 const regulatedVisual=visualChoice==='regulation'?regulation002:aligned?alignment004:receptivity003;
 const {createResonance,resetResonance,advanceResonance,drawResonance}=regulated?regulatedVisual:classicVisual;
-import { createRenderer, frameMatrix, COLORWAYS, getColorway, setColorway, BOARD_COLORWAYS, getBoardColorway, setBoardColorway, SIGNATURE_BOARDS, SIGNATURE_NOTES, selectWorldSignature } from './renderer.mjs';
+import { createRenderer, frameMatrix, COLORWAYS, getColorway, setColorway, BOARD_COLORWAYS, getBoardColorway, setBoardColorway, SIGNATURE_BOARDS, SIGNATURE_NOTES, selectWorldSignature, TRAIL_STYLES, getTrailStyle, setTrailStyle } from './renderer.mjs';
 import { linkEnergy, DEG } from '../caster/plant.mjs';
 import { MATERIALS } from '../caster/afterburn.mjs';
 import { afterburnPose, advanceSpin, rigFor } from '../hoverbone-afterburn/afterburn-pose.mjs';
@@ -146,7 +146,7 @@ const lift = (e) => {
  if(event?.type==='release')requestLaunch('recoil-lift',event);
 };
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, lift);
-document.addEventListener('touchmove', (e) => { if (!e.target.closest('.sheet')) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', (e) => { if (!e.target.closest('.sheet, #launchSelection .ls-scroll')) e.preventDefault(); }, { passive: false });
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 addEventListener('keydown', (e) => { if (e.target.closest && e.target.closest('input')) return; if(scoreGate||launchSelectionActive)return; keys[e.code] = true; if (['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(e.code)) { director?.touch(); e.preventDefault(); firstTouch(); } });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -570,7 +570,7 @@ function draw(now) {
   const tension = clamp(linkEnergy(actor.m) / 14, 0, 1);
   const i0 = performance.now();
   const layers=performing?(scene?.layers||demoDrawing):drawing;
-  const trails = layers?[...layers[0].items(), ...layers[1].items()]:[];
+  const trails = layers?[...layers[0].items(Infinity,undefined,performing?Infinity:sessionTime), ...layers[1].items(Infinity,undefined,performing?Infinity:sessionTime)]:[];
   if(!performing&&arrivalTrails){const alpha=.78*Math.max(0,1-arrivalAge/12);trails.push(...arrivalTrails[0].items(Infinity,alpha),...arrivalTrails[1].items(Infinity,alpha));}
   trailItemsMs = performance.now() - i0; trailDrawCount = trails.length;
   let ghostPose = null;
@@ -587,7 +587,7 @@ function draw(now) {
   faceTarget=faceAllowed()&&embodiedPose?(faceHalo||buttonTarget(cam,embodiedPose,W,H,SCALE,project,renderT.world)):null;
   renderer.frame(cam, { width: W, height: H }, {
     models: afterburn ? null : vehicleModels(b), afterburnPose: embodiedPose, ignition:faceVisual,
-    ghostPose, tension, glowColorRuns: runs, trails, boneModel: boneModel(renderT.scale),
+    ghostPose, tension, glowColorRuns: runs, trails, trailStyle:performing?'classic':getTrailStyle(), boneModel: boneModel(renderT.scale),
     lighting:presentedLighting?{...viewLighting(renderT,cam,b,presentedLighting.mix,presentedLighting.ride),grade:performing&&directorFrame?.mode==='overture'?cinematicGrade(director?.elapsed,presentedLighting.ride,continuityGrade):[0,0,0,0]}:null,
     typography:thresholdTrailer&&!spatialType&&directorFrame?.copy?{text:directorFrame.copy,opacity:directorFrame.opacity??1,y:directorFrame.invite?-.62:-.60,behind:directorFrame.copy.startsWith("You've")}:null,
     worldTypography:spatialType&&directorFrame?.mode==='overture'?spatialTitles.frame(director.elapsed,cam,renderT.world,{arrivalCamera:directorFrame.arrivalCamera}):null,
@@ -729,6 +729,14 @@ const boardButtons=BOARD_COLORWAYS.map(p=>{
 });
 function syncBoard(){for(const [p,b] of boardButtons){const active=getBoardColorway()===p.id;b.classList.toggle('on',active);b.setAttribute('aria-pressed',String(active));}}
 boardPanel.append(boardGrid);chromaPanel.before(boardPanel);syncBoard();
+const trailPanel=document.createElement('section');
+trailPanel.setAttribute('aria-label','Trail material');
+trailPanel.innerHTML='<h3>TRAIL MATERIAL</h3><p class="note">Restyle the same recorded path. Original orange and pink pigments.</p>';
+const trailGrid=document.createElement('div');
+trailGrid.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 18px';
+const trailButtons=TRAIL_STYLES.map(p=>{const b=document.createElement('button');b.type='button';b.style.cssText='border-radius:9px;padding:10px;text-align:left;min-height:48px;touch-action:manipulation';b.textContent=p.name;b.title=p.note;b.onclick=()=>{setTrailStyle(p.id);syncTrail();};trailGrid.append(b);return[p,b];});
+function syncTrail(){for(const [p,b] of trailButtons){const active=getTrailStyle()===p.id;b.classList.toggle('on',active);b.setAttribute('aria-pressed',String(active));}}
+trailPanel.append(trailGrid);chromaPanel.after(trailPanel);syncTrail();
 // A presentation-only launch gate. No physics, director clock or score progression while choosing.
 let launchSelectionActive=false,launchSelectionDirty=false,launchSelectionSize='';
 function openLaunchSelection(){
@@ -737,12 +745,17 @@ function openLaunchSelection(){
  $('scoreGate').hidden=true;launchSelectionActive=true;launchSelectionDirty=true;
  const style=document.createElement('style');
  style.textContent=`
- #launchSelection{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;justify-content:space-between;touch-action:pan-y;pointer-events:auto;color:#ede5d7;background:linear-gradient(180deg,rgba(12,13,14,.87),transparent 34%,transparent 55%,rgba(12,13,14,.92));}
- #launchSelection .ls-head{padding:calc(env(safe-area-inset-top) + 19px) max(22px,env(safe-area-inset-left)) 0;text-shadow:0 2px 14px #0f0b06}
+ body.launch-selecting{touch-action:auto}
+ #launchSelection{position:fixed;inset:0 0 auto;height:100%;height:100dvh;box-sizing:border-box;z-index:40;display:flex;flex-direction:column;justify-content:space-between;touch-action:pan-y;pointer-events:auto;color:#ede5d7;background:linear-gradient(180deg,rgba(12,13,14,.87),transparent 34%,transparent 55%,rgba(12,13,14,.92));}
+  #launchSelection .ls-head{flex:0 0 auto;padding:calc(env(safe-area-inset-top) + 19px) max(22px,env(safe-area-inset-left)) 0;text-shadow:0 2px 14px #0f0b06}
  #launchSelection .ls-kicker{font:500 10px var(--mono);letter-spacing:.16em;opacity:.78}
  #launchSelection h1{font:500 clamp(28px,7vw,56px)/1 var(--sans);letter-spacing:-.055em;margin:9px 0}
  #launchSelection .ls-sub{font:400 12px/1.4 var(--sans);opacity:.82;margin:0}
- #launchSelection .ls-panel{width:min(680px,100%);box-sizing:border-box;align-self:center;background:rgba(18,17,16,.94);border:1px solid #ffffff24;border-bottom:0;border-radius:20px 20px 0 0;padding:15px 18px calc(env(safe-area-inset-bottom) + 15px);max-height:56%;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;backdrop-filter:blur(16px)}
+ #launchSelection .ls-panel{width:min(680px,100%);box-sizing:border-box;align-self:center;background:rgba(18,17,16,.94);border:1px solid #ffffff24;border-bottom:0;border-radius:20px 20px 0 0;padding:0;max-height:68%;min-height:0;flex:0 1 auto;display:flex;flex-direction:column;overflow:hidden;touch-action:pan-y;backdrop-filter:blur(16px)}
+ #launchSelection .ls-scroll{min-height:0;flex:1 1 auto;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:15px 18px 8px}
+ #launchSelection .ls-footer{flex:0 0 auto;padding:10px 18px calc(env(safe-area-inset-bottom) + 12px);border-top:1px solid #ffffff24;background:#181613;}
+ #launchSelection .ls-footer button{min-height:44px;touch-action:manipulation}
+ @media (max-height:550px) and (orientation:portrait){#launchSelection .ls-panel{max-height:78%}#launchSelection .ls-head{padding-top:12px}#launchSelection .ls-sub{display:none}}
  #launchSelection .ls-label{display:flex;justify-content:space-between;align-items:center;font:500 10px var(--mono);letter-spacing:.12em;margin:0 0 9px;color:#c8beaf}
  #launchSelection .ls-worlds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
  #launchSelection button.ls-world{border-radius:8px;padding:8px;display:grid;gap:6px;text-align:left;font-size:9px;letter-spacing:.045em;min-width:0;touch-action:manipulation}
@@ -761,17 +774,19 @@ function openLaunchSelection(){
  `;
  document.head.append(style);
  const gate=document.createElement('div');gate.id='launchSelection';gate.setAttribute('role','dialog');gate.setAttribute('aria-modal','true');gate.setAttribute('aria-label','Choose your world and board');
- gate.innerHTML='<header class="ls-head"><div class="ls-kicker">MAPO DOFU™ INDUSTRIES / HOVER BONE</div><h1 id="ls-title">Choose your world.</h1><p class="ls-sub">A world and its instrument, composed together.</p></header><section class="ls-panel"><div class="ls-label"><span>01 / WORLD</span><span id="ls-worldname"></span></div><div class="ls-worlds"></div><div class="ls-board"><div class="ls-label" style="margin:0;flex:none">02 / BOARD</div><select aria-label="Board edition"></select><button type="button" class="ls-match">SIGNATURE</button></div><div class="ls-status" aria-live="polite"></div><button type="button" class="ls-enter">ENTER EXPERIENCE ↗</button></section>';
- const worldGrid=gate.querySelector('.ls-worlds'),boardSelect=gate.querySelector('select');
+ gate.innerHTML='<header class="ls-head"><div class="ls-kicker">MAPO DOFU™ INDUSTRIES / HOVER BONE</div><h1 id="ls-title">Choose your world.</h1><p class="ls-sub">A world and its instrument, composed together.</p></header><section class="ls-panel"><div class="ls-scroll"><div class="ls-label"><span>01 / WORLD</span><span id="ls-worldname"></span></div><div class="ls-worlds"></div><div class="ls-board"><div class="ls-label" style="margin:0;flex:none">02 / BOARD</div><select aria-label="Board edition"></select><button type="button" class="ls-match">SIGNATURE</button></div><div class="ls-board"><div class="ls-label" style="margin:0;flex:none">03 / TRAIL</div><select aria-label="Trail material" class="ls-trail"></select></div><div class="ls-status" aria-live="polite"></div></div><footer class="ls-footer"><button type="button" class="ls-enter">ENTER EXPERIENCE ↗</button></footer></section>';
+ const worldGrid=gate.querySelector('.ls-worlds'),boardSelect=gate.querySelector('select'),trailSelect=gate.querySelector('.ls-trail');
  const worldButtons=COLORWAYS.map(p=>{const b=document.createElement('button');b.type='button';b.className='ls-world';const chips=document.createElement('span');chips.className='ls-swatches';for(const color of p.colors){const chip=document.createElement('span');chip.style.background=color;chips.append(chip);}const paired=BOARD_COLORWAYS.find(x=>x.id===SIGNATURE_BOARDS[p.id]);for(const [i,color] of [paired.colors[0],paired.colors[3]].entries()){const chip=document.createElement('span');chip.style.background=color;if(i===0)chip.className='ls-boardchip';chips.append(chip);}const name=document.createElement('span');name.textContent=p.name;const pair=document.createElement('span');pair.className='ls-pair';pair.textContent='+ '+paired.name;b.append(chips,name,pair);b.title=SIGNATURE_NOTES[p.id];b.onclick=()=>{selectWorldSignature(p.id);sync();};worldGrid.append(b);return [p,b];});
  for(const p of BOARD_COLORWAYS){const option=document.createElement('option');option.value=p.id;option.textContent=p.name;boardSelect.append(option);}
- function sync(){const world=getColorway(),board=getBoardColorway(),matched=SIGNATURE_BOARDS[world]===board;for(const [p,b] of worldButtons)b.setAttribute('aria-pressed',String(p.id===world));boardSelect.value=board;gate.querySelector('#ls-worldname').textContent=COLORWAYS.find(p=>p.id===world).name;gate.querySelector('.ls-status').textContent=(matched?'SIGNATURE PAIRING':'CUSTOM PAIRING')+' / '+BOARD_COLORWAYS.find(p=>p.id===board).name+(matched?' · '+SIGNATURE_NOTES[world]:' · Your own composition.');syncChroma();syncBoard();launchSelectionDirty=true;}
+ for(const p of TRAIL_STYLES){const option=document.createElement('option');option.value=p.id;option.textContent=p.name;trailSelect.append(option);}
+ trailSelect.onchange=()=>{setTrailStyle(trailSelect.value);sync();};
+ function sync(){trailSelect.value=getTrailStyle();syncTrail();const world=getColorway(),board=getBoardColorway(),matched=SIGNATURE_BOARDS[world]===board;for(const [p,b] of worldButtons)b.setAttribute('aria-pressed',String(p.id===world));boardSelect.value=board;gate.querySelector('#ls-worldname').textContent=COLORWAYS.find(p=>p.id===world).name;gate.querySelector('.ls-status').textContent=(matched?'SIGNATURE PAIRING':'CUSTOM PAIRING')+' / '+BOARD_COLORWAYS.find(p=>p.id===board).name+(matched?' · '+SIGNATURE_NOTES[world]:' · Your own composition.');syncChroma();syncBoard();launchSelectionDirty=true;}
  boardSelect.onchange=()=>{setBoardColorway(boardSelect.value);sync();};
  gate.querySelector('.ls-match').onclick=()=>{setBoardColorway(SIGNATURE_BOARDS[getColorway()]);sync();};
- gate.querySelector('.ls-enter').onclick=()=>{launchSelectionActive=false;gate.remove();style.remove();$('scoreGate').hidden=!scoreWasOpen;last=performance.now();acc=0;};
+ gate.querySelector('.ls-enter').onclick=()=>{launchSelectionActive=false;document.body.classList.remove('launch-selecting');gate.remove();style.remove();$('scoreGate').hidden=!scoreWasOpen;last=performance.now();acc=0;};
  // Explicit deep-link board overrides remain valid. Otherwise a new selected world gets its signature board.
  if(launchParams.has('chroma')&&!launchParams.has('board'))setBoardColorway(SIGNATURE_BOARDS[getColorway()]);
- document.body.append(gate);sync();
+ document.body.classList.add('launch-selecting');document.body.append(gate);sync();
 }
 
 function syncIgnition(){const b=$('ignitionModeBtn');b.textContent=ignitionMode==='manual'?'RELEASE · IGNITION':'RELEASE · RESONANCE';b.setAttribute('aria-pressed',String(ignitionMode==='manual'));b.classList.toggle('on',ignitionMode==='manual');b.disabled=!faceEnabled;}
