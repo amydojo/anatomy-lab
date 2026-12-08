@@ -1,7 +1,7 @@
 // HOVER BONE / ATLAS — on-device storage: rides (with their spatial record) and lines.
 // IndexedDB with an in-memory fallback, after CASTER 001's store. AFTERBURN's own ride
 // database is read, never written: its rides appear as legacy recordings without spatial data.
-const DB = 'mapo-dofu-hoverbone-atlas', VERSION = 1, KEEP = 40, LEGACY = 'mapo-dofu-hoverbone-afterburn';
+const DB = 'mapo-dofu-hoverbone-atlas', VERSION = 1, LEGACY = 'mapo-dofu-hoverbone-afterburn';
 
 const done = (tx) => new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error); });
 const get = (req) => new Promise((res, rej) => { req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error); });
@@ -30,33 +30,52 @@ export async function createStore() {
   }
   return {
     persistent: !!db,
+    // No destructive retention policy: the archive is a creative collection.
+    // Keep failed writes recoverable for this session, and report durability explicitly.
     async putRide(rec) {
-      if (!db) { memory.rides.set(rec.summary.id, rec); return; }
-      const tx = db.transaction(['rides', 'samples'], 'readwrite');
-      tx.objectStore('rides').put(rec.summary);
-      tx.objectStore('samples').put({ id: rec.summary.id, columns: rec.columns, spatial: rec.spatial, camera: rec.camera || null, format: rec.format, version: rec.version });
-      await done(tx);
+      const id=rec.summary.id;
+      const previous=memory.rides.get(id);
+      const older=(a,b)=>a&&b&&(a.summary.duration>b.summary.duration+1e-6||(a.summary.endReason!=='interrupted'&&b.summary.endReason==='interrupted'));
+      if(older(previous,rec))return {persistent:false,stale:true,id};
+      memory.rides.set(id,rec);
+      if (!db) return {persistent:false,id,error:'Device storage unavailable'};
+      try{
+        const tx=db.transaction(['rides','samples'],'readwrite'),completion=done(tx),rides=tx.objectStore('rides');
+        // Issue dependent writes inside the request callback (Safari transaction lifetime).
+        let stale=false;
+        const req=rides.get(id);
+        req.onsuccess=()=>{const prev=req.result;if(older(prev?{summary:prev}:null,rec)){stale=true;return;}
+          rides.put(rec.summary);
+          tx.objectStore('samples').put({id,columns:rec.columns,spatial:rec.spatial,camera:rec.camera||null,format:rec.format,version:rec.version});
+        };
+        await completion;
+        if(memory.rides.get(id)===rec)memory.rides.delete(id);
+        return {persistent:true,id,stale};
+      }catch(e){return {persistent:false,id,error:e?.message||'Device storage write failed'};}
     },
     async listRides() {
-      const all = db ? await get(db.transaction('rides').objectStore('rides').getAll()) : [...memory.rides.values()].map((r) => r.summary);
-      all.sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
-      // Keep the latest 40 plus any rides referenced by the saved Studio composition.
-      let protectedIds=new Set();
-      try {const d=JSON.parse(localStorage.getItem('hoverbone.studio004')||'null');for(const r of [d?.selected,...(Array.isArray(d?.layers)?d.layers:[])])if(r?.kind==='ride'&&typeof r.id==='string')protectedIds.add(r.id);}catch{}
-      const keep=all.filter((r,i)=>i<KEEP||protectedIds.has(r.id));
-      for(const old of all.slice(KEEP))if(!protectedIds.has(old.id))await this.removeRide(old.id);
-      return keep;
+      let all=[];
+      if(db){try{all=await get(db.transaction('rides').objectStore('rides').getAll());}catch(e){if(!memory.rides.size)throw e;}}
+      const merged=new Map(all.map(r=>[r.id,r]));
+      for(const [id,r] of memory.rides)merged.set(id,{...r.summary,sessionOnly:true});
+      return [...merged.values()].sort((a,b)=>String(b.startedAt).localeCompare(String(a.startedAt)));
     },
     async loadRide(id) {
-      if (!db) return memory.rides.get(id) || null;
-      const tx = db.transaction(['rides', 'samples']);
-      const [summary, s] = await Promise.all([get(tx.objectStore('rides').get(id)), get(tx.objectStore('samples').get(id))]);
-      return summary && s ? { summary, columns: s.columns, spatial: s.spatial || null, camera: s.camera || null, format: s.format, version: s.version || 1 } : null;
+      if(memory.rides.has(id))return memory.rides.get(id);
+      if(!db)return null;
+      const tx=db.transaction(['rides','samples']);
+      const [summary,s]=await Promise.all([get(tx.objectStore('rides').get(id)),get(tx.objectStore('samples').get(id))]);
+      return summary&&s?{summary,columns:s.columns,spatial:s.spatial||null,camera:s.camera||null,format:s.format,version:s.version||1}:null;
     },
     async removeRide(id) {
-      if (!db) { memory.rides.delete(id); return; }
-      const tx = db.transaction(['rides', 'samples'], 'readwrite'); tx.objectStore('rides').delete(id); tx.objectStore('samples').delete(id); await done(tx);
+      if(db){const tx=db.transaction(['rides','samples'],'readwrite');const completion=done(tx);tx.objectStore('rides').delete(id);tx.objectStore('samples').delete(id);await completion;}
+      memory.rides.delete(id);
     },
+    async archiveHealth(){
+      const rides=await this.listRides();
+      return {persistent:!!db,total:rides.length,sessionOnly:rides.filter(r=>r.sessionOnly).length,interrupted:rides.filter(r=>r.endReason==='interrupted').length};
+    },
+    async retryRides(){const results=[];for(const r of [...memory.rides.values()])results.push(await this.putRide(r));return results;},
     async putLine(line) { if (!db) { memory.lines.set(line.id, line); return; } const tx = db.transaction('lines', 'readwrite'); tx.objectStore('lines').put(line); await done(tx); },
     async listLines() { const all = db ? await get(db.transaction('lines').objectStore('lines').getAll()) : [...memory.lines.values()]; return all.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)); },
     async loadLine(id) { return db ? get(db.transaction('lines').objectStore('lines').get(id)) : memory.lines.get(id) || null; },
