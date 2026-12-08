@@ -159,7 +159,7 @@ export function createAtlasRecorder({ getConfig, getTerritory, onCheckpoint, onE
       if (!was && base.active) { start(r, view.spin); sampleContacts(r, 0); }
       if (track && base.active && onCheckpoint) {
         const t = base.current.time;
-        if (t - track.lastCheckpoint >= checkpointInterval(t)) { track.lastCheckpoint = t; if (deferCheckpoints) due = true; else base.checkpoint(r); }
+        if (t - track.lastCheckpoint >= (track.lastCheckpoint===0?2:checkpointInterval(t))) { track.lastCheckpoint = t; if (deferCheckpoints) due = true; else base.checkpoint(r); }
       }
     },
     get checkpointDue() { return due; },
@@ -167,8 +167,8 @@ export function createAtlasRecorder({ getConfig, getTerritory, onCheckpoint, onE
     frame: base.frame, event: base.event, distance: base.distance,
     // One presented camera frame (read-only diagnostics), kept with the ride while it records.
     camera(f) { if (track && base.active) cameraTrack.push({ ...f, t: base.current.time }); },
-    checkpoint(r) { base.checkpoint(r); },
-    end(r, reason) { return base.end(r, reason); },
+    checkpoint(r) { due=false;base.checkpoint(r); },
+    end(r, reason) { due=false;return base.end(r, reason); },
   };
 }
 
