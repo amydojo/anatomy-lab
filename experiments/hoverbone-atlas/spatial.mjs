@@ -181,6 +181,7 @@ export function rideToJson(rec) {
   return JSON.stringify({
     format: FORMAT, version: VERSION, summary: rec.summary,
     columns: Object.fromEntries(Object.entries(rec.columns).map(([k, v]) => [k, enc(v)])),
+    ...(rec.camera?{camera:{fields:rec.camera.fields,columns:Object.fromEntries(Object.entries(rec.camera.columns).map(([k,v])=>[k,enc(v)]))}}:{}),
     spatial: sp ? { ...sp, pose: Object.fromEntries(Object.entries(sp.pose).map(([k, v]) => [k, enc(v)])), anchors: Object.fromEntries(Object.entries(sp.anchors).map(([k, v]) => [k, enc(v)])), contacts: sp.contacts.map((c) => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, enc(v)]))) } : null,
   });
 }
@@ -196,6 +197,7 @@ export function rideFromJson(text) {
   return [{
     format: j.format, version: j.version, summary: j.summary,
     columns: Object.fromEntries(Object.entries(j.columns).map(([k, v]) => [k, dec(v, Float32Array)])),
+    camera:j.camera?{fields:j.camera.fields,columns:Object.fromEntries(Object.entries(j.camera.columns).map(([k,v])=>[k,dec(v)]))}:null,
     spatial: sp ? { ...sp, pose: Object.fromEntries(Object.entries(sp.pose).map(([k, v]) => [k, dec(v, Float32Array)])), anchors: Object.fromEntries(Object.entries(sp.anchors).map(([k, v]) => [k, dec(v)])), contacts: sp.contacts.map((c) => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, dec(v)]))) } : null,
   }];
 }
