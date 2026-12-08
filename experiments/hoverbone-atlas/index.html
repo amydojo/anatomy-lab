@@ -289,6 +289,21 @@ body:not(.imprint):not(.overture) .rec{font-size:10px;letter-spacing:.06em}
 @media(max-width:360px){:root{--panel-gutter:14px}.sheet.workspace .workspace-tabs button{padding-inline:8px}}
 @media(prefers-reduced-motion:reduce){.sheet.workspace{transition:none}}
 
+
+/* CONTINUITY 004 — focus and workspace transitions, never capture input over the canvas. */
+#imprint .trace-thumb{display:block;width:112px;height:67px;object-fit:cover;float:left;margin:0 12px 4px 0;border-radius:6px;background:#24211D}
+#imprint .trace-thumb:not([src]){visibility:hidden}
+#imprint #stFocus{margin-left:auto;min-height:44px;background:transparent;color:var(--paper);border-color:var(--rule)}
+#stReturn{position:fixed;z-index:15;top:calc(env(safe-area-inset-top) + 12px);right:calc(env(safe-area-inset-right) + 12px);min-height:44px;padding:12px 16px;border-radius:8px;background:#1C1A17;color:var(--paper);font:550 12px var(--sans);letter-spacing:.03em}
+body.imprint.imprint-focus #imprint{opacity:0;pointer-events:none;visibility:hidden}
+body.imprint.imprint-focus .nav{visibility:hidden;pointer-events:none}
+body.imprint #imprint{transition:opacity .22s ease,transform .28s cubic-bezier(.2,.8,.2,1)}
+body.studio-restoring #imprint .workspace-page,body.studio-restoring #imprint .workspace-tabs{pointer-events:none;opacity:.45}
+body.studio-restoring .nav{pointer-events:none;opacity:.5}
+body.workspace-shift::after{content:'';position:fixed;inset:0;background:#171512;z-index:9;pointer-events:none;animation:workspace-dissolve .24s ease-out both}
+@keyframes workspace-dissolve{from{opacity:.42}to{opacity:0}}
+@media(prefers-reduced-motion:reduce){body.workspace-shift::after{animation:none;opacity:0}body.imprint #imprint{transition:none}}
+
 </style>
 </head>
 <body>
