@@ -198,6 +198,96 @@ body.overture .workspace,body.launch-selecting .workspace{visibility:hidden}
  body.imprint .nav #navTerritory{display:none}
 }
 @media(orientation:landscape) and (max-height:480px){.sheet.workspace{top:8px;bottom:8px;padding-bottom:12px}.sheet.workspace header{min-height:40px}.workspace-tabs button{min-height:36px}}
+
+/* INTERFACE 003 / COMPOSITION — UI only. Preserve all interaction targets. */
+:root{--paper:#D0C5B2;--panel:#1C1A17;--tile:#24211D;--rule:rgba(208,197,178,.16);--panel-gutter:20px;--panel-width:clamp(320px,36vw,440px)}
+.sheet.workspace{background:var(--panel);border-color:var(--rule);padding:0 var(--panel-gutter) calc(env(safe-area-inset-bottom) + 16px);border-radius:20px 20px 0 0;scroll-padding-top:110px;backdrop-filter:none;-webkit-backdrop-filter:none}
+.sheet.workspace header{top:0;margin:0;min-height:0;padding:18px 0 0;background:var(--panel);gap:12px;border-bottom:1px solid var(--rule)}
+.sheet.workspace h2{font:500 28px/1.05 var(--sans);letter-spacing:-.055em}
+.sheet.workspace h3{font:600 11px/1.25 var(--sans);letter-spacing:.035em;text-transform:none;color:var(--dim);margin:22px 0 10px}
+.sheet.workspace .note{font:400 12px/1.55 var(--sans);letter-spacing:0}
+.sheet.workspace button,.sheet.workspace select{font-family:var(--sans);font-size:12px;font-weight:500;letter-spacing:.015em;border:1px solid var(--rule);border-radius:8px;background:var(--tile);color:var(--ink);min-height:44px;backdrop-filter:none;-webkit-backdrop-filter:none}
+.sheet.workspace button.on,.sheet.workspace button[aria-pressed=true]{border-color:var(--paper);background:#343029;color:var(--ivory)}
+.sheet.workspace button.orchid.on{border-color:var(--orchid)}
+.sheet.workspace button:disabled{opacity:.36}
+.sheet.workspace button:focus-visible,.sheet.workspace select:focus-visible,.nav button:focus-visible{outline:2px solid var(--paper);outline-offset:2px}
+.sheet.workspace .workspace-primary{background:var(--paper);color:#171512;border-color:var(--paper);font-weight:650}
+.sheet.workspace header #territoryClose{background:transparent;border-color:transparent;color:var(--dim);padding:0 6px}
+.workspace-tabs{gap:0;padding:0;align-items:stretch}
+.sheet.workspace .workspace-tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;min-height:44px;color:var(--dim);padding:10px 10px 12px;font-size:12px}
+.sheet.workspace .workspace-tabs button[aria-selected=true]{color:var(--paper);background:transparent;border-bottom-color:var(--paper);font-weight:650}
+.workspace-page{padding:12px 0 8px}
+.workspace-page h3:first-child{margin-top:6px}
+.workspace-page .toggles{gap:6px}
+.workspace-page .toggles>button{padding:10px 12px}
+.workspace-page .cards{gap:8px}
+.sheet.workspace .card{padding:14px;text-align:left;background:var(--tile)}
+.sheet.workspace .card b{font:600 17px/1.1 var(--sans);letter-spacing:-.035em}
+.sheet.workspace .card b i{font-weight:400;color:var(--dim)}
+.sheet.workspace .card span{font:400 12px/1.4 var(--sans);letter-spacing:0}
+.sheet.workspace .card span:last-child{font:500 10px/1.4 var(--mono);color:var(--dim)}
+.sheet.workspace .card.on{border-color:var(--paper);background:#302B24}
+#setup-world section>div,#setup-board section>div{gap:10px!important;margin:8px 0 12px!important}
+#setup-world section button,#setup-board section button{min-height:68px!important;padding:10px!important;gap:9px!important;text-transform:none}
+#setup-world section button>span:first-child,#setup-board section button>span:first-child{height:24px!important;border-radius:4px!important;gap:0!important}
+#setup-world section button>span:last-child,#setup-board section button>span:last-child{font:550 11px/1.2 var(--sans);letter-spacing:.02em}
+#setup-trail section>div{gap:6px!important;margin:6px 0 14px!important}
+#setup-trail section button{min-height:44px!important}
+#setup-territory details{margin-top:16px;padding:12px 0;border-top:1px solid var(--rule);color:var(--dim);font-size:12px}
+#setup-territory details summary{cursor:pointer;min-height:32px}
+.sheet.workspace .scale input,.sheet.workspace .timeline input{min-width:0;accent-color:var(--paper)}
+.sheet.workspace .timeline .range input{accent-color:#C8877F}
+.sheet.workspace .timeline label{font:500 11px var(--sans);letter-spacing:0;min-height:30px}
+#imprint #iInfo{font:500 12px/1.4 var(--sans);margin:12px 0 0!important;color:var(--dim)}
+#imprint .list{gap:0}
+#imprint .item{background:transparent;border:0;border-bottom:1px solid var(--rule);border-radius:0;padding:14px 0;gap:8px;font:400 11px/1.5 var(--sans);color:var(--dim)}
+#imprint .item.on{border-left:2px solid var(--paper);padding-left:10px}
+#imprint .item b{font:600 15px/1.3 var(--sans);letter-spacing:-.02em;color:var(--ivory)}
+#imprint .item .acts{gap:6px}
+#imprint .item button{min-height:44px;font-size:11px;padding:8px 12px}
+#imprint .item button[data-act=view]{background:var(--paper);border-color:var(--paper);color:#171512;font-weight:650}
+#imprint .item button[data-act=del],#imprint #iClear,#imprint-lab button:last-child{color:var(--dim)}
+#imprint .studio-grid{gap:10px}
+#imprint .studio-grid label,#imprint #stLayers label{font:500 11px/1.3 var(--sans);letter-spacing:0}
+#imprint #studioPanel .studio-layer{background:var(--tile);padding:12px;border:1px solid var(--rule);border-radius:10px;margin-top:8px}
+#imprint #studioPanel .studio-layer-head{font:500 12px/1.4 var(--sans)}
+#imprint .studio-actions{gap:6px}
+#imprint #stPin{background:var(--paper);color:#171512;font-weight:650}
+#imprint #stPin:disabled{opacity:.36}
+#imprint #stInfo{font:500 11px var(--mono);color:var(--dim)}
+body:not(.overture) .nav{gap:4px}
+body:not(.overture) .nav button{font:550 11px/1 var(--sans);letter-spacing:.025em;border-radius:8px;min-height:44px;padding:8px 11px;backdrop-filter:none;-webkit-backdrop-filter:none}
+body:not(.overture) .nav button.on{background:var(--paper);border-color:var(--paper);color:#171512;text-shadow:none}
+body:not(.imprint):not(.overture) .brand{gap:5px}
+body:not(.imprint):not(.overture) .brand strong{font-size:20px;letter-spacing:-.055em}
+body:not(.imprint):not(.overture) .brand small:last-child{font:500 10px/1.2 var(--sans);letter-spacing:.035em}
+body:not(.imprint):not(.overture) .metric{gap:4px}
+body:not(.imprint):not(.overture) .metric b{font-size:21px}
+body:not(.imprint):not(.overture) .metric label,body:not(.imprint):not(.overture) #chargeBtn{font-size:10px;letter-spacing:.05em}
+body:not(.imprint):not(.overture) #chargeBtn:not(:disabled){min-height:24px}
+body:not(.imprint):not(.overture) .rec{font-size:10px;letter-spacing:.06em}
+@media(orientation:portrait){
+ body:not(.imprint):not(.overture) .nav{top:calc(env(safe-area-inset-top) + 112px);left:12px;right:12px;max-width:none;gap:4px;flex-wrap:wrap}
+ body:not(.imprint):not(.overture) .nav button{font-size:10px;padding:8px 10px;min-height:44px}
+ body:not(.imprint):not(.overture) .ghostbar{top:calc(env(safe-area-inset-top) + 208px)}
+ body:not(.imprint):not(.overture) .scrim.top{height:calc(env(safe-area-inset-top) + 178px)}
+ .sheet.workspace{max-height:72dvh}
+ body.imprint .sheet#imprint.workspace{height:49dvh;max-height:49dvh}
+ body.imprint .nav{top:calc(env(safe-area-inset-top) + 8px);left:12px;right:12px;justify-content:center}
+ body.imprint .nav button{min-height:44px;font-size:11px}
+}
+@media (min-width:760px),(orientation:landscape) and (min-width:640px){
+ .sheet.workspace{width:var(--panel-width);top:12px;right:12px;bottom:12px;max-height:none;border-radius:14px;padding-bottom:18px}
+ body.imprint .nav{right:calc(var(--panel-width) + 24px);max-width:calc(100vw - var(--panel-width) - 36px)}
+}
+@media(orientation:landscape) and (max-height:480px){
+ .sheet.workspace{top:8px;bottom:8px;padding-bottom:12px}
+ .sheet.workspace header{padding-top:10px;gap:8px}
+ .sheet.workspace h2{font-size:23px}
+}
+@media(max-width:360px){:root{--panel-gutter:14px}.sheet.workspace .workspace-tabs button{padding-inline:8px}}
+@media(prefers-reduced-motion:reduce){.sheet.workspace{transition:none}}
+
 </style>
 </head>
 <body>
