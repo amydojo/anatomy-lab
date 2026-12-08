@@ -56,16 +56,33 @@ export function createImprint({ app, renderer, storeReady }) {
   canvas.addEventListener('wheel', (e) => { if (!document.body.classList.contains('imprint')) return; e.preventDefault(); view.zoom = clamp(view.zoom * Math.exp(-e.deltaY * 0.0015), 0.25, 12); }, { passive: false });
   canvas.addEventListener('dblclick', () => { if (document.body.classList.contains('imprint')) { view.zoom = 1; view.yaw = 0.7; view.pitch = 0.55; } });
 
+  // Cache actual inspector dimensions outside the frame loop.
+  let panelSize=null;
+  if(typeof ResizeObserver==='function'){
+    const panel=$('imprint');
+    const observer=new ResizeObserver(()=>{if(panel.offsetWidth>0&&panel.offsetHeight>0)panelSize={w:panel.offsetWidth,h:panel.offsetHeight};});
+    observer.observe(panel);
+  }
+  function studioViewport(W,H,panel){
+    const side=W>=760||(W>H&&W>=640);
+    const valid=panel&&panel.w>0&&panel.h>0&&(side?panel.w<W*.75:panel.w>W*.8);
+    const top=Math.min(56,H*.13), edge=12;
+    const right=side?Math.max(W*.35,W-(valid?panel.w:Math.min(440,Math.max(320,W*.36)))-edge):W;
+    const bottom=side?H:Math.max(H*.35,H-(valid?panel.h:H*.49));
+    const w=Math.max(1,right-2*edge),h=Math.max(1,bottom-top-edge);
+    return {w,h,x:edge+w/2,y:top+h/2};
+  }
   function camera(W, H, artwork=false) {
     const cp = Math.cos(view.pitch), back = [cp * Math.sin(view.yaw), Math.sin(view.pitch), cp * Math.cos(view.yaw)];
     const right = unit(cross([0, 1, 0], back)), vertical = cross(back, right);
-    const landscape = W > H && W >= 640, sheet = landscape ? 412 : 0;
-    const usable = artwork?W:landscape ? W - sheet : W, ext = Math.max(view.radius, 0.02);
-    const zoom = (0.85 * Math.min(usable, artwork?H:landscape ? H : H * 0.46) / 2) / (ext * Math.min(W / 3.25, H / 3.25)) * view.zoom;
+    // Only the review/studio orbit camera is reframed. Exports retain their full canvas.
+    const frame=artwork?{w:W,h:H,x:W/2,y:H/2}:studioViewport(W,H,panelSize);
+    const ext = Math.max(view.radius, 0.02);
+    const zoom = (0.85 * Math.min(frame.w,frame.h) / 2) / (ext * Math.min(W / 3.25, H / 3.25)) * view.zoom;
     return {
       marrowBasis: [...right, ...vertical, ...back], target: { x: view.target[0], y: view.target[1], z: view.target[2] },
       marrowDistance: clamp(ext * 4, 0.25, 14), zoom, frameSpan: 3.25,
-      anchorX: artwork?.5:landscape ? (usable / 2) / W : 0.5, anchorY: artwork?.5:landscape ? 0.5 : 0.25,
+      anchorX: frame.x/W, anchorY: frame.y/H,
     };
   }
 
