@@ -425,15 +425,15 @@ export function createRenderer(canvas, { profileGpu = false } = {}) {
     setAfterburn(rig, materials) { afterburn.length = 0; for (const m of rig) afterburn.push({ name: m.name, ...soup(m.parts) }); this.materials = materials; },
     setGlow(p, n) { glow.set(p, n); },
     setMetal(p, n) { metal.set(p, n); },
-    frame(cam, view, { models, afterburnPose = null, ghostPose = null, ghostAlpha = 0.55, tension = 0, glowColorRuns = [], trails = [], boneModel = IDENT, boneAlpha = 1, background = [.055, .06, .07], fog = 1, cut = null, typography = null, worldTypography = null, lighting = null, ignition = null, trailStyle = getTrailStyle(), trailExpression = getTrailExpression() } = {}) {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    frame(cam, view, { models, afterburnPose = null, ghostPose = null, ghostAlpha = 0.55, tension = 0, glowColorRuns = [], trails = [], boneModel = IDENT, boneAlpha = 1, background = [.055, .06, .07], fog = 1, cut = null, typography = null, worldTypography = null, lighting = null, ignition = null, trailStyle = getTrailStyle(), trailExpression = getTrailExpression(), studioBackground = false } = {}) {
+      const dpr = view.pixelRatio ?? Math.min(window.devicePixelRatio || 1, 2);
       const W = Math.round(view.width * dpr), H = Math.round(view.height * dpr);
       if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
       gl.viewport(0, 0, W, H);
       const colored=colorway.id!=='original';
       const pigment=rgb(colorway.colors[0]), atmosphere=rgb(colorway.colors[1]), accent=rgb(colorway.colors[2]);
       // Keep the existing intro/threshold background modulation, tint only the environment.
-      const ambient=colored?atmosphere.map(v=>v*.46*(background[1]/.06)):background;
+      const ambient=colored&&!studioBackground?atmosphere.map(v=>v*.46*(background[1]/.06)):background;
       gl.clearColor(ambient[0],ambient[1],ambient[2],1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
       gl.useProgram(prog);
@@ -497,9 +497,9 @@ export function createRenderer(canvas, { profileGpu = false } = {}) {
         for (const run of glowColorRuns) { gl.uniform3fv(U.uColor, run.color); gl.uniform1f(U.uAlpha, run.alpha); gl.drawArrays(gl.TRIANGLES, run.first, run.count); }
       }
       // persistent ride drawings (static chunks)
-      const preset=TRAIL_STYLES.find(p=>p.id===trailStyle)||TRAIL_STYLES[0];
-      const expression=TRAIL_EXPRESSIONS.find(p=>p.id===trailExpression)||TRAIL_EXPRESSIONS[0];
       for (const t of trails) {
+        const preset=TRAIL_STYLES.find(p=>p.id===(t.material??trailStyle))||TRAIL_STYLES[0];
+        const expression=TRAIL_EXPRESSIONS.find(p=>p.id===(t.expression??trailExpression))||TRAIL_EXPRESSIONS[0];
         if (!t.chunk || !t.chunk.count) continue;
         const e=t.chunk.styled?expression.mode:0;
         const styled=(preset.mode>0||e>0)&&t.chunk.styled;
