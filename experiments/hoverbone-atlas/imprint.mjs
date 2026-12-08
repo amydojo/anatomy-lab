@@ -103,7 +103,7 @@ export function createImprint({ app, renderer, storeReady }) {
   // ---------- selection ----------
   async function select(kind, obj, legacy = false) {
     const sp = obj.spatial;
-    if(studio&&pinned.length&&(!sp||!compatible(pinned[0].sp.identity,sp.identity)))return io('Composition requires the same territory, scale and source mesh. Remove layers to change territory.',true);
+    if(pinned.length&&(!sp||!compatible(pinned[0].sp.identity,sp.identity)))return io('Composition requires the same territory, scale and source mesh. Remove layers to change territory.',true);
     includeActive=true;
     const id = sp ? sp.identity.territory : 'femur', scale = sp ? sp.identity.scale : 1;
     if (!TERRITORIES[id]) { io('Unknown territory in this recording', true); return; }
@@ -182,7 +182,7 @@ export function createImprint({ app, renderer, storeReady }) {
   function makePinned(l){const layers=l.sp.contacts.map((c,i)=>{const layer=createTrailLayer(renderer,{color:i?ORCHID:ORANGE,alpha:.95,width:.00075,budget:1e9});const ids=[];for(let j=0;j<c.t.length;j++)if(c.t[j]>=l.range[0]&&c.t[j]<=l.range[1])ids.push(j);fillLayer(layer,Object.fromEntries(Object.entries(c).map(([k,v])=>[k,ids.map(j=>v[j])])));return layer;});return {...l,layers};}
   function releaseLayers(){for(const l of pinned)l.layers.forEach(x=>x.clear());pinned=[];}
   function syncStudio(){studioPanel.hidden=!studio;studioToggle.classList.toggle('on',studio);header.querySelector('h2').textContent=studio?'IMPRINT / STUDIO':'IMPRINT';$('stActive').textContent='SELECTED · '+(includeActive?'ON':'OFF');$('stPin').disabled=!sel?.sp||!includeActive||pinned.length>=4;$('stInfo').textContent=pinned.length+' pinned layer(s) · '+(includeActive&&sel?.sp?'selected ride included':'selected ride excluded')+' · max 4 pinned layers';const target=$('stLayers');target.replaceChildren();for(const [i,l] of pinned.entries()){const row=document.createElement('div');row.className='studio-layer';const head=document.createElement('div');head.className='studio-layer-head';const name=document.createElement('span');name.textContent=String(i+1).padStart(2,'0')+' / '+l.title;const remove=document.createElement('button');remove.textContent='REMOVE';remove.onclick=()=>{l.layers.forEach(x=>x.clear());pinned.splice(i,1);syncStudio();};head.append(name,remove);row.append(head);const grid=document.createElement('div');grid.className='studio-grid';for(const [key,opts] of [['material',TRAIL_STYLES],['expression',TRAIL_EXPRESSIONS]]){const label=document.createElement('label');label.textContent=key.toUpperCase();const picker=document.createElement('select');for(const p of opts){const option=document.createElement('option');option.value=p.id;option.textContent=p.name;picker.append(option);}picker.value=l[key];picker.onchange=()=>{l[key]=picker.value;};label.append(picker);grid.append(label);}row.append(grid);target.append(row);}}
-  studioToggle.onclick=()=>{studio=!studio;if(studio){chooseStyle('EDITION');vehicle=false;$('iVehicle').classList.remove('on');}syncStudio();};
+  studioToggle.onclick=()=>{if(!studio&&pinned.length&&(!sel?.sp||!compatible(pinned[0].sp.identity,sel.sp.identity)||!fidelity(pinned[0].sp.identity,app.T).exact)){return io('Return to the composition anatomy or clear its layers before changing territory',true);}studio=!studio;if(studio){chooseStyle('EDITION');vehicle=false;$('iVehicle').classList.remove('on');}syncStudio();};
   $('stPin').onclick=()=>{const l=activeLayer();if(!l||l.range[1]<=l.range[0]||pinned.length>=4)return io('Choose a nonempty range first',true);if(pinned.length&&!compatible(pinned[0].sp.identity,l.sp.identity))return io('Incompatible source anatomy',true);pinned.push(makePinned(l));includeActive=false;syncStudio();io('Layer added');};
   $('stActive').onclick=()=>{includeActive=!includeActive;syncStudio();};
   $('stClear').onclick=()=>{releaseLayers();includeActive=true;syncStudio();};
@@ -248,10 +248,11 @@ export function createImprint({ app, renderer, storeReady }) {
   function render(artwork=null) {
     const T = app.T, W = artwork?.W??app.W, H = artwork?.H??app.H, cam = camera(W, H,!!artwork), trails = [];
     if(studio)for(const l of pinned)l.layers.forEach((layer,i)=>{if(l.show[i])trails.push(...layer.items(l.range[1],.95,l.range[1]).map(item=>({...item,material:l.material,expression:l.expression})));});
-    if (!studio && full && style!=='EDITION' && style!=='OSTEOLOGY') full.forEach((l, i) => { if (show[i]) trails.push(...l.items(Infinity, 0.16)); });
-    if (part && (!studio||includeActive)) part.forEach((l, i) => { if (show[i]) trails.push(...l.items(t, 0.95,t)); });
+    const currentExact=!sel?.sp||fidelity(sel.sp.identity,T).exact;
+    if (currentExact && !studio && full && style!=='EDITION' && style!=='OSTEOLOGY') full.forEach((l, i) => { if (show[i]) trails.push(...l.items(Infinity, 0.16)); });
+    if (currentExact && part && (!studio||includeActive)) part.forEach((l, i) => { if (show[i]) {const cursor=studio?clamp(t,tIn,tOut):t;trails.push(...l.items(cursor,0.95,cursor));} });
     if (!studio&&legacyLayer) trails.push(...legacyLayer.items(t, 0.9));
-    const ghostPose = sel?.sp && vehicle ? ghostPoseAt(sel.sp, clamp(t, 0, duration), PARAMS) : null;
+    const ghostPose = currentExact && sel?.sp && vehicle && !artwork ? ghostPoseAt(sel.sp, clamp(t, 0, duration), PARAMS) : null;
     renderer.setGlow(new Float32Array(0), new Float32Array(0));
     renderer.frame(cam, { width: W, height: H, ...(artwork?{pixelRatio:1}:{}) }, { models: null, afterburnPose: null, ghostPose, ghostAlpha: 0.9, trails, trailStyle:studio||style==='EDITION'||style==='OSTEOLOGY'?getTrailStyle():'classic',trailExpression:studio||style==='EDITION'||style==='OSTEOLOGY'?getTrailExpression():'original', boneModel: app.boneModel(T.scale), boneAlpha: { VISIBLE: 1, TRANSLUCENT: 0.22, HIDDEN: 0 }[anatomy], fog: 0, background: studio?({ink:[.025,.023,.02],paper:[.79,.73,.63],stone:[.28,.29,.27]}[backdrop]||[.045,.05,.058]):[.045,.05,.058],studioBackground:studio&&backdrop!=='world' });
   }
@@ -276,7 +277,7 @@ export function createImprint({ app, renderer, storeReady }) {
   }
 
   return {
-    open() { syncStudio();materialPicker.value=getTrailStyle();expressionPicker.value=getTrailExpression();if(getTrailStyle()!=='classic'||getTrailExpression()!=='original')chooseStyle('EDITION');renderLists(); if (!sel) $('iInfo').textContent = 'Select a ride or a line. The most recent ride is at the top.'; },
+    open() { if(pinned.length&&!fidelity(pinned[0].sp.identity,app.T).exact){studio=false;io('Return to the pinned composition territory to resume it',true);}syncStudio();materialPicker.value=getTrailStyle();expressionPicker.value=getTrailExpression();if(getTrailStyle()!=='classic'||getTrailExpression()!=='original')chooseStyle('EDITION');renderLists(); if (!sel) $('iInfo').textContent = 'Select a ride or a line. The most recent ride is at the top.'; },
     close() { playing = false; },
     refresh() { renderLists(); },
     frame(dt) {
