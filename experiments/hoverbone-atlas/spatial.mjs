@@ -159,7 +159,7 @@ export function createAtlasRecorder({ getConfig, getTerritory, onCheckpoint, onE
       if (!was && base.active) { start(r, view.spin); sampleContacts(r, 0); }
       if (track && base.active && onCheckpoint) {
         const t = base.current.time;
-        if (t - track.lastCheckpoint >= checkpointInterval(t)) { track.lastCheckpoint = t; if (deferCheckpoints) due = true; else base.checkpoint(r); }
+        if (t - track.lastCheckpoint >= (track.lastCheckpoint===0?2:checkpointInterval(t))) { track.lastCheckpoint = t; if (deferCheckpoints) due = true; else base.checkpoint(r); }
       }
     },
     get checkpointDue() { return due; },
@@ -167,8 +167,8 @@ export function createAtlasRecorder({ getConfig, getTerritory, onCheckpoint, onE
     frame: base.frame, event: base.event, distance: base.distance,
     // One presented camera frame (read-only diagnostics), kept with the ride while it records.
     camera(f) { if (track && base.active) cameraTrack.push({ ...f, t: base.current.time }); },
-    checkpoint(r) { base.checkpoint(r); },
-    end(r, reason) { return base.end(r, reason); },
+    checkpoint(r) { due=false;base.checkpoint(r); },
+    end(r, reason) { due=false;return base.end(r, reason); },
   };
 }
 
@@ -181,6 +181,7 @@ export function rideToJson(rec) {
   return JSON.stringify({
     format: FORMAT, version: VERSION, summary: rec.summary,
     columns: Object.fromEntries(Object.entries(rec.columns).map(([k, v]) => [k, enc(v)])),
+    ...(rec.camera?{camera:{fields:rec.camera.fields,columns:Object.fromEntries(Object.entries(rec.camera.columns).map(([k,v])=>[k,enc(v)]))}}:{}),
     spatial: sp ? { ...sp, pose: Object.fromEntries(Object.entries(sp.pose).map(([k, v]) => [k, enc(v)])), anchors: Object.fromEntries(Object.entries(sp.anchors).map(([k, v]) => [k, enc(v)])), contacts: sp.contacts.map((c) => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, enc(v)]))) } : null,
   });
 }
@@ -196,6 +197,7 @@ export function rideFromJson(text) {
   return [{
     format: j.format, version: j.version, summary: j.summary,
     columns: Object.fromEntries(Object.entries(j.columns).map(([k, v]) => [k, dec(v, Float32Array)])),
+    camera:j.camera?{fields:j.camera.fields,columns:Object.fromEntries(Object.entries(j.camera.columns).map(([k,v])=>[k,dec(v)]))}:null,
     spatial: sp ? { ...sp, pose: Object.fromEntries(Object.entries(sp.pose).map(([k, v]) => [k, dec(v, Float32Array)])), anchors: Object.fromEntries(Object.entries(sp.anchors).map(([k, v]) => [k, dec(v)])), contacts: sp.contacts.map((c) => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, dec(v)]))) } : null,
   }];
 }
