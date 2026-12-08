@@ -278,9 +278,10 @@ export function createImprint({ app, renderer, storeReady }) {
     add('library',[importGroup,ridesTitle,$('rides'),linesTitle,$('lines')]);
     add('review',[heading('Playback & range'),$('timeline'),viewButtons,heading('Material & expression'),controls,studioLook,group($('iGhost'),$('iSaveLine'),choose)]);
     add('layers',[studioLayerNote,pinForm,studioPanel]);
-    add('publish',[archivePublish,studioPublish,group($('iRideJson'))]);
-    // Keep the raw JSON control in the lab; it must not be duplicated or cloned.
-    dataGroup.prepend($('iRideJson'));add('lab',[heading('Developer lab / archive data'),note,dataGroup]);
+    add('publish',[archivePublish,studioPublish]);
+    // Raw movement data and diagnostics belong to the developer lab.
+    const clearComposition=document.createElement('button');clearComposition.type='button';clearComposition.textContent='CLEAR STUDIO LAYERS';clearComposition.onclick=()=>{if(!pinned.length)return io('No pinned layers');if(confirm('Clear the current studio composition? Original rides stay.')){releaseLayers();includeActive=true;syncStudio();io('Studio layers cleared');}};
+    add('lab',[heading('Developer lab / archive data'),note,dataGroup,group(clearComposition)]);
     for(const el of [sourceRow,actions,libraryActions,drawingTitle])el.remove();
     header.append(tabBar);header.after(info,status);info.style.margin='6px 0 8px';
     studioToggle.hidden=true;
@@ -291,7 +292,7 @@ export function createImprint({ app, renderer, storeReady }) {
       for(const id of order)tabBar.append(tabs[id]);
       for(const [id,button] of Object.entries(tabs)){button.hidden=!order.includes(id);button.textContent=labels[id];button.setAttribute('aria-selected',String(page===id));panes[id].hidden=page!==id;}
       studioLook.hidden=!studio;studioPublish.hidden=!studio;archivePublish.hidden=studio;choose.hidden=studio;
-      $('navImprint').classList.toggle('on',!studio);$('navStudio').classList.toggle('on',studio);
+      const visible=document.body.classList.contains('imprint');$('navImprint').classList.toggle('on',visible&&!studio);$('navStudio').classList.toggle('on',visible&&studio);
     };
     syncWorkspace();
   }
