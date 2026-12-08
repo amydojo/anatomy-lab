@@ -4,6 +4,7 @@
 // anatomy visible, translucent or hidden, select a time range as a line, ghost it, sculpt it.
 // Everything here reads recordings; nothing touches the rider's mechanics.
 import { createTrailLayer, fillLayer, ghostPoseAt } from './drawing.mjs';
+import { TRAIL_STYLES, TRAIL_EXPRESSIONS, getTrailStyle, getTrailExpression, setTrailStyle, setTrailExpression } from './renderer.mjs';
 import { rideToJson, rideFromJson } from './spatial.mjs';
 import { makeLine, lineToJson, lineFromJson, fidelity } from './lines.mjs';
 import { buildSculpture, writeGLB, validateGLB, STYLES, AU_TO_METRES } from './sculpture.mjs';
@@ -160,8 +161,15 @@ export function createImprint({ app, renderer, storeReady }) {
   $('iTail').onclick = () => { show[1] = !show[1]; $('iTail').classList.toggle('on', show[1]); };
   $('iAnatomy').onclick = () => { anatomy = { VISIBLE: 'TRANSLUCENT', TRANSLUCENT: 'HIDDEN', HIDDEN: 'VISIBLE' }[anatomy]; $('iAnatomy').textContent = `ANATOMY · ${anatomy}`; };
   $('iVehicle').onclick = () => { vehicle = !vehicle; $('iVehicle').classList.toggle('on', vehicle); };
-  const styles = { sDual: 'DUAL TRACE', sKinetic: 'KINETIC', sOsteo: 'OSTEOLOGY' };
-  for (const [id, s] of Object.entries(styles)) $(id).onclick = () => { style = s; for (const k of Object.keys(styles)) $(k).classList.toggle('on', styles[k] === s); };
+  const editionButton=document.createElement('button');editionButton.id='sEdition';editionButton.type='button';editionButton.textContent='EDITION';$('sOsteo').after(editionButton);
+  const controls=document.createElement('div');controls.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;align-items:center';
+  const createPicker=(label,options,change)=>{const wrapper=document.createElement('label');wrapper.style.cssText='display:flex;flex:1 1 120px;flex-direction:column;gap:4px;font-size:11px';wrapper.textContent=label;const select=document.createElement('select');select.style.cssText='min-height:36px;max-width:100%;color:inherit;background:#292622;border:1px solid #ffffff30;border-radius:6px;padding:6px';for(const p of options){const o=document.createElement('option');o.value=p.id;o.textContent=p.name;select.append(o);}select.onchange=()=>{change(select.value);chooseStyle('EDITION');};wrapper.append(select);controls.append(wrapper);return select;};
+  const materialPicker=createPicker('MATERIAL',TRAIL_STYLES,setTrailStyle),expressionPicker=createPicker('EXPRESSION',TRAIL_EXPRESSIONS,setTrailExpression);
+  const hint=document.createElement('p');hint.className='note';hint.textContent='EDITION bakes the visible interpretation at the scrub time. DUAL TRACE and KINETIC preserve the original export formats. OSTEOLOGY includes anatomy and the selected treatment.';controls.append(hint);
+  $('sOsteo').parentElement.after(controls);
+  const styles = { sDual: 'DUAL TRACE', sKinetic: 'KINETIC', sOsteo: 'OSTEOLOGY', sEdition:'EDITION' };
+  function chooseStyle(s){style=s;for(const k of Object.keys(styles))$(k).classList.toggle('on',styles[k]===s);}
+  for (const [id, s] of Object.entries(styles)) $(id).onclick = () => chooseStyle(s);
   $('iGhost').onclick = () => { if (!sel?.sp) return; app.setGhost(sel.line || sel.rec, sel.line ? `“${sel.line.title}”` : `RIDE ${clock(duration)}`); app.go('ride'); };
   $('iSaveLine').onclick = async () => {
     if (!sel?.rec?.spatial) return;
@@ -179,15 +187,18 @@ export function createImprint({ app, renderer, storeReady }) {
       const T = app.T, sp = sel.sp, id = sp.identity, def = TERRITORIES[id.territory];
       let anat = null;
       if (style === 'OSTEOLOGY') { const p = T.parts[0], pos = new Float32Array(p.positions.length); for (let i = 0; i < pos.length; i++) pos[i] = p.positions[i] * T.scale; anat = { pos, nrm: vertexNormals(p), idx: p.indices }; }
-      const meshes = buildSculpture({ contacts: sp.contacts, style, range: [tIn, tOut], show, anatomy: anat });
+      const treatment=style==='EDITION'||(style==='OSTEOLOGY'&&(getTrailStyle()!=='classic'||getTrailExpression()!=='original'));
+      const material=TRAIL_STYLES.find(p=>p.id===getTrailStyle()),expression=TRAIL_EXPRESSIONS.find(p=>p.id===getTrailExpression());
+      const snapshot=clamp(t,tIn,tOut),range=treatment?[tIn,snapshot]:[tIn,tOut];
+      const meshes = buildSculpture({ contacts: sp.contacts, style, range, show, anatomy: anat, ...(treatment?{material,expression,clock:snapshot}:{}) });
       if (!meshes.length) return io('Nothing to sculpt in this range', true);
       const src = sel.line || sel.rec.summary;
       const glb = writeGLB(meshes, {
         copyright: `Movement: HOVER BONE rider. Anatomy: ${T.source.label} (${T.source.license}, doi:${T.source.doi}).`,
-        extras: { format: 'mapo-dofu/hoverbone-atlas-sculpture', version: 1, style, territory: `${def.name} / ${def.feature}`, part: id.part, digest: id.digest, worldScale: id.scale, lifeSizeMultiple: id.scale, transform: { R: id.R, o: id.o }, unitConversion: id.unitConversion, range: [tIn, tOut], contacts: show, source: { ride: sel.rec ? sel.rec.summary.id : sel.line.source.ride, line: sel.line ? sel.line.id : null, recorded: src.startedAt || src.createdAt }, anatomyIncluded: style === 'OSTEOLOGY', license: style === 'OSTEOLOGY' ? T.source.license : 'movement only', atlasUnitsToMetres: AU_TO_METRES },
+        extras: { format: 'mapo-dofu/hoverbone-atlas-sculpture', version: treatment?2:1, style, ...(treatment?{edition:{material:material.id,expression:expression.id,snapshot,representation:'portable mesh and PBR approximation',sourceRange:[tIn,tOut]}}:{}), territory: `${def.name} / ${def.feature}`, part: id.part, digest: id.digest, worldScale: id.scale, lifeSizeMultiple: id.scale, transform: { R: id.R, o: id.o }, unitConversion: id.unitConversion, range, contacts: show, source: { ride: sel.rec ? sel.rec.summary.id : sel.line.source.ride, line: sel.line ? sel.line.id : null, recorded: src.startedAt || src.createdAt }, anatomyIncluded: style === 'OSTEOLOGY', license: style === 'OSTEOLOGY' ? T.source.license : 'movement only', atlasUnitsToMetres: AU_TO_METRES },
       });
       const v = validateGLB(glb); if (!v.ok) return io('Export failed validation: ' + v.error, true);
-      download(`hoverbone-${id.territory}-${slug(style)}-${fileStamp(new Date().toISOString())}.glb`, glb, 'model/gltf-binary');
+      download(`hoverbone-${id.territory}-${slug(treatment?style+'-'+material.id+'-'+expression.id:style)}-${fileStamp(new Date().toISOString())}.glb`, glb, 'model/gltf-binary');
       io(`GLB · ${v.triangles.toLocaleString()} triangles · ${(v.bytes / 1e6).toFixed(1)} MB · validated`);
     } catch (e) { io(e.message, true); }
   };
@@ -208,12 +219,12 @@ export function createImprint({ app, renderer, storeReady }) {
   // ---------- render ----------
   function render() {
     const T = app.T, W = app.W, H = app.H, cam = camera(W, H), trails = [];
-    if (full) full.forEach((l, i) => { if (show[i]) trails.push(...l.items(Infinity, 0.16)); });
-    if (part) part.forEach((l, i) => { if (show[i]) trails.push(...l.items(t, 0.95)); });
+    if (full && style!=='EDITION' && style!=='OSTEOLOGY') full.forEach((l, i) => { if (show[i]) trails.push(...l.items(Infinity, 0.16)); });
+    if (part) part.forEach((l, i) => { if (show[i]) trails.push(...l.items(t, 0.95,t)); });
     if (legacyLayer) trails.push(...legacyLayer.items(t, 0.9));
     const ghostPose = sel?.sp && vehicle ? ghostPoseAt(sel.sp, clamp(t, 0, duration), PARAMS) : null;
     renderer.setGlow(new Float32Array(0), new Float32Array(0));
-    renderer.frame(cam, { width: W, height: H }, { models: null, afterburnPose: null, ghostPose, ghostAlpha: 0.9, trails, boneModel: app.boneModel(T.scale), boneAlpha: { VISIBLE: 1, TRANSLUCENT: 0.22, HIDDEN: 0 }[anatomy], fog: 0, background: [0.045, 0.05, 0.058] });
+    renderer.frame(cam, { width: W, height: H }, { models: null, afterburnPose: null, ghostPose, ghostAlpha: 0.9, trails, trailStyle:style==='EDITION'||style==='OSTEOLOGY'?getTrailStyle():'classic',trailExpression:style==='EDITION'||style==='OSTEOLOGY'?getTrailExpression():'original', boneModel: app.boneModel(T.scale), boneAlpha: { VISIBLE: 1, TRANSLUCENT: 0.22, HIDDEN: 0 }[anatomy], fog: 0, background: [0.045, 0.05, 0.058] });
   }
   async function png(maxWidth = Infinity) {
     render();
@@ -235,7 +246,7 @@ export function createImprint({ app, renderer, storeReady }) {
   }
 
   return {
-    open() { renderLists(); if (!sel) $('iInfo').textContent = 'Select a ride or a line. The most recent ride is at the top.'; },
+    open() { materialPicker.value=getTrailStyle();expressionPicker.value=getTrailExpression();if(getTrailStyle()!=='classic'||getTrailExpression()!=='original')chooseStyle('EDITION');renderLists(); if (!sel) $('iInfo').textContent = 'Select a ride or a line. The most recent ride is at the top.'; },
     close() { playing = false; },
     refresh() { renderLists(); },
     frame(dt) {

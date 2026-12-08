@@ -12,7 +12,7 @@
 // sculpture at world scale s is s × life size.
 import { MATERIALS } from '../caster/afterburn.mjs';
 
-export const STYLES = ['DUAL TRACE', 'KINETIC', 'OSTEOLOGY'];
+export const STYLES = ['DUAL TRACE', 'KINETIC', 'OSTEOLOGY', 'EDITION'];
 export const AU_TO_METRES = 0.2;
 const lin = (h) => [1, 3, 5].map((i) => { const x = parseInt(h.slice(i, i + 2), 16) / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
 export const SCULPTURE_MATERIALS = {
@@ -102,10 +102,65 @@ function merge(parts) {
 
 // Build a sculpture from recorded contacts (world-space, the performed trajectory).
 // contacts: [{t, seg, x, y, z, nx, ny, nz, speed, link}] × 2 (nose, tail)
-export function buildSculpture({ contacts, style = 'DUAL TRACE', range = [-Infinity, Infinity], show = [true, true], anatomy = null }) {
+// Portable edition: bake an interpretation of the live shader into ordinary glTF
+// triangles and PBR/vertex-alpha materials. The recorded path is read-only.
+const smooth=(a,b,x)=>{const q=clamp((x-a)/(b-a),0,1);return q*q*(3-2*q);};
+const mix=(a,b,t)=>a+(b-a)*t;
+function editionSpec(i,preset,pass,edge=false){
+  const orig=SCULPTURE_MATERIALS[i?'orchid':'ignition'], kind=preset.id;
+  const color=orig.color.map((v,k)=>kind==='ink'?v*.55:kind==='ghost'?mix(v,[.87,.83,1][k],.65):edge?mix(v,[1,.87,.73][k],.55):v);
+  return {name:orig.name+' / '+kind.toUpperCase()+(edge?' / RIM':'')+(pass?' / ECHO '+pass:''),
+    color,metallic:kind==='glass'?.08:kind==='ink'||kind==='ghost'?0:orig.metallic,
+    roughness:kind==='glass'?.14:kind==='ink'||kind==='dither'?.85:kind==='ghost'?.65:orig.roughness,
+    alpha:kind==='glass'?(edge?.78:.26):kind==='ghost'?.56:kind==='ink'?.95:kind==='dither'?.93:1,
+    emissive:kind==='glass'&&edge?color.map(v=>v*.16):kind==='ghost'?color.map(v=>v*.12):null};
+}
+function editionMeshes(c,i,range,preset,expression,clock){
+  const groups=new Map(), e=expression.id, kind=preset.id;
+  const passes=e==='echo'?[[0,0,1],[.003,.55,.38],[.007,1.35,.19]]:[[0,0,1]];
+  for(const strip of strips(c,range[0],range[1])){
+    const ids=strip.idx,P=ids.map(j=>[c.x[j],c.y[j],c.z[j]]),N=ids.map(j=>unit([c.nx[j],c.ny[j],c.nz[j]]));
+    const V=ids.map((j,k)=>k?Math.min(2,Math.hypot(...sub(P[k],P[k-1]))/Math.max(1e-6,c.t[j]-c.t[ids[k-1]])):0);
+    for(let k=1;k<P.length;k++){
+      const dir=sub(P[k],P[k-1]), sides=[unit(cross(N[k-1],dir)),unit(cross(N[k],dir))];
+      for(let pass=0;pass<passes.length;pass++){
+        const [lift,delay,opacity]=passes[pass], age=[clock-c.t[ids[k-1]],clock-c.t[ids[k]]];
+        const fade=age.map(a=>opacity*(delay?smooth(delay,delay+.18,a):1)*(preset.life?1-smooth(preset.life*.15,preset.life,Math.max(0,a-delay)):1));
+        if(Math.max(...fade)<=1e-5)continue;
+        const W=age.map((a,j)=>.00075*preset.width*(preset.taper?mix(.18,1,smooth(0,preset.taper,Math.max(0,a))):1)*(e==='gesture'?mix(.42,2.65,smooth(.035,.45,V[k-1+j])):e==='filament'?3.2:1));
+        // Cross-section strips: five visible strands, or the original full ribbon.
+        const lanes=e==='filament'?Array.from({length:5},(_,j)=>[-.8+j*.4,.052]):[[0,1]];
+        for(let l=0;l<lanes.length;l++){
+          const [center,half]=lanes[l];
+          const bands=kind==='glass'?[[center-half,center-half*.78,true],[center-half*.78,center+half*.78,false],[center+half*.78,center+half,true]]:
+            kind==='dither'?Array.from({length:3},(_,j)=>[center-half+j*half*2/3,center-half+j*half*2/3+half*.38,false]):[[center-half,center+half,false]];
+          for(let bi=0;bi<bands.length;bi++){
+            const [lo,hi,edge]=bands[bi];
+            // Geometric stipple (portable approximation of the world-space shader).
+            if(kind==='dither'&&Math.sin((ids[k]*17.31+l*31.7+bi*53.9)*12.9898)*.5+.5>.62)continue;
+            const key=(i?'orchid':'ignition')+'-'+kind+'-'+pass+'-'+(edge?'rim':'body');
+            if(!groups.has(key))groups.set(key,{name:(i?'TAIL':'NOSE')+'_'+kind.toUpperCase()+'_'+e.toUpperCase()+'_'+pass+(edge?'_RIM':''),material:key,materialSpec:editionSpec(i,preset,pass,edge),pos:[],nrm:[],col:[],idx:[],segments:0});
+            const m=groups.get(key),base=m.pos.length/3;
+            for(let j=0;j<2;j++){
+              const n=N[k-1+j],p=add(P[k-1+j],mul(n,.0007+lift)),wave=e==='filament'?.04*Math.sin(c.t[ids[k-1+j]]*6):0;
+              for(const side of [lo,hi]){
+                m.pos.push(...add(p,mul(sides[j],(side+wave)*W[j])));m.nrm.push(...n);
+                m.col.push(1,1,1,clamp(fade[j],0,1));
+              }
+            }
+            m.idx.push(base,base+1,base+2,base+1,base+3,base+2);m.segments++;
+          }
+        }
+      }
+    }
+  }
+  return [...groups.values()];
+}
+export function buildSculpture({ contacts, style = 'DUAL TRACE', range = [-Infinity, Infinity], show = [true, true], anatomy = null, material = null, expression = null, clock = null }) {
   const meshes = [];
   contacts.forEach((c, i) => {
     if (!c || !show[i]) return;
+    if (material && expression && (style==='EDITION'||style==='OSTEOLOGY')) { meshes.push(...editionMeshes(c,i,range,material,expression,Number.isFinite(clock)?clock:Number.isFinite(range[1])?range[1]:Math.max(0,...contacts.map(x=>x?.t?.[x.t.length-1]??0)))); return; }
     const pieces = [];
     for (const s of strips(c, range[0], range[1])) {
       const P = s.idx.map((j) => [c.x[j], c.y[j], c.z[j]]), N = s.idx.map((j) => [c.nx[j], c.ny[j], c.nz[j]]);
@@ -133,7 +188,7 @@ export function writeGLB(meshes, { extras = {}, copyright = '', centre = null } 
     asset: { version: '2.0', generator: 'MAPO DOFU / HOVER BONE ATLAS', copyright, extras: { ...extras, units: 'metres', atlasUnitsToMetres: AU_TO_METRES, recentredFromAtlasUnits: c, up: '+Y' } },
     scene: 0, scenes: [{ name: 'HOVER BONE SCULPTURE', nodes: [0] }],
     nodes: [{ name: 'HOVER BONE SCULPTURE', children: meshes.map((_, i) => i + 1) }, ...meshes.map((m, i) => ({ name: m.name, mesh: i }))],
-    meshes: [], materials: mats.map((k) => { const m = SCULPTURE_MATERIALS[k]; return { name: m.name, pbrMetallicRoughness: { baseColorFactor: [...m.color, 1], metallicFactor: m.metallic, roughnessFactor: m.roughness }, doubleSided: true }; }),
+    meshes: [], materials: mats.map((k) => { const m = SCULPTURE_MATERIALS[k] || meshes.find(x=>x.material===k).materialSpec; const alpha=m.alpha??1; return { name: m.name, pbrMetallicRoughness: { baseColorFactor: [...m.color, alpha], metallicFactor: m.metallic, roughnessFactor: m.roughness }, doubleSided: true, ...(m.alpha!==undefined?{alphaMode:'BLEND'}:{}), ...(m.emissive?{emissiveFactor:m.emissive}:{}) }; }),
     buffers: [{ byteLength: 0 }], bufferViews: [], accessors: [],
   };
   const chunks = []; let off = 0;
@@ -144,7 +199,7 @@ export function writeGLB(meshes, { extras = {}, copyright = '', centre = null } 
     const attrs = {};
     json.accessors.push({ bufferView: view(P, 34962), componentType: 5126, count: n, type: 'VEC3', min: lo2, max: hi2 }); attrs.POSITION = json.accessors.length - 1;
     json.accessors.push({ bufferView: view(Float32Array.from(m.nrm), 34962), componentType: 5126, count: n, type: 'VEC3' }); attrs.NORMAL = json.accessors.length - 1;
-    if (m.col) { json.accessors.push({ bufferView: view(Float32Array.from(m.col), 34962), componentType: 5126, count: n, type: 'VEC3' }); attrs.COLOR_0 = json.accessors.length - 1; }
+    if (m.col) { json.accessors.push({ bufferView: view(Float32Array.from(m.col), 34962), componentType: 5126, count: n, type: m.col.length===n*4?'VEC4':'VEC3' }); attrs.COLOR_0 = json.accessors.length - 1; }
     const I = m.idx instanceof Uint32Array ? m.idx : Uint32Array.from(m.idx);
     json.accessors.push({ bufferView: view(I, 34963), componentType: 5125, count: I.length, type: 'SCALAR' });
     json.meshes.push({ name: m.name, primitives: [{ attributes: attrs, indices: json.accessors.length - 1, material: mats.indexOf(m.material), mode: 4 }], extras: { segments: m.segments || 0 } });
@@ -172,7 +227,7 @@ export function validateGLB(buf) {
   for (const m of json.meshes) for (const p of m.primitives) {
     const pa = json.accessors[p.attributes.POSITION], ia = json.accessors[p.indices];
     for (const a of [pa, json.accessors[p.attributes.NORMAL], ia, ...(p.attributes.COLOR_0 !== undefined ? [json.accessors[p.attributes.COLOR_0]] : [])]) {
-      const v = json.bufferViews[a.bufferView], size = (a.type === 'VEC3' ? 12 : 4) * a.count;
+      const v = json.bufferViews[a.bufferView], size = (a.type === 'VEC4' ? 16 : a.type === 'VEC3' ? 12 : 4) * a.count;
       if (v.byteOffset % 4 || v.byteOffset + v.byteLength > blen || size !== v.byteLength) return fail('accessor bounds');
     }
     const iv = json.bufferViews[ia.bufferView], I = new Uint32Array(bin.buffer.slice(bin.byteOffset + iv.byteOffset, bin.byteOffset + iv.byteOffset + iv.byteLength));
