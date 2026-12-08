@@ -76,20 +76,40 @@ try{const q=new URLSearchParams(globalThis.location?.search??'').get('trail');tr
 export const getTrailStyle=()=>trailEdition.id;
 export function setTrailStyle(id){const p=TRAIL_STYLES.find(p=>p.id===id);if(!p)return false;trailEdition=p;try{localStorage.setItem('hoverbone.trail001',id)}catch{}return true;}
 
+// TRAIL 002 / EXPRESSION: independent geometry/temporal treatment, not recorded motion.
+export const TRAIL_EXPRESSIONS=Object.freeze([
+ {id:'original',name:'ORIGINAL',mode:0,note:'Unmodified ribbon morphology'},
+ {id:'gesture',name:'GESTURE',mode:1,note:'Contact velocity becomes stroke pressure'},
+ {id:'filament',name:'FILAMENT',mode:2,note:'Five fine strands of each contact path'},
+ {id:'echo',name:'ECHO',mode:3,note:'Delayed, elevated impressions of the same path'}
+].map(Object.freeze));
+let trailExpression=TRAIL_EXPRESSIONS[0];
+try{const q=new URLSearchParams(globalThis.location?.search??'').get('expression');trailExpression=TRAIL_EXPRESSIONS.find(p=>p.id===q)||TRAIL_EXPRESSIONS.find(p=>p.id===localStorage.getItem('hoverbone.expression002'))||TRAIL_EXPRESSIONS[0];}catch{}
+export const getTrailExpression=()=>trailExpression.id;
+export function setTrailExpression(id){const p=TRAIL_EXPRESSIONS.find(p=>p.id===id);if(!p)return false;trailExpression=p;try{localStorage.setItem('hoverbone.expression002',id)}catch{}return true;}
+
 const VERT = `#version 300 es
 precision highp float;
 in vec3 aPosition; in vec3 aNormal; in vec2 aUV;
-in vec4 aTrailOffset; in float aTrailTime;
+in vec4 aTrailOffset; in float aTrailTime; in float aTrailSpeed;
 uniform highp vec4 uTrailShape;
-out highp vec3 vTrailWorld; out highp vec2 vTrailData;
+uniform highp vec4 uTrailExpression;
+out highp vec3 vTrailWorld; out highp vec2 vTrailData; out highp float vTrailTime;
 uniform vec2 uViewport; uniform float uAnchorX, uAnchorY, uZoom, uFrameSpan, uDistance;
 uniform mat3 uBasis; uniform vec3 uTarget; uniform mat4 uModel;
 out vec3 vViewNormal; out highp vec3 vView; out highp vec2 vUV;
 void main(){
   vec3 pos=aPosition;
   float age=max(0.,uTrailShape.z-aTrailTime);
-  if(uTrailShape.x>0.){float taper=uTrailShape.y>0.?mix(.18,1.,smoothstep(0.,uTrailShape.y,age)):1.;pos+=aTrailOffset.xyz*(uTrailShape.x*taper-1.);}
-  vTrailWorld=pos;vTrailData=vec2(aTrailOffset.w,age);
+  if(uTrailShape.x>0.){
+    float taper=uTrailShape.y>0.?mix(.18,1.,smoothstep(0.,uTrailShape.y,age)):1.;
+    float shape=1.;
+    if(uTrailExpression.x==1.)shape=mix(.42,2.65,smoothstep(.035,.45,aTrailSpeed));
+    if(uTrailExpression.x==2.)shape=3.2;
+    pos+=aTrailOffset.xyz*(uTrailShape.x*taper*shape-1.);
+    pos+=aNormal*uTrailExpression.y;
+  }
+  vTrailWorld=pos;vTrailData=vec2(aTrailOffset.w,age);vTrailTime=aTrailTime;
   vec4 wp = uModel * vec4(pos, 1.);
   vec3 n = normalize(mat3(uModel) * aNormal);
   vec3 p = wp.xyz - uTarget;
@@ -112,7 +132,8 @@ uniform vec3 uBaseFactor, uEmissionFactor; uniform vec4 uFactors; uniform vec3 u
 uniform highp vec4 uCut;   // sightline treatment: xyz = board point in view space, w = strength 0..1
 uniform float uLightMix,uRideLight; uniform vec4 uCinemaGrade; uniform float uIgnition; uniform highp vec4 uLampPos[4],uLampTarget[4]; uniform highp vec4 uShadowBody[3]; uniform vec3 uFixedKey;
 uniform float uChroma; uniform vec3 uPigment,uAtmosphere,uAccent;
-in highp vec3 vTrailWorld; in highp vec2 vTrailData;
+in highp vec3 vTrailWorld; in highp vec2 vTrailData; in highp float vTrailTime;
+uniform highp vec4 uTrailExpression;
 uniform vec4 uTrailLook;
 uniform int uCutPass;      // 0 off · 1 HOLE (hard cutaway) · 2 GHOST opaque pass · 3 GHOST translucent pass
 out vec4 outColor;
@@ -257,7 +278,8 @@ void main(){
   if(uMode==6){
     float edge=abs(vTrailData.x), a=clamp(uAlpha*uTrailLook.y,0.,1.);
     vec3 c=uColor;float kind=uTrailLook.x;
-    if(kind<1.5){
+    if(kind<.5){ /* original pigment */ }
+    else if(kind<1.5){
       // Glass-inspired optical finish, not scene refraction.
       float rim=smoothstep(.48,.98,edge);
       vec3 N=normalize(vViewNormal),V=normalize(vec3(-vView.xy,uDistance-vView.z));
@@ -277,7 +299,20 @@ void main(){
       c=mix(uColor,vec3(.94,.92,1.),.65);
       a*=(1.-smoothstep(.25,1.,edge))*.72;
     }
-    if(uTrailLook.z>0.)a*=1.-smoothstep(uTrailLook.z*.15,uTrailLook.z,vTrailData.y);
+    if(uTrailExpression.x==2.){
+      // Five continuous, subtly undulating, antialiased strands within the original ribbon envelope.
+      highp float strand=(vTrailData.x+1.)*2.5+.10*sin(vTrailTime*6.);
+      highp float gap=abs(fract(strand)-.5);
+      highp float aa=clamp(fwidth(strand),.015,.22);
+      a*=1.-smoothstep(.13-aa*.5,.13+aa*.5,gap);
+      c=mix(c,vec3(1.,.91,.80),.12);
+    }
+    if(uTrailExpression.x==3.&&uTrailExpression.z>0.){
+      // Age gate prevents an echo from anticipating its actual recorded source.
+      a*=smoothstep(uTrailExpression.z,uTrailExpression.z+.18,vTrailData.y);
+      c=mix(c,vec3(.95,.90,.83),.22);
+    }
+    if(uTrailLook.z>0.)a*=1.-smoothstep(uTrailLook.z*.15,uTrailLook.z,max(0.,vTrailData.y-uTrailExpression.z));
     outColor=vec4(clamp(c,0.,1.)*a,a);return;
   }
   outColor = vec4(uColor * uAlpha, uAlpha);  // 3: unlit overlay (premultiplied)
@@ -294,11 +329,11 @@ export function createRenderer(canvas, { profileGpu = false } = {}) {
   const prog = gl.createProgram();
   gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
   gl.bindAttribLocation(prog, 0, 'aPosition'); gl.bindAttribLocation(prog, 1, 'aNormal'); gl.bindAttribLocation(prog, 2, 'aUV');
-  gl.bindAttribLocation(prog,3,'aTrailOffset');gl.bindAttribLocation(prog,4,'aTrailTime');
+  gl.bindAttribLocation(prog,3,'aTrailOffset');gl.bindAttribLocation(prog,4,'aTrailTime');gl.bindAttribLocation(prog,5,'aTrailSpeed');
   gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(prog));
   const U = {};
-  for (const n of ['uViewport', 'uAnchorX', 'uAnchorY', 'uZoom', 'uFrameSpan', 'uDistance', 'uBasis', 'uTarget', 'uModel', 'uMode', 'uColor', 'uAlpha', 'uBase', 'uORM', 'uNormalMap', 'uEmission', 'uBaseFactor', 'uEmissionFactor', 'uFactors', 'uUp', 'uFog', 'uChroma', 'uPigment', 'uAtmosphere', 'uAccent', 'uCut', 'uCutPass', 'uLightMix','uRideLight','uCinemaGrade','uIgnition','uLampPos[0]','uLampTarget[0]','uShadowBody[0]','uFixedKey','uTrailShape','uTrailLook']) U[n] = gl.getUniformLocation(prog, n);
+  for (const n of ['uViewport', 'uAnchorX', 'uAnchorY', 'uZoom', 'uFrameSpan', 'uDistance', 'uBasis', 'uTarget', 'uModel', 'uMode', 'uColor', 'uAlpha', 'uBase', 'uORM', 'uNormalMap', 'uEmission', 'uBaseFactor', 'uEmissionFactor', 'uFactors', 'uUp', 'uFog', 'uChroma', 'uPigment', 'uAtmosphere', 'uAccent', 'uCut', 'uCutPass', 'uLightMix','uRideLight','uCinemaGrade','uIgnition','uLampPos[0]','uLampTarget[0]','uShadowBody[0]','uFixedKey','uTrailShape','uTrailLook','uTrailExpression']) U[n] = gl.getUniformLocation(prog, n);
 
   function mesh(positions, normals, indices, uv = null) {
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
@@ -347,11 +382,11 @@ export function createRenderer(canvas, { profileGpu = false } = {}) {
   // (bufferSubData), so a whole trail draws in a few calls and nothing is created or deleted per frame.
   function trailPage(capacity) {
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const bufs = [];
-    for (const [loc,size] of [[0,3],[1,3],[3,4],[4,1]]) { const b = gl.createBuffer(); bufs.push(b); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, capacity * size*4, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0); }
+    for (const [loc,size] of [[0,3],[1,3],[3,4],[4,1],[5,1]]) { const b = gl.createBuffer(); bufs.push(b); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, capacity * size*4, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0); }
     gl.disableVertexAttribArray(2); gl.vertexAttrib2f(2, 0, 0); gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null);
     return {
       vao, capacity,
-      write(offset,P,N,O,T) { for(const [i,data,size] of [[0,P,3],[1,N,3],[2,O,4],[3,T,1]]){if(!data)continue;gl.bindBuffer(gl.ARRAY_BUFFER,bufs[i]);gl.bufferSubData(gl.ARRAY_BUFFER,offset*size*4,data);}gl.bindBuffer(gl.ARRAY_BUFFER,null); },
+      write(offset,P,N,O,T,S) { for(const [i,data,size] of [[0,P,3],[1,N,3],[2,O,4],[3,T,1],[4,S,1]]){if(!data)continue;gl.bindBuffer(gl.ARRAY_BUFFER,bufs[i]);gl.bufferSubData(gl.ARRAY_BUFFER,offset*size*4,data);}gl.bindBuffer(gl.ARRAY_BUFFER,null); },
       dispose() { gl.deleteVertexArray(vao); bufs.forEach((b) => gl.deleteBuffer(b)); },
     };
   }
@@ -390,7 +425,7 @@ export function createRenderer(canvas, { profileGpu = false } = {}) {
     setAfterburn(rig, materials) { afterburn.length = 0; for (const m of rig) afterburn.push({ name: m.name, ...soup(m.parts) }); this.materials = materials; },
     setGlow(p, n) { glow.set(p, n); },
     setMetal(p, n) { metal.set(p, n); },
-    frame(cam, view, { models, afterburnPose = null, ghostPose = null, ghostAlpha = 0.55, tension = 0, glowColorRuns = [], trails = [], boneModel = IDENT, boneAlpha = 1, background = [.055, .06, .07], fog = 1, cut = null, typography = null, worldTypography = null, lighting = null, ignition = null, trailStyle = getTrailStyle() } = {}) {
+    frame(cam, view, { models, afterburnPose = null, ghostPose = null, ghostAlpha = 0.55, tension = 0, glowColorRuns = [], trails = [], boneModel = IDENT, boneAlpha = 1, background = [.055, .06, .07], fog = 1, cut = null, typography = null, worldTypography = null, lighting = null, ignition = null, trailStyle = getTrailStyle(), trailExpression = getTrailExpression() } = {}) {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const W = Math.round(view.width * dpr), H = Math.round(view.height * dpr);
       if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
@@ -463,15 +498,23 @@ export function createRenderer(canvas, { profileGpu = false } = {}) {
       }
       // persistent ride drawings (static chunks)
       const preset=TRAIL_STYLES.find(p=>p.id===trailStyle)||TRAIL_STYLES[0];
+      const expression=TRAIL_EXPRESSIONS.find(p=>p.id===trailExpression)||TRAIL_EXPRESSIONS[0];
       for (const t of trails) {
         if (!t.chunk || !t.chunk.count) continue;
-        const styled=preset.mode>0&&t.chunk.styled;
+        const e=t.chunk.styled?expression.mode:0;
+        const styled=(preset.mode>0||e>0)&&t.chunk.styled;
         gl.uniform1i(U.uMode,styled?6:3);
         gl.uniform4f(U.uTrailShape,styled?preset.width:0,styled?preset.taper:0,t.styleClock||0,0);
         if(styled)gl.uniform4f(U.uTrailLook,preset.mode,preset.alpha,preset.life,0);
-        gl.uniform3fv(U.uColor,t.color);gl.uniform1f(U.uAlpha,t.alpha);gl.bindVertexArray(t.chunk.vao);gl.drawArrays(gl.TRIANGLES,0,t.chunk.count);
+        gl.uniform3fv(U.uColor,t.color);gl.bindVertexArray(t.chunk.vao);
+        const passes=e===3?[[.007,1.35,.19],[.003,.55,.38],[0,0,1]]:[[0,0,1]];
+        for(const [lift,delay,opacity] of passes){
+          gl.uniform4f(U.uTrailExpression,e,lift,delay,0);
+          gl.uniform1f(U.uAlpha,t.alpha*opacity);
+          gl.drawArrays(gl.TRIANGLES,0,t.chunk.count);
+        }
       }
-      gl.uniform4f(U.uTrailShape,0,0,0,0);gl.uniform1i(U.uMode,3);
+      gl.uniform4f(U.uTrailShape,0,0,0,0);gl.uniform4f(U.uTrailExpression,0,0,0,0);gl.uniform1i(U.uMode,3);
       // AFTERBURN ghost (read-only playback)
       if (ghostPose && afterburn.length) {
         gl.uniform1i(U.uMode, 5); gl.uniform3f(U.uColor, .98, .45, .11); gl.uniform1f(U.uAlpha, ghostAlpha);
