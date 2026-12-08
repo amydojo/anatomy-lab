@@ -818,8 +818,7 @@ function openLaunchSelection(){
  #launchSelection .ls-world .ls-pair{font:400 9px/1.2 var(--sans);color:#C5BAA9;opacity:1}
  #launchSelection .ls-board{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:8px;margin:0;padding:10px 0;border-bottom:1px solid #D0C5B219}
  #launchSelection .ls-board select{min-height:44px;min-width:0;width:100%;font:500 13px var(--sans);padding:8px;grid-column:2}
- #launchSelection .ls-board select:only-child{grid-column:2/-1}
- #launchSelection .ls-board:not(:has(.ls-match)) select{grid-column:2/-1}
+ #launchSelection .ls-board .ls-trail,#launchSelection .ls-board .ls-expression{grid-column:2/-1}
  #launchSelection .ls-match{min-height:44px;border-radius:8px;font:500 10px var(--sans);background:transparent;padding:8px;color:#D0C5B2}
  #launchSelection .ls-status:empty{display:none}
  #launchSelection .ls-footer{background:#1C1A17;border-color:#D0C5B229;padding-top:12px}
