@@ -59,14 +59,14 @@ export function createImprint({ app, renderer, storeReady }) {
   // Cache actual inspector dimensions outside the frame loop.
   let panelSize=null;
   if(typeof ResizeObserver==='function'){
-    const panel=$('imprint');
-    const observer=new ResizeObserver(()=>{if(panel.offsetWidth>0&&panel.offsetHeight>0)panelSize={w:panel.offsetWidth,h:panel.offsetHeight};});
-    observer.observe(panel);
+    const panel=$('imprint'),nav=document.querySelector('.hud.nav');
+    const observer=new ResizeObserver(()=>{if(panel.offsetWidth>0&&panel.offsetHeight>0)panelSize={w:panel.offsetWidth,h:panel.offsetHeight,navBottom:nav?nav.offsetTop+nav.offsetHeight:0};});
+    observer.observe(panel);if(nav)observer.observe(nav);
   }
   function studioViewport(W,H,panel){
     const side=W>=760||(W>H&&W>=640);
     const valid=panel&&panel.w>0&&panel.h>0&&(side?panel.w<W*.75:panel.w>W*.8);
-    const top=Math.min(56,H*.13), edge=12;
+    const top=valid&&panel.navBottom?Math.min(H*.30,Math.max(40,panel.navBottom+8)):Math.min(56,H*.13), edge=12;
     const right=side?Math.max(W*.35,W-(valid?panel.w:Math.min(440,Math.max(320,W*.36)))-edge):W;
     const bottom=side?H:Math.max(H*.35,H-(valid?panel.h:H*.49));
     const w=Math.max(1,right-2*edge),h=Math.max(1,bottom-top-edge);
