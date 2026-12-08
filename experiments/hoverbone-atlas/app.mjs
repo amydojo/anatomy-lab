@@ -672,8 +672,10 @@ function hud(now) {
 }
 
 // ---------------- destinations ----------------
+let workspaceFadeTimer=0;
 function go(next) {
-  if (next === screen) return;
+  if (next === screen || imprint?.restoring) return;
+  if(next==='imprint'||screen==='imprint'){document.body.classList.remove('workspace-shift');requestAnimationFrame(()=>{document.body.classList.add('workspace-shift');clearTimeout(workspaceFadeTimer);workspaceFadeTimer=setTimeout(()=>document.body.classList.remove('workspace-shift'),260);});}
   if(director?.active){director.close?.();director=null;clearDemo();clearIntro();}
   if (screen === 'ride' && next !== 'ride') { interruptRelease('navigation'); for (const t of thumbs) { t.id = null; t.active = false; } }
   if (next === 'imprint') { recorder.end(rider, 'imprint'); document.body.classList.add('imprint'); og.setTransform(1, 0, 0, 1, 0, 0); og.clearRect(0, 0, overlay.width, overlay.height); showFullAnatomy(); imprint.open(); }
@@ -693,8 +695,8 @@ $('scoreSilent').onclick=()=>{localScore.silence();startCinema();};
 $('introSound').onclick=async()=>{try{const on=invitationIntro?await localScore.toggle(director?.elapsed||0):await score.toggle();$('introSound').textContent=on?'SOUND ON':'SOUND';}catch{$('introSound').textContent='SOUND UNAVAILABLE';}};
 $('experienceMenu').onclick=()=>document.body.classList.toggle('experience');
 $('navTerritory').onclick = () => go(screen === 'territory' ? 'ride' : 'territory');
-$('navImprint').onclick = () => { if(screen!=='imprint')go('imprint');imprint.setWorkspace('archive'); };
-$('navStudio').onclick = () => { if(screen!=='imprint')go('imprint');imprint.setWorkspace('studio'); };
+$('navImprint').onclick = () => { if(screen!=='imprint')go('imprint');if(screen==='imprint')imprint.setWorkspace('archive'); };
+$('navStudio').onclick = () => { if(screen!=='imprint')go('imprint');if(screen==='imprint')imprint.setWorkspace('studio'); };
 $('navRide').onclick = () => go('ride');
 $('territoryClose').onclick = () => go('ride');
 function syncLight(){const b=$('lightBtn');b.textContent=canonLighting?'LIGHT · CANON':'LIGHT · ORIGINAL';b.classList.toggle('on',canonLighting);b.setAttribute('aria-pressed',String(canonLighting));}
