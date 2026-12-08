@@ -188,12 +188,25 @@ const PORTRAIT_LIFT = 0.085;
 let shotMode = (() => { const q = new URLSearchParams(location.search).get('shot'); if (q && /^[ab]$/i.test(q)) return q.toUpperCase(); const st = store('atlas.shot'); return st === 'A' ? 'A' : 'B'; })();
 
 const storeReady = createStore();
+let archivePending=0,archiveError='',archiveLastSaved=null;
+function persistRide(rec,final=false){
+  archivePending++;
+  return storeReady.then(st=>st.putRide(rec)).then(result=>{
+    if(result?.stale)return;
+    if(result?.persistent){archiveLastSaved=rec.summary.id;archiveError='';}
+    else archiveError=result?.error||'Ride is in session memory only';
+  }).catch(e=>{archiveError=e?.message||'Ride save failed';console.error('Archive save',e);}).finally(()=>{
+    archivePending=Math.max(0,archivePending-1);
+    if(imprint&&screen==='imprint')imprint.refresh();
+    if(final&&archiveError)flash('RIDE NOT SAVED TO DEVICE · OPEN ARCHIVE');
+  });
+}
 const recorder = createAtlasRecorder({
   getConfig: () => ({ preset: 'rider002', label: 'RIDER 002', hz: 240, dt: STEP, params: { ...rider.m.p }, body, terrain: T ? `${T.def.name} / ${T.def.feature}` : '', names: { [T.def.part]: T.def.name }, build: BUILD, spawn: { name: spawn ? spawn.name : '' } }),
   getTerritory: () => T,
-  onCheckpoint: (rec) => { storeReady.then((st) => st.putRide(rec)).catch(() => {}); },
+  onCheckpoint: (rec) => { persistRide(rec); },
   deferCheckpoints: true,
-  onEnd: (rec) => { storeReady.then((st) => st.putRide(rec)).then(() => imprint && imprint.refresh()).catch(() => {}); },
+  onEnd: (rec) => { persistRide(rec,true); },
 });
 
 // live drawing of this session (both casters, whole session, bounded rendering)
@@ -907,6 +920,7 @@ function syncTerritorySheet(moveSlider = true) {
 const app = {
   get T() { return T; }, get rider() { return rider; }, get W() { return W; }, get H() { return H; },
   enterTerritory, go, setGhost, clearGhost, flash, boneModel, storeReady,
+  get archiveStatus(){return {pending:archivePending,error:archiveError,lastSaved:archiveLastSaved};},
   rideFromLine(line) {
     // Spawn at the line's starting configuration (validated), at the line's own scale.
     const st = line.start.pose, sp = { id: TERRITORIES[line.territory].part, point: [st.gx, st.gy, st.gz], normal: [st.nx, st.ny, st.nz], forward: [st.hx, st.hy, st.hz], name: 'LINE START' };
