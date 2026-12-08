@@ -263,8 +263,8 @@ export function createImprint({ app, renderer, storeReady }) {
     const lookGrid=document.createElement('div');lookGrid.className='studio-grid';lookGrid.append(backgroundLabel);
     const publishGrid=document.createElement('div');publishGrid.className='studio-grid';publishGrid.append(aspectLabel,resLabel);
     const studioLook=document.createElement('section');studioLook.append(heading('Artwork background'),lookGrid,group($('stFrame')));
-    const studioPublish=document.createElement('section');studioPublish.append(heading('Artwork format'),publishGrid,group($('stPng'),$('stGlb')));
-    $('stPng').classList.add('workspace-primary');$('stGlb').classList.add('workspace-primary');
+    const pngButton=$('stPng'),glbButton=$('stGlb');pngButton.classList.add('workspace-primary');glbButton.classList.add('workspace-primary');
+    const studioPublish=document.createElement('section');studioPublish.append(heading('Artwork format'),publishGrid,group(pngButton,glbButton));
     artHeading.remove();studioGrid.remove();artActions.remove();
     const add=(id,nodes)=>{const pane=document.createElement('section');pane.className='workspace-page';pane.id='imprint-'+id;pane.setAttribute('role','tabpanel');pane.append(...nodes);sheet.append(pane);panes[id]=pane;const button=document.createElement('button');button.type='button';button.setAttribute('role','tab');button.setAttribute('aria-controls',pane.id);button.onclick=()=>{page=id;syncWorkspace();sheet.scrollTop=0;};tabBar.append(button);tabs[id]=button;};
     const archivePublish=document.createElement('section');archivePublish.append(heading('Sculpture format'),formats,group($('iPng')));
