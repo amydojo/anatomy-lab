@@ -804,7 +804,28 @@ function openLaunchSelection(){
  #launchSelection select{min-width:0;flex:1;border-radius:8px;border:1px solid #ffffff28;background:#25231f;color:#f1e8da;padding:10px;font:500 11px var(--mono)}
  #launchSelection .ls-status{font:400 10px/1.4 var(--mono);color:#c8beaf;margin:7px 0 12px}
  #launchSelection .ls-enter{width:100%;border-radius:8px;background:#e9dfcf;color:#171513;font:600 12px var(--mono);padding:13px}
- @media (orientation:landscape){#launchSelection .ls-panel{max-height:76%;width:min(410px,48%);align-self:flex-end;border-radius:18px 0 0 0}#launchSelection .ls-head{max-width:48%;position:absolute;top:0;left:0}#launchSelection{justify-content:flex-end}}
+ /* COMPOSITION: restrained editorial atelier, fixed entry action, generous color samples. */
+ #launchSelection .ls-head{padding-top:calc(env(safe-area-inset-top) + 22px)}
+ #launchSelection .ls-kicker{font:500 9px var(--mono);letter-spacing:.11em}
+ #launchSelection h1{font:500 clamp(30px,7vw,56px)/1.04 var(--sans);letter-spacing:-.06em;margin:8px 0 12px}
+ #launchSelection .ls-panel{background:#1C1A17;border-color:#D0C5B229;backdrop-filter:none;border-radius:20px 20px 0 0}
+ #launchSelection .ls-scroll{padding:16px 18px 4px}
+ #launchSelection .ls-label{font:600 11px/1.2 var(--sans);letter-spacing:.015em}
+ #launchSelection .ls-worlds{gap:7px}
+ #launchSelection button.ls-world{background:#24211D;border:1px solid #D0C5B229;border-radius:8px;min-height:64px;padding:9px 7px;gap:5px;font:550 10px/1.25 var(--sans);letter-spacing:0;backdrop-filter:none}
+ #launchSelection button.ls-world[aria-pressed=true]{outline:none;border-color:#D0C5B2;background:#373128}
+ #launchSelection .ls-swatches{height:24px;gap:0;border-radius:3px}
+ #launchSelection .ls-world .ls-pair{font:400 9px/1.2 var(--sans);color:#C5BAA9;opacity:1}
+ #launchSelection .ls-board{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:8px;margin:0;padding:10px 0;border-bottom:1px solid #D0C5B219}
+ #launchSelection .ls-board select{min-height:44px;min-width:0;width:100%;font:500 13px var(--sans);padding:8px;grid-column:2}
+ #launchSelection .ls-board select:only-child{grid-column:2/-1}
+ #launchSelection .ls-board:not(:has(.ls-match)) select{grid-column:2/-1}
+ #launchSelection .ls-match{min-height:44px;border-radius:8px;font:500 10px var(--sans);background:transparent;padding:8px;color:#D0C5B2}
+ #launchSelection .ls-status:empty{display:none}
+ #launchSelection .ls-footer{background:#1C1A17;border-color:#D0C5B229;padding-top:12px}
+ #launchSelection .ls-enter{min-height:48px;background:#D0C5B2;font:650 13px var(--sans);letter-spacing:.035em;backdrop-filter:none}
+ @media(max-width:360px){#launchSelection .ls-scroll{padding-inline:12px}#launchSelection .ls-footer{padding-inline:12px}#launchSelection .ls-board{grid-template-columns:65px minmax(0,1fr) auto}}
+ @media (orientation:landscape){#launchSelection .ls-panel{height:100%;max-height:100%;width:min(440px,48%);align-self:flex-end;border-radius:16px 0 0 16px;border-bottom:1px solid #D0C5B229}#launchSelection .ls-head{max-width:48%;position:absolute;top:0;left:0}#launchSelection{justify-content:flex-end}#launchSelection .ls-scroll{padding-top:calc(env(safe-area-inset-top) + 12px)}}
  `;
  document.head.append(style);
  const gate=document.createElement('div');gate.id='launchSelection';gate.setAttribute('role','dialog');gate.setAttribute('aria-modal','true');gate.setAttribute('aria-label','Choose your world and board');
