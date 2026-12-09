@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {inventory,PILOT_IDS,THORAX_IDS,lazyTriangleIndex} from '../experiments/hoverbone-atlas/continuum-territory.mjs';
+import {inventoryFor,entryBones,THORAX,PILOT,TERRITORIES,compositeOf} from '../experiments/hoverbone-atlas/continuum-play-territory.mjs';
+const manifest=JSON.parse(readFileSync(new URL('../assets/atlas/vhf/axis/v1/manifest.json',import.meta.url),'utf8'));
+test('complete thorax is 37 unique pinned meshes, with original pilot retained',()=>{
+ const all=inventory(manifest,inventoryFor(THORAX));
+ assert.equal(all.length,37);assert.equal(new Set(all.map(x=>x.id)).size,37);
+ assert.equal(all.reduce((s,x)=>s+x.triangles,0),1307056);
+ assert.equal(all.reduce((s,x)=>s+x.bytes,0),23554332);
+ assert.deepEqual(inventoryFor(PILOT),PILOT_IDS);
+ assert.deepEqual(inventoryFor(THORAX),THORAX_IDS);
+ assert.notEqual(TERRITORIES[THORAX].part,TERRITORIES[PILOT].part);
+ assert.ok(entryBones(THORAX).every(x=>THORAX_IDS.includes(x)));
+ assert.ok(PILOT_IDS.every(x=>entryBones(THORAX).includes(x)));
+ assert.throws(()=>inventoryFor('unknown'));
+});
+const part=(id,x)=>({id,positions:new Float32Array([x,0,0,x+.001,0,0,x,0,.001]),indices:new Uint32Array([0,1,2]),min:[x,0,0],max:[x+.001,0,.001]});
+test('anchor indices are built lazily and never confuse source bone IDs',()=>{
+ const parts=[part('a',0),part('b',1)];let builds=0;
+ const index=lazyTriangleIndex(parts,([p])=>{builds++;return {locate:()=>({id:p.id,tri:0,bary:[.6,.2,.2],dist:0})};});
+ assert.equal(index.indexedBones,0);assert.deepEqual(index.point('a',0,[1,0,0]),[0,0,0]);assert.equal(builds,0);
+ assert.equal(index.locate('b',[1,0,0]).id,'b');assert.equal(index.locate('b',[1,0,0]).id,'b');assert.equal(builds,1);
+ assert.equal(index.locate('a',[0,0,0]).id,'a');assert.equal(builds,2);
+ assert.equal(index.locate('unknown',[0,0,0]),null);
+ assert.throws(()=>index.point('b',1,[1,0,0]));
+ const c=compositeOf(parts,index,TERRITORIES[THORAX].part);
+ assert.equal(c.mesh.id,TERRITORIES[THORAX].part);
+ assert.deepEqual(c.namespace.point(c.mesh.id,1,[1,0,0]),[1,0,0]);
+ assert.equal(c.namespace.locate(c.mesh.id,[1,0,0]).bone,'b');
+});
