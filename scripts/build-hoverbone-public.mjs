@@ -12,7 +12,7 @@ function copy(src,dest=src){
 }
 function moduleClosure(file){
  if(copied.has(file))return;
- if(!/^experiments\/(hoverbone-atlas|caster|caster-overdrive|reincarnation|hoverbone-afterburn)\/[a-z0-9_-]+\.mjs$/i.test(file)||/\.test\.mjs$/.test(file))fail('Unapproved module '+file);
+ if(!/^experiments\/(hoverbone-atlas|caster|caster-overdrive|reincarnation|hoverbone-afterburn|caster-intent|hairpin)\/[a-z0-9_-]+\.mjs$/i.test(file)||/\.test\.mjs$/.test(file))fail('Unapproved module '+file);
  copy(file);
  const code=readFileSync(file,'utf8');
  const deps=new Set([...code.matchAll(/\b(?:import|export)\s+(?:[^'";]*?\s+from\s+)?['"](\.{1,2}\/[^'"]+)['"]/g),...code.matchAll(/\bimport\s*\(\s*['"](\.{1,2}\/[^'"]+)['"]\s*\)/g)].map(m=>m[1]));
