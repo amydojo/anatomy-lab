@@ -26,6 +26,10 @@ export const ARM_IDS=['left','right'].flatMap(side=>['humerus','radius','ulna'].
 export const ARM_GATE_IDS=[...CRANIAL_GATE_IDS,...ARM_IDS];
 // Shoulder girdle, sternum, T1 and bilateral arms; lightweight joint-context park.
 export const ARM_PARK_IDS=[...ARM_IDS,...SHOULDER_IDS,P+'sternum',P+'vertebra_t1'];
+export const LOWER_LEG_IDS=['left','right'].flatMap(side=>['tibia','fibula','patella'].map(n=>P+n+'_'+side));
+export const LEG_GATE_IDS=[...ARM_GATE_IDS,...LOWER_LEG_IDS];
+// Preserve both femurs for knee context without loading the pelvis or upper world.
+export const KNEE_PARK_IDS=[...FEMUR_IDS,...LOWER_LEG_IDS];
 // Upper rib and spinal context preserves real spatial relationships to the girdle.
 export const SHOULDER_PARK_IDS=[...SHOULDER_IDS,P+'sternum',P+'vertebra_c7',...[1,2,3,4,5,6].flatMap(n=>[P+'vertebra_t'+n,P+'rib_'+n+'_left',P+'rib_'+n+'_right'])];
 const I=[1,0,0,0,1,0,0,0,1];

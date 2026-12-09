@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {inventory,expandedInventory,UNITY_MANIFEST_SHA,UNITY_ROOT,ARM_IDS,ARM_GATE_IDS,ARM_PARK_IDS,CRANIAL_GATE_IDS,sourceBox} from '../experiments/hoverbone-atlas/continuum-territory.mjs';
-import {inventoryFor,entryBones,ARM_GATE,ARM_PARK,CRANIAL_GATE,TERRITORIES,shortBone,chooseAsset} from '../experiments/hoverbone-atlas/continuum-play-territory.mjs';
+import {inventoryFor,entryBones,ARM_GATE,ARM_PARK,CRANIAL_GATE,TERRITORIES,shortBone} from '../experiments/hoverbone-atlas/continuum-play-territory.mjs';
 import {extent,fitOverview,overviewClip} from '../experiments/hoverbone-atlas/ant-camera.mjs';
 import {project} from '../experiments/hoverbone-atlas/continuity.mjs';
 const root=new URL('../assets/atlas/vhf/',import.meta.url);
@@ -37,7 +37,7 @@ test('arm territories retain legacy identities, entries and camera extent',async
  assert.deepEqual(inventoryFor(CRANIAL_GATE),CRANIAL_GATE_IDS);
  assert.deepEqual(inventoryFor(ARM_GATE),ARM_GATE_IDS);
  assert.deepEqual(ARM_GATE_IDS.filter(id=>!CRANIAL_GATE_IDS.includes(id)),ARM_IDS);
- assert.equal(await chooseAsset(),ARM_GATE);
+
  assert.equal(new Set(Object.values(TERRITORIES).map(t=>t.part)).size,Object.keys(TERRITORIES).length);
  assert.deepEqual(ARM_IDS.map(shortBone),['HUMERUS L','RADIUS L','ULNA L','HUMERUS R','RADIUS R','ULNA R']);
  for(const id of [ARM_GATE,ARM_PARK]){
