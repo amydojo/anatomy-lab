@@ -1,0 +1,13 @@
+# DENTITION 002 / SURFACE QUALIFICATION
+
+Actual local processing of the supplied FDI 26 hero GLB. Source and render geometry unchanged. Candidate only; no gameplay admission.
+
+Method: sample hero surface on 0.005 normalized crown-width voxel grid, two-iteration binary closure, fill enclosed voids, largest connected solid, Gaussian sigma 0.65 voxels, marching cubes, outward winding, then VTK quadric decimation. This deliberately reconstructs an exterior and can close genuine fissures; not a faithful anatomical replacement. Full extracted exterior 603,768 triangles, zero boundary/nonmanifold edges, one component, Euler 2. VTK DecimatePro 100K and 200K variants introduced 2 and 1 nonmanifold edges, respectively; rejected. Quadric 100K also rejected (2 boundary edges and 1 nonmanifold edge).
+
+150K quadric candidate: 75,002 vertices, 150,000 triangles, 0 boundary edges, 0 nonmanifold edges, one component, watertight, consistent winding, positive volume, Euler 2. SHA256 3b263bd301a568a0b4a6a7d2ce0d201ef1fe7129324dc5ce7f4761713a1d1f38. Topology checks are edge-based, not a proof of absence of all self intersections.
+
+13,755 top-down rays per surface: 9,332 shared crown hits, zero hero-only, 113 candidate-only. Absolute height difference median 0.00547, p95 0.01838, p99 0.03946, max 0.30783 normalized crown widths. Largest changes concentrate in fissures and around perimeter; cause of individual outliers not established. Bidirectional 20K vertex sampling: candidate-to-hero p95 0.00467; hero-to-candidate p95 0.22500; substantial source geometry absent from closed exterior, cannot assume all removed geometry was internal. Do not admit as collision paired with hero until local deviation is bounded relative to actual rider clearance.
+
+Footprint ring support on 556 candidate centers, 16 rays per center: MACRO 293/556 (52.7%), PARK 412/556 (74.1%), MONUMENT 481/556 (86.5%). Candidate sites with complete support and vertical height span <= 0.25 board length: 0, 5, 18. Best MONUMENT site normalized xyz [-0.1466667,0.7075172,0.3538462], best PARK [-0.1833333,0.7073965,0.3184615]. These are geometric candidates, not validated rider spawns.
+
+Next: local exterior/fissure discrepancy analysis and refinement; compare actual render-contact offset against accepted rider clearance; validate spawn and swept contact using unchanged RIDER 002. Local GLB, comparison image, and JSON evidence were generated; binary asset is not in repo. No runtime wiring, deployment, production changes or native playtest. No costs incurred.
