@@ -93,7 +93,7 @@ export function trial(T,spawn){
  for(let k=0;k<240;k++){
   const p=Math.floor(k/60)%2?-.35:.35;r.step([{engaged:true,u:p},{engaged:true,u:-p}],STEP);
   if(!r.regions().every(x=>x.supported))unsupported++;maxIntrusion=Math.max(maxIntrusion,r.intrusion());
-  if(k%12===0){const fdi=toothAt(T,r.pose().ground);if(fdi!==null&&fdi!==last){if(last!==null)changes++;last=fdi;teeth.push(fdi);}}
+  if(k%12===0){const g=r.regions()[0];const fdi=g?.supported?toothAt(T,g.point):null;if(fdi!==null&&fdi!==last){if(last!==null)changes++;last=fdi;teeth.push(fdi);}}
  }
  const end=r.board().gimbal,result={scale:T.scale,spawn:spawn.name,ticks:240,displacement:Math.hypot(...end.map((v,i)=>v-start[i])),unsupported,maxIntrusion,sampledToothChanges:changes,sampledTeeth:teeth,stats:{...r.stats}};
  evidence.trials.push(result);return result;
