@@ -16,6 +16,10 @@ export const GATE_IDS=[...BASIN_IDS,...SHOULDER_IDS];
 export const FEMUR_IDS=[P+'femur_left',P+'femur_right'];
 export const FEMUR_GATE_IDS=[...GATE_IDS,...FEMUR_IDS];
 export const LEG_PARK_IDS=[...PELVIS_IDS,...FEMUR_IDS];
+// Cranial/maxilla is one source mesh, not a collection of independently registered cranial bones.
+export const CRANIAL_IDS=[P+'skull_cranial_maxilla',P+'skull_mandible'];
+export const CRANIAL_GATE_IDS=[...FEMUR_GATE_IDS,...CRANIAL_IDS];
+export const CRANIAL_PARK_IDS=[...CRANIAL_IDS,...[1,2,3].map(n=>P+'vertebra_c'+n)];
 // Upper rib and spinal context preserves real spatial relationships to the girdle.
 export const SHOULDER_PARK_IDS=[...SHOULDER_IDS,P+'sternum',P+'vertebra_c7',...[1,2,3,4,5,6].flatMap(n=>[P+'vertebra_t'+n,P+'rib_'+n+'_left',P+'rib_'+n+'_right'])];
 const I=[1,0,0,0,1,0,0,0,1];
