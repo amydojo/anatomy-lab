@@ -104,10 +104,12 @@ const field=createField(),fieldEnabled=new URLSearchParams(location.search).get(
 import {createPadInput} from './jump-intent.mjs';
 const padInput=createPadInput();let padState={connected:false,nose:0,tail:0,jump:false};
 import {createAirborneCamera,TIMING} from './airborne-pursuit.mjs';
+import {createAntCamera,drawAntMarker} from './ant-camera.mjs';
+const ant=createAntCamera();let antPath=[];
 let anticipationTime=0;
 const airCamera=createAirborneCamera({enabled:new URLSearchParams(location.search).get('pursuit')!=='off'}),airCamEnabled=new URLSearchParams(location.search).get('aircam')!=='off';
 let landingFx=null;
-const BUILD = 'HOVER BONE / CONTINUUM 003 / FIRST CROSSING';
+const BUILD = 'HOVER BONE / CONTINUUM 004 / ANT';
 const previousBuild = aligned?'HOVER BONE / RESONANCE 004 / '+phaseArm:visualChoice==='classic'?'HOVER BONE / RESONANCE 001':visualChoice==='regulation'?'HOVER BONE / RESONANCE 002':'HOVER BONE / RESONANCE 003';
 const $ = (id) => document.getElementById(id);
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -198,6 +200,7 @@ $('chargeBtn').onclick=()=>requestLaunch('tap');
 // Transfer is a separate practice reservoir. Normal CASTER and its earned charge remain intact.
 let schoolAttempts=0,selectedTarget=null,selectedFrom=null,lockStarted=0;
 function beginMagneticFlight(result){
+ antPath=result.path||[];
  if(fieldEnabled)field.begin(result,magnet.preview,performance.now());
  if(airCamEnabled&&cam.target&&cam.marrowBasis)airCamera.begin(result.path,result.duration,cam,T.world,rider.visual().p);
  clearResonance();ignition.reset();faceTarget=null;
@@ -320,7 +323,7 @@ function syncWhere() {
 }
 
 function reset() {
-  airCamera.reset();field.reset();magnet.cancel('reset');selectedTarget=null;selectedFrom=null;padInput.reset();landingFx=null;
+  ant.reset();antPath=[];airCamera.reset();field.reset();magnet.cancel('reset');selectedTarget=null;selectedFrom=null;padInput.reset();landingFx=null;
   if(arrivalTrails){arrivalTrails.forEach(x=>x.clear());arrivalTrails=null;}
   clearResonance();
   rider = createRide(T,spawn,{enabled:resonanceEnabled});
@@ -594,6 +597,7 @@ function frame(now) {
   const baselineCam=copyCamera(cam);
   if(!director?.active&&Number.isFinite(cam.zoom))cam.zoom*=1-.42*revealMix;
   if(airCamEnabled&&!director?.active&&screen==='ride')Object.assign(cam,airCamera.frame(cam,real,T.world,shot.p,[bd.gimbal,...bd.decks.flatMap(d=>[d.hinge,d.pod])]));
+  if(!director?.active&&screen==='ride')Object.assign(cam,ant.frame(cam,T,rider.board().gimbal,real,{airborne:rider.airborne,path:antPath}));
   const d0 = performance.now(); draw(now); const drawMs = performance.now() - d0;
   if(liveCam&&!arrivalChanged)Object.assign(cam,liveCam);
   arrivalChanged=false;
@@ -710,6 +714,7 @@ function drawThumbs() {
   if (overlay.width !== Math.round(W * dpr)) { overlay.width = Math.round(W * dpr); overlay.height = Math.round(H * dpr); }
   og.setTransform(dpr, 0, 0, dpr, 0, 0); og.clearRect(0, 0, W, H);
   if (screen !== 'ride') return;
+  if(ant.state.active){const b=rider.board();drawAntMarker(og,ant.marker(cam,b.gimbal,b.heading));}
   if(faceHalo&&faceVisual){const {x,y,radius}=faceHalo,r=Math.max(14,Math.min(90,radius*2.9));const g=og.createRadialGradient(x,y,Math.max(1,radius*.35),x,y,r);g.addColorStop(0,'rgba(255,172,75,'+faceVisual.halo+')');g.addColorStop(1,'rgba(255,96,12,0)');og.fillStyle=g;og.fillRect(x-r,y-r,2*r,2*r);}
   if(directorFrame?.invite&&!thumbs.some(t=>t.active)){drawInvitation(og,W,H,thumbs);return;}
   if(directorFrame?.actor){
@@ -718,6 +723,7 @@ function drawThumbs() {
     return;
   }
   if(resonanceEnabled){
+    if(ant.state.amount>.8)return;
     const p=rider.board().gimbal,v=rider.worldVelocity(),a=project(cam,p,W,H),b=project(cam,add(p,mul(v,.1)),W,H);
     const valid=a.every(Number.isFinite)&&b.every(Number.isFinite)&&a[2]>1e-6&&a[0]>=0&&a[0]<=1&&a[1]>=0&&a[1]<=1;
     if(regulated||valid||!resonance.release)drawResonance(og,resonance,thumbs,valid?[a[0]*W,a[1]*H]:regulated?null:[W/2,H/2],valid?[(b[0]-a[0])*W,(b[1]-a[1])*H]:[0,0],[W,H]);
@@ -774,6 +780,7 @@ function hud(now) {
   $('magnetTarget').textContent=rider.airborne?shortBone(rider.transferState.to):selectedTarget?'TO '+shortBone(selectedTarget):targets.length?'AUTO · '+targets.length+' NEARBY':'NO CONTACT';$('magnetTarget').disabled=pending||rider.airborne||!targets.length;
   $('tLink').innerHTML = `${resonanceEnabled?Math.round(od.stored):le.toFixed(1)}<em>J</em>`; $('tLinkBar').style.width = `${clamp(resonanceEnabled?od.stored/CAPACITY:le/14,0,1)*100}%`;
   $('contact').classList.toggle('on', now < flashUntil + 400);
+  syncAnt();
   const cur = recorder.current, rec = $('rec');
   rec.classList.toggle('on', !!cur || now < flashTextUntil);
   rec.textContent = now < flashTextUntil ? flashText : cur ? `● REC ${clock(cur.time)}` : '';
@@ -784,7 +791,7 @@ function hud(now) {
 let workspaceFadeTimer=0;
 function go(next) {
   if (next === screen || imprint?.restoring) return;
-  magnet.cancel('navigation');selectedTarget=null;selectedFrom=null;
+  ant.setHeld(false);magnet.cancel('navigation');selectedTarget=null;selectedFrom=null;
   if(next==='imprint'||screen==='imprint'){document.body.classList.remove('workspace-shift');requestAnimationFrame(()=>{document.body.classList.add('workspace-shift');clearTimeout(workspaceFadeTimer);workspaceFadeTimer=setTimeout(()=>document.body.classList.remove('workspace-shift'),260);});}
   if(director?.active){director.close?.();director=null;clearDemo();clearIntro();}
   if (screen === 'ride' && next !== 'ride') { interruptRelease('navigation'); for (const t of thumbs) { t.id = null; t.active = false; } }
@@ -872,7 +879,7 @@ expressionPanel.append(expressionGrid);trailPanel.after(expressionPanel);syncExp
  const scale=heading('SCALE'),spawn=heading('SPAWN');
  const add=(id,label,nodes)=>{const pane=document.createElement('section');pane.className='workspace-page';pane.id='setup-'+id;pane.setAttribute('role','tabpanel');pane.append(...nodes.filter(Boolean));sheet.append(pane);const button=document.createElement('button');button.type='button';button.textContent=label;button.setAttribute('role','tab');button.setAttribute('aria-controls',pane.id);button.onclick=()=>show(id);tabs.append(button);pages[id]={pane,button};};
  const show=id=>{for(const [key,{pane,button}] of Object.entries(pages)){pane.hidden=key!==id;button.setAttribute('aria-selected',String(key===id));}header.querySelector('h2').textContent=({territory:'Anatomy',world:'World',board:'Board',trail:'Trail',settings:'Ride settings'})[id];sheet.scrollTop=0;};
- const camRow=document.createElement('div');camRow.className='toggles';const cameraHeading=document.createElement('h3');cameraHeading.textContent='CAMERA & ANATOMY';const cameraButton=$('camBtn');cameraButton.classList.remove('ridehud');const compose=document.createElement('button');const syncCompose=()=>{compose.textContent=spectralReveal?'FRAME · REVEAL':'FRAME · TRACK';compose.setAttribute('aria-pressed',String(spectralReveal));};compose.onclick=()=>{spectralReveal=!spectralReveal;syncCompose();};syncCompose();camRow.append(cameraButton,$('shotBtn'),$('anatomyBtn'),compose);
+ const camRow=document.createElement('div');camRow.className='toggles';const cameraHeading=document.createElement('h3');cameraHeading.textContent='CAMERA & ANATOMY';const cameraButton=$('camBtn');cameraButton.classList.remove('ridehud');const compose=document.createElement('button');const syncCompose=()=>{compose.textContent=spectralReveal?'FRAME · REVEAL':'FRAME · TRACK';compose.setAttribute('aria-pressed',String(spectralReveal));};compose.onclick=()=>{spectralReveal=!spectralReveal;syncCompose();};syncCompose();const antAuto=document.createElement('button');antAuto.id='antAuto';antAuto.onclick=()=>{ant.setAuto(!ant.state.auto);store('continuum004.antAuto',ant.state.auto?'1':'0');syncAnt();};camRow.append(cameraButton,$('shotBtn'),$('anatomyBtn'),compose,antAuto);
  const details=document.createElement('details');const summary=document.createElement('summary');summary.textContent='Anatomy details';details.append(summary,$('scaleInfo'),$('sourceNote'));
  add('territory','Anatomy',[$('cards'),$('toothSelect').previousElementSibling,$('toothSelect'),scale,$('presets'),$('scaleSlider').parentElement,spawn,$('spawns'),$('territoryGo').parentElement,details]);
  $('territoryGo').classList.add('workspace-primary');
@@ -974,6 +981,23 @@ $('anatomyBtn').onclick = async () => {
 };
 $('shotBtn').onclick = () => { shotMode = shotMode === 'B' ? 'A' : 'B'; store('continuum003.shot', shotMode); applyShot(); recorder.event('shot', { shot: shotMode, label: SHOT_LABEL[shotMode] }); flash(`SHOT ${SHOT_LABEL[shotMode]}`); };
 applyShot();
+// A short tap latches ANT; holding peeks without changing the latch.
+const antButton=$('antBtn');let antTimer=null,antPress=null,antPeek=false;
+function syncAnt(){
+ const state=ant.state;antButton.setAttribute('aria-pressed',String(state.manual));antButton.classList.toggle('on',state.manual||state.held||(state.auto&&state.flight));
+ const auto=$('antAuto');if(auto){auto.textContent='ANT FLIGHT · '+(state.auto?'ON':'OFF');auto.setAttribute('aria-pressed',String(state.auto));}
+}
+function toggleAnt(){if(screen!=='ride'||!rider)return;ant.toggle();syncAnt();recorder.event('ant-view',{enabled:ant.state.manual});}
+function stopAntPress(cancel=false){if(antTimer!==null)clearTimeout(antTimer);antTimer=null;const tap=antPress!==null&&!antPeek&&!cancel;antPress=null;antPeek=false;ant.setHeld(false);if(tap)toggleAnt();syncAnt();}
+ant.setAuto(store('continuum004.antAuto')==='1');
+antButton.addEventListener('pointerdown',e=>{if(e.button!==0||antPress!==null||screen!=='ride'||!rider)return;e.preventDefault();antPress=e.pointerId;antPeek=false;try{antButton.setPointerCapture(e.pointerId);}catch{}antTimer=setTimeout(()=>{if(antPress!==null){antPeek=true;ant.setHeld(true);syncAnt();}},180);});
+antButton.addEventListener('pointerup',e=>{if(e.pointerId===antPress)stopAntPress();});
+for(const type of ['pointercancel','lostpointercapture'])antButton.addEventListener(type,e=>{if(e.pointerId===antPress)stopAntPress(true);});
+antButton.addEventListener('click',e=>{if(e.detail===0)toggleAnt();});
+addEventListener('blur',()=>stopAntPress(true));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAntPress(true);});
+addEventListener('keydown',e=>{if(e.code==='KeyV'&&!e.repeat&&!e.target.closest?.('input,textarea,button,select')){e.preventDefault();toggleAnt();}});
+syncAnt();
 $('camBtn').onclick = () => { cameraIndex = (cameraIndex + 1) % CAMERAS.length; applyCamera(); recorder.event('camera', { mode: CAMERAS[cameraIndex].label }); };
 $('resetBtn').onclick = () => { recorder.end(rider,'reset'); reset(); };
 document.addEventListener('visibilitychange', () => { last = performance.now(); acc = 0; if (document.visibilityState === 'hidden' && rider) {magnet.cancel('hidden');padInput.reset();score.silence();localScore.silence();if(invitationIntro)$('introSound').textContent='SOUND';interruptRelease('hidden');for(const t of thumbs){t.id=null;t.active=false;t.u=0;}recorder.checkpoint(rider);} });
@@ -1028,5 +1052,5 @@ const app = {
   },
 };
 window.__dentitionEvidence=evidence;
-window.__atlas = {get airborneCamera(){return airCamera.state;},get field(){return field.state;},get collection(){return {storage:evidence.storage,asset:evidence.asset,territory:T?.id,teeth:T?.bones?.map(t=>t.id)};},get district(){return {attempts:schoolAttempts,entry:schoolReport,magnet:magnet.state,selectedTarget,magneticTransfers:rider?.m.overdrive.magneticTransfers||0,pad:padState};},get transfer(){return rider?.transferState;},get porcelain(){return porcelainEnabled===1;},get nightCircuit(){return porcelainEnabled===2;},get lightingMode(){return ['original','porcelain','night','exposure','spectral','eclipse'][porcelainEnabled];}, get faceValue(){return {enabled:faceEnabled,mode:ignitionMode,target:faceTarget,visual:faceVisual,pending:ignition.pending,eligible:faceAllowed()};}, get photometric(){const t=directorFrame?.scene?.T||T;return {enabled:canonLighting,active:!!presentedLighting,profile:presentedLighting,territory:t?.id,scale:t?.scale,stations:[],shot:directorFrame?.shot,elapsed:director?.elapsed};}, get typography(){return spatialTitles.diagnostics;}, get audio(){return localScore.diagnostics;}, get phaseAlignment(){return aligned?{arm:phaseArm,phase:resonance.phase,receptive:resonance.receptive,returning:resonance.returning,connected:resonance.connected}:null;}, get invitation(){return departureEvidence;}, get director(){return director;}, get loop() { return { acc, last, physMs, screen }; }, get rider() { return rider; }, get T() { return T; }, get screen() { return screen; }, get ghost() { return ghost; }, get drawing() { return drawing; }, recorder, storeReady, thumbs, readInput, app, get imprint() { return imprint; }, get continuity() { return continuity; }, get cam() { return cam; }, get wedge() { return wedge; }, perfLog, get anatomy() { return { quality: anatomyQuality, picked: anatomyPick, note: anatomyNote, triangles: renderer.boneTriangles }; } };
+window.__atlas = {get ant(){return ant.state;},get airborneCamera(){return airCamera.state;},get field(){return field.state;},get collection(){return {storage:evidence.storage,asset:evidence.asset,territory:T?.id,teeth:T?.bones?.map(t=>t.id)};},get district(){return {attempts:schoolAttempts,entry:schoolReport,magnet:magnet.state,selectedTarget,magneticTransfers:rider?.m.overdrive.magneticTransfers||0,pad:padState};},get transfer(){return rider?.transferState;},get porcelain(){return porcelainEnabled===1;},get nightCircuit(){return porcelainEnabled===2;},get lightingMode(){return ['original','porcelain','night','exposure','spectral','eclipse'][porcelainEnabled];}, get faceValue(){return {enabled:faceEnabled,mode:ignitionMode,target:faceTarget,visual:faceVisual,pending:ignition.pending,eligible:faceAllowed()};}, get photometric(){const t=directorFrame?.scene?.T||T;return {enabled:canonLighting,active:!!presentedLighting,profile:presentedLighting,territory:t?.id,scale:t?.scale,stations:[],shot:directorFrame?.shot,elapsed:director?.elapsed};}, get typography(){return spatialTitles.diagnostics;}, get audio(){return localScore.diagnostics;}, get phaseAlignment(){return aligned?{arm:phaseArm,phase:resonance.phase,receptive:resonance.receptive,returning:resonance.returning,connected:resonance.connected}:null;}, get invitation(){return departureEvidence;}, get director(){return director;}, get loop() { return { acc, last, physMs, screen }; }, get rider() { return rider; }, get T() { return T; }, get screen() { return screen; }, get ghost() { return ghost; }, get drawing() { return drawing; }, recorder, storeReady, thumbs, readInput, app, get imprint() { return imprint; }, get continuity() { return continuity; }, get cam() { return cam; }, get wedge() { return wedge; }, perfLog, get anatomy() { return { quality: anatomyQuality, picked: anatomyPick, note: anatomyNote, triangles: renderer.boneTriangles }; } };
 boot();
