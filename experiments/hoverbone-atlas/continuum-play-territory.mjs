@@ -1,21 +1,22 @@
 // CONTINUUM 003 — compatibility adapter: physical bones remain independent;
 // a deterministic composite provides the existing archive/export triangle namespace.
-import {loadContinuum,atContinuum,qualifyStarts,candidateBones,bounds,PILOT_IDS,THORAX_IDS} from './continuum-territory.mjs';
+import {loadContinuum,atContinuum,qualifyStarts,candidateBones,bounds,PILOT_IDS,THORAX_IDS,AXIS_IDS} from './continuum-territory.mjs';
 import {sha256} from './territory.mjs';
 import {createContinuumRider,createContinuumLock} from './continuum-flight.mjs';
 import {STEP} from '../reincarnation/continuum-rider.mjs';
 import {FOOTPRINT} from './terrain-intel.mjs';
-export const PILOT='continuum-thorax-pilot',THORAX='continuum-thorax-full';
+export const PILOT='continuum-thorax-pilot',THORAX='continuum-thorax-full',AXIS='continuum-axis';
 const ID=PILOT,PART=PILOT+'-composite';
 export const TERRITORIES={
+ [AXIS]:{id:AXIS,part:AXIS+'-composite',name:'AXIS',feature:'C1–SACRUM',blurb:'Full source spinal column, rib cage and sternum · 51 structures.'},
  [THORAX]:{id:THORAX,part:THORAX+'-composite',name:'THORAX',feature:'T1–T12',blurb:'24 ribs, 12 vertebrae and sternum · one shared world.'},
  [PILOT]:{id:PILOT,part:PART,name:'THORAX',feature:'T4–T6',blurb:'Original nine-bone playground.'}
 };
-export function inventoryFor(id){if(id===THORAX)return THORAX_IDS.slice();if(id===PILOT)return PILOT_IDS.slice();throw Error('Unknown territory');}
-export function entryBones(id){return id===THORAX?[...PILOT_IDS,'bonehub-vhf-sternum','bonehub-vhf-vertebra_t1','bonehub-vhf-vertebra_t12','bonehub-vhf-rib_1_left','bonehub-vhf-rib_1_right','bonehub-vhf-rib_10_left','bonehub-vhf-rib_10_right']:inventoryFor(id);}
+export function inventoryFor(id){if(id===AXIS)return AXIS_IDS.slice();if(id===THORAX)return THORAX_IDS.slice();if(id===PILOT)return PILOT_IDS.slice();throw Error('Unknown territory');}
+export function entryBones(id){if(id===AXIS)return ['bonehub-vhf-vertebra_c1','bonehub-vhf-vertebra_c4','bonehub-vhf-vertebra_c7','bonehub-vhf-vertebra_t1',...PILOT_IDS,'bonehub-vhf-vertebra_t12','bonehub-vhf-vertebra_l1','bonehub-vhf-vertebra_l3','bonehub-vhf-vertebra_l6','bonehub-vhf-sacrum','bonehub-vhf-sternum'];return id===THORAX?[...PILOT_IDS,'bonehub-vhf-sternum','bonehub-vhf-vertebra_t1','bonehub-vhf-vertebra_t12','bonehub-vhf-rib_1_left','bonehub-vhf-rib_1_right','bonehub-vhf-rib_10_left','bonehub-vhf-rib_10_right']:inventoryFor(id);}
 export const PRESETS={MACRO:4,PARK:8,MONUMENT:16};
 export const evidence={storage:'bundled',asset:null,spawns:[],trials:[]};
-export const chooseAsset=async()=>THORAX;
+export const chooseAsset=async()=>AXIS;
 let cached=null;
 export function compositeOf(parts,index,partId=PART){
  const nv=parts.reduce((n,p)=>n+p.positions.length/3,0),nt=parts.reduce((n,p)=>n+p.indices.length/3,0);
@@ -27,7 +28,7 @@ export function compositeOf(parts,index,partId=PART){
   ranges.push({id:p.id,start:t,end:t+p.indices.length/3,min:p.min,max:p.max});
   v+=p.positions.length/3;t+=p.indices.length/3;
  }
- const mesh={id:partId,name:'Thorax',category:'Bone',color:[.87,.81,.70],positions,indices,...bounds(parts)};
+ const mesh={id:partId,name:partId===AXIS+'-composite'?'Axis':'Thorax',category:'Bone',color:[.87,.81,.70],positions,indices,...bounds(parts)};
  const namespace={
   locate(id,q,tol=4e-6){
    if(id!==partId)return index.locate(id,q,tol);
@@ -77,7 +78,7 @@ export async function prepareSpawns(T,onProgress=()=>{}){
  const starts=spawnCache.get(key);evidence.spawns=starts.map(s=>s.spawn.id);return starts;
 }
 export function shortBone(id){
- if(!id)return '—';return String(id).replace('bonehub-vhf-sternum','STERNUM').replace('bonehub-vhf-vertebra_','').replace('bonehub-vhf-rib_','RIB ').replace('_left',' L').replace('_right',' R').toUpperCase();
+ if(!id)return '—';return String(id).replace('bonehub-vhf-sacrum','SACRUM').replace('bonehub-vhf-sternum','STERNUM').replace('bonehub-vhf-vertebra_','').replace('bonehub-vhf-rib_','RIB ').replace('_left',' L').replace('_right',' R').toUpperCase();
 }
 export function trial(T,spawn){
  const r=createContinuumRider(T.physical,spawn);let maxIntrusion=-Infinity;
