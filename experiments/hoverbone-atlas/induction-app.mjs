@@ -111,7 +111,7 @@ function footprint(b){const marks=[b.gimbal];for(const d of b.decks){marks.push(
 let anticipationTime=0;
 const airCamera=createAirborneCamera({enabled:new URLSearchParams(location.search).get('pursuit')!=='off'}),airCamEnabled=new URLSearchParams(location.search).get('aircam')!=='off';
 let landingFx=null;
-const BUILD = 'HOVER BONE / DENTITION 026 / ANT ORBIT';
+const BUILD = 'HOVER BONE / DENTITION 027 / DIRECT ORBIT';
 const previousBuild = aligned?'HOVER BONE / RESONANCE 004 / '+phaseArm:visualChoice==='classic'?'HOVER BONE / RESONANCE 001':visualChoice==='regulation'?'HOVER BONE / RESONANCE 002':'HOVER BONE / RESONANCE 003';
 const $ = (id) => document.getElementById(id);
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -994,10 +994,10 @@ const antButton=$('antBtn');let antTimer=null,antPress=null,antPeek=false;
 function syncAnt(){
  const state=ant.state;
  const dock=$('orbitDock');dock.hidden=!state.manual||screen!=='ride';document.body.classList.toggle('orbit-explore',state.explore&&screen==='ride');
- $('orbitMode').textContent=state.explore?'RESUME RIDE':'EXPLORE';$('orbitMode').setAttribute('aria-pressed',String(state.explore));$('orbitTools').hidden=!state.explore;$('orbitZoom').textContent=state.zoom.toFixed(1)+'×';antButton.setAttribute('aria-pressed',String(state.manual));antButton.classList.toggle('on',state.manual||state.held||(state.auto&&state.flight));
+ $('orbitMode').textContent=state.explore?'RESUME RIDE':'EXPLORE';$('orbitMode').disabled=!state.explore&&state.amount<.999;$('orbitMode').setAttribute('aria-pressed',String(state.explore));$('orbitTools').hidden=!state.explore;$('orbitZoom').textContent=state.zoom.toFixed(1)+'×';antButton.setAttribute('aria-pressed',String(state.manual));antButton.classList.toggle('on',state.manual||state.held||(state.auto&&state.flight));
  const auto=$('antAuto');if(auto){auto.textContent='ANT FLIGHT · '+(state.auto?'ON':'OFF');auto.setAttribute('aria-pressed',String(state.auto));}
 }
-function setExplore(v){if(v&&(!rider||screen!=='ride'||director?.active||!ant.state.manual))return;const before=ant.state.explore;if(before===!!v)return;orbitGestures.clear();acc=0;last=performance.now();for(const k in keys)keys[k]=false;for(const t of thumbs){t.id=null;t.active=false;t.u=0;t.fade=0;}ignition.reset();clearResonance();if(v&&magnet.state.state==='locking')magnet.cancel('explore');ant.setExplore(v);syncAnt();if(rider)recorder.event('orbit-mode',{explore:!!v});}
+function setExplore(v){if(v&&(!rider||screen!=='ride'||director?.active||!ant.state.manual||ant.state.amount<.999))return;const before=ant.state.explore;if(before===!!v)return;orbitGestures.clear();acc=0;last=performance.now();for(const k in keys)keys[k]=false;for(const t of thumbs){t.id=null;t.active=false;t.u=0;t.fade=0;}ignition.reset();clearResonance();if(v&&magnet.state.state==='locking')magnet.cancel('explore');ant.setExplore(v);syncAnt();if(rider)recorder.event('orbit-mode',{explore:!!v});}
 function toggleAnt(){if(screen!=='ride'||!rider)return;if(ant.state.explore)setExplore(false);ant.toggle();syncAnt();recorder.event('ant-view',{enabled:ant.state.manual});}
 $('orbitMode').onclick=()=>setExplore(!ant.state.explore);
 $('orbitFind').onclick=()=>{if(rider)ant.find(rider.board().gimbal);};
