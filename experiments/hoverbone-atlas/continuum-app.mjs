@@ -695,6 +695,8 @@ function draw(now) {
   faceHalo=faceVisual&&faceVisual.halo>0&&embodiedPose?buttonTarget(cam,embodiedPose,W,H,SCALE,project,renderT.world):null;
   faceTarget=faceAllowed()&&embodiedPose?(faceHalo||buttonTarget(cam,embodiedPose,W,H,SCALE,project,renderT.world)):null;
   renderer.frame(cam, { width: W, height: H }, {
+    clipRange:!performing&&screen==='ride'?ant.clip(cam,b.gimbal):null,
+    ...(!performing&&screen==='ride'&&ant.state.active?{fog:1-.85*ant.state.amount}:{}),
     models: afterburn ? null : vehicleModels(b), afterburnPose: embodiedPose, ignition:faceVisual,
     ghostPose, tension, glowColorRuns: runs, trails, trailStyle:performing?'classic':getTrailStyle(), trailExpression:performing?'original':getTrailExpression(), boneModel: boneModel(renderT.scale),
     lighting:presentedLighting?{...viewLighting(renderT,cam,b,presentedLighting.mix,presentedLighting.ride),grade:performing&&directorFrame?.mode==='overture'?cinematicGrade(director?.elapsed,presentedLighting.ride,continuityGrade):[0,0,0,0]}:null,
