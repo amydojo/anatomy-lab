@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {extent,fitOverview,createAntCamera} from '../experiments/hoverbone-atlas/ant-camera.mjs';
+import {extent,fitOverview,createAntCamera,overviewClip} from '../experiments/hoverbone-atlas/ant-camera.mjs';
 import {project} from '../experiments/hoverbone-atlas/continuity.mjs';
 const T={scale:8,parts:[{min:[-.6,-.3,-.2],max:[.6,.3,.2]}],world:{ray:()=>null}};
 const camera=(width,height)=>({width,height,frameSpan:3.25,target:{x:1,y:0,z:0},marrowBasis:[1,0,0,0,1,0,0,0,1],marrowDistance:.5,zoom:15,anchorX:.5,anchorY:.5});
@@ -34,4 +34,22 @@ test('rider moves across fixed overview; marker projects the actual position',()
  const a=ant.marker(c,[0,0,0],[1,0,0]);const c2=ant.frame(live,T,[1,0,0],1/60);
  const b=ant.marker(c2,[1,0,0],[1,0,0]);assert.deepEqual(c.target,c2.target);assert.ok(Math.hypot(a.x-b.x,a.y-b.y)>1);assert.ok(b.pixels>0);
  const q=project(c2,[1,0,0],390,844);assert.equal(b.x,q[0]*390);assert.equal(b.y,q[1]*844);
+});
+
+test('real thorax extent at 4x, 8x, 16x survives actual shader depth clipping',()=>{
+ // Bounds of the nine T4–T6/rib assets in pinned source manifest.
+ const spans=[373.3551330566406-111.68572998046875,1419.542236328125-1248.205810546875,333.7255859375-166.67469787597656].map(v=>v*.005/2);
+ for(const scale of [4,8,16]){
+  const t={scale,parts:[{min:spans.map(v=>-v),max:spans}]},region=extent(t),live=camera(390,844);
+  for(const back of [[0,.6,.8],[.8,.6,0]]){
+   const c=fitOverview(live,region,back),{near,far}=overviewClip(c,region);
+   if(scale>=8)assert.ok(c.marrowDistance>20,'reproduces original far-plane failure');
+   for(const p of region.corners){
+    const d=project(c,p,390,844)[2];
+    assert.ok(d>near&&d<far);
+    const ndc=((far+near)/(far-near)*d-2*far*near/(far-near))/d;
+    assert.ok(ndc>-1&&ndc<1,'inside actual vertex shader clip interval');
+   }
+  }
+ }
 });
