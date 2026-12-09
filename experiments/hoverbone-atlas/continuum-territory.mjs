@@ -13,6 +13,9 @@ export const BASIN_IDS=[...AXIS_IDS,P+'hip_left',P+'hip_right'];
 export const PELVIS_IDS=[P+'sacrum',P+'hip_left',P+'hip_right'];
 export const SHOULDER_IDS=[P+'clavicle_left',P+'clavicle_right',P+'scapula_left',P+'scapula_right'];
 export const GATE_IDS=[...BASIN_IDS,...SHOULDER_IDS];
+export const FEMUR_IDS=[P+'femur_left',P+'femur_right'];
+export const FEMUR_GATE_IDS=[...GATE_IDS,...FEMUR_IDS];
+export const LEG_PARK_IDS=[...PELVIS_IDS,...FEMUR_IDS];
 // Upper rib and spinal context preserves real spatial relationships to the girdle.
 export const SHOULDER_PARK_IDS=[...SHOULDER_IDS,P+'sternum',P+'vertebra_c7',...[1,2,3,4,5,6].flatMap(n=>[P+'vertebra_t'+n,P+'rib_'+n+'_left',P+'rib_'+n+'_right'])];
 const I=[1,0,0,0,1,0,0,0,1];
