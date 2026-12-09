@@ -232,29 +232,36 @@ function feedDrawing() {
 // ---------------- territory ----------------
 const boneModel = (s) => new Float32Array([s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, 0, 0, 0, 1]);
 async function enterTerritory(id, scale, spawnName = null, explicitSpawn = null) {
-  const veil = $('loader'); veil.classList.remove('done'); veil.classList.add('veil');
+  const veil=$('loader');veil.classList.remove('done');veil.classList.add('veil');
   try {
-    if (rider) {interruptRelease('territory');recorder.end(rider, T && T.id !== id ? 'territory change' : 'scale change');}
-    status(`Loading ${TERRITORIES[id].name}`);
-    const t = await loadTerritory(id, { ...env(), onProgress: status });
-    T = at(t, scale);
-    if (loadedBones !== id) { renderer.clearBones(); loadedBones = id; }
-    status('Shading anatomy');
-    await applyAnatomy(anatomyPick);
-    status('Preparing starting points');
-    spawns = namedSpawns(T, survey(T, 160));
-    if (!spawns.length) throw Error(`No validated spawn on ${TERRITORIES[id].name} at ${fmtScale(scale)}`);
-    let chosen = explicitSpawn && validateSpawn(T, explicitSpawn).ok ? { name: explicitSpawn.name || 'LINE START', spawn: explicitSpawn } : null;
-    if (!chosen) chosen = spawns.find((s) => s.name === spawnName) || spawns[0];
-    spawn = { ...chosen.spawn, name: chosen.name };
-    status('Testing contact with RIDER 002'); const firstContact=trial(T,spawn); if(firstContact.maxIntrusion>0||!Number.isFinite(firstContact.displacement))throw Error('First-contact trial failed clearance');
-    if(!introLoading)store('dentition.territory', JSON.stringify({ id, scale, spawn: chosen.name }));
-    reset();
-    if (ghost) rebuildGhost();
-    veil.classList.add('done'); veil.classList.remove('veil');
-    syncWhere();
-    return T;
-  } catch (e) { status('Unavailable · ' + e.message); console.error(e); setTimeout(() => { veil.classList.add('done'); veil.classList.remove('veil'); }, 2600); throw e; }
+    if(id!=='molar'||!Number.isFinite(scale)||scale<4||scale>16)throw Error('Experimental scale outside 4–16');
+    status('Loading specimen');
+    const candidate=at(await loadTerritory(id,{...env(),onProgress:status}),scale);
+    status('Validating crown spawns');
+    const nextSpawns=namedSpawns(candidate,survey(candidate,160));
+    if(!nextSpawns.length)throw Error('No validated crown spawn at '+fmtScale(scale));
+    const ordered=nextSpawns.slice().sort((a,b)=>Number(b.name===spawnName)-Number(a.name===spawnName));
+    if(explicitSpawn&&validateSpawn(candidate,explicitSpawn).ok)ordered.unshift({name:explicitSpawn.name||'LINE START',spawn:explicitSpawn});
+    let chosen=null;
+    status('Testing contact with RIDER 002');
+    for(const s of ordered){
+      const check=trial(candidate,s.spawn);
+      if(check.maxIntrusion<=0&&Number.isFinite(check.displacement)){chosen=s;break;}
+    }
+    if(!chosen)throw Error('No candidate passed the first-contact clearance test');
+    if(rider){interruptRelease('territory');recorder.end(rider,'scale change');}
+    T=candidate;spawns=nextSpawns;spawn={...chosen.spawn,name:chosen.name};
+    if(loadedBones!==id){renderer.clearBones();loadedBones=id;}
+    status('Shading matched specimen');
+    await applyAnatomy('FULL');
+    store('dentition.territory',JSON.stringify({id,scale,spawn:chosen.name}));
+    reset();if(ghost)rebuildGhost();
+    veil.classList.add('done');veil.classList.remove('veil');syncWhere();return T;
+  }catch(e){
+    status('Unavailable · '+e.message);console.error(e);
+    if(rider){veil.classList.add('done');veil.classList.remove('veil');}
+    throw e;
+  }
 }
 function syncWhere() {
   const q = qualification?.territories?.[T.id];
