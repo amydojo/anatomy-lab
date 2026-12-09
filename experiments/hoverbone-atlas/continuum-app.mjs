@@ -254,17 +254,20 @@ let shotMode = (() => { const q = new URLSearchParams(location.search).get('shot
 
 const storeReady = createStore();
 let archivePending=0,archiveError='',archiveLastSaved=null;
+const archiveWrites=new Set();
 function persistRide(rec,final=false){
   archivePending++;
-  return storeReady.then(st=>st.putRide(rec)).then(result=>{
+  const write=storeReady.then(st=>st.putRide(rec)).then(result=>{
     if(result?.stale)return;
     if(result?.persistent){archiveLastSaved=rec.summary.id;archiveError='';}
     else archiveError=result?.error||'Ride is in session memory only';
   }).catch(e=>{archiveError=e?.message||'Ride save failed';console.error('Archive save',e);}).finally(()=>{
     archivePending=Math.max(0,archivePending-1);
     if(imprint&&screen==='imprint')imprint.refresh();
+    archiveWrites.delete(write);
     if(final&&archiveError)flash('RIDE NOT SAVED TO DEVICE · OPEN ARCHIVE');
   });
+  archiveWrites.add(write);return write;
 }
 const recorder = createAtlasRecorder({
   getConfig: () => ({ preset: 'rider002', label: 'RIDER 002', hz: 240, dt: STEP, params: { ...rider.m.p }, body, terrain: T ? `${T.def.name} / ${T.def.feature}` : '', names: { [T.def.part]: T.def.name }, build: BUILD, spawn: { name: spawn ? spawn.name : '' } }),
@@ -1024,7 +1027,30 @@ $('camBtn').onclick = () => { cameraIndex = (cameraIndex + 1) % CAMERAS.length; 
 $('resetBtn').onclick = () => { if(territoryBusy||!rider)return;tour.event('respawn');recorder.end(rider,'reset'); reset(); };
 document.addEventListener('visibilitychange', () => { tour.pause();last = performance.now(); acc = 0; if (document.visibilityState === 'hidden' && rider) {magnet.cancel('hidden');padInput.reset();score.silence();localScore.silence();if(invitationIntro)$('introSound').textContent='SOUND';interruptRelease('hidden');for(const t of thumbs){t.id=null;t.active=false;t.u=0;}recorder.checkpoint(rider);} });
 addEventListener('pagehide', () => { if (rider) {interruptRelease('pagehide');recorder.checkpoint(rider);}if(tourMode){tour.event('archive',{pending:archivePending,error:archiveError,lastSaved:archiveLastSaved});tour.close('pagehide');} });
-if(tourMode){canvas.addEventListener('webglcontextlost',()=>tour.event('context-lost'));const tourBack=$('tourBack');if(tourBack){tourBack.hidden=false;tourBack.onclick=()=>{if(territoryBusy)return;location.href='./world-tour.html';};}}
+if(tourMode){
+ canvas.addEventListener('webglcontextlost',()=>tour.event('context-lost'));
+ const tourBack=$('tourBack'),tourAbort=$('tourAbort');let exitAnyway=false;
+ const snapshotArchive=()=>({pending:archivePending,error:archiveError,lastSaved:archiveLastSaved});
+ const leave=()=>{tour.event('archive',snapshotArchive());tour.close('returned to tour');location.href='./world-tour.html';};
+ if(tourBack){tourBack.hidden=false;document.body.classList.add('world-tour');
+  tourBack.onclick=async()=>{
+   if(territoryBusy)return;
+   if(exitAnyway){leave();return;}
+   territoryBusy=true;tourBack.disabled=true;tourBack.textContent='SAVING…';tour.pause();
+   try{
+    if(rider){interruptRelease('tour return');if(recorder.active)recorder.end(rider,'world tour');}
+    const writes=[...archiveWrites];let timer;
+    try{await Promise.race([Promise.allSettled(writes),new Promise(resolve=>{timer=setTimeout(resolve,4000);})]);}finally{clearTimeout(timer);}
+    tour.event('archive',snapshotArchive());
+    if(archivePending||archiveError){exitAnyway=true;tourBack.textContent='LEAVE ANYWAY';flash('SAVE NOT CONFIRMED · OPEN ARCHIVE OR LEAVE ANYWAY');}
+    else{leave();return;}
+   }catch(e){exitAnyway=true;tourBack.textContent='LEAVE ANYWAY';flash('SAVE NOT CONFIRMED · '+(e.message||'UNAVAILABLE'));}
+   finally{territoryBusy=false;tourBack.disabled=false;last=performance.now();acc=0;}
+  };
+ }
+ if(tourAbort){tourAbort.hidden=false;tourAbort.onclick=()=>{if(!rider){tour.close('returned during load');location.href='./world-tour.html';}};}
+ addEventListener('pageshow',e=>{if(e.persisted&&!tour.current)location.reload();});
+}
 
 // ---------------- TERRITORY sheet ----------------
 let pick = { id: FOOT_PARK, scale: 8, spawn: null };
