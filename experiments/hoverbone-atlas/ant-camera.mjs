@@ -57,17 +57,65 @@ export function chooseOverview(live,region,world,p){
  }
  return best.back;
 }
+// Direct manipulation: pick the visible anatomical surface with the exact
+// renderer projection. A background drag uses the plane through the pivot.
+export function screenGrab(cam,x,y,world,radius=1){
+ const B=cam.marrowBasis,R=B.slice(0,3),U=B.slice(3,6),N=B.slice(6,9),D=cam.marrowDistance;
+ const m=Math.min(cam.width/3.25,cam.height/cam.frameSpan)*cam.zoom;
+ if(!(m>0&&D>0))return null;
+ const dx=(x-cam.anchorX)*cam.width/m,dy=-(y-cam.anchorY)*cam.height/m;
+ const plane=add([cam.target.x,cam.target.y,cam.target.z],add(mul(R,dx),mul(U,dy)));
+ const eye=eyeOf(cam),dir=unit(sub(plane,eye));
+ const hit=world?.ray?.(eye,dir,len(sub(plane,eye))+Math.max(.1,3*radius));
+ return finite3(hit?.point)?hit.point.slice():plane;
+}
 export function createAntCamera(){
- let amount=0,back=null,region=null,territory=null,manual=false,held=false,auto=false,flight=false,blocked=false,presented=null,overview=null,baseView=null,explore=false,zoom=1,offset=[0,0];
- const fit=()=>{zoom=1;offset=[0,0];};
+ let amount=0,back=null,region=null,territory=null,manual=false,held=false,auto=false,flight=false,blocked=false,presented=null,overview=null,baseView=null,explore=false,zoom=1,offset=[0,0],lens=null,grab=null;
+ const fit=()=>{zoom=1;offset=[0,0];lens=null;grab=null;};
+ const view=()=>baseView?{...baseView,zoom:baseView.zoom*zoom,anchorX:baseView.anchorX+offset[0],anchorY:baseView.anchorY+offset[1]}:null;
+ const freeze=()=>{if(baseView&&!lens)lens={zoom:baseView.zoom,marrowDistance:baseView.marrowDistance,frameSpan:baseView.frameSpan,width:baseView.width,height:baseView.height};};
+ const basisFor=b=>{const right=unit(cross([0,1,0],b),[1,0,0]),up=unit(cross(b,right),[0,1,0]);return [...right,...up,...b];};
+ const refresh=()=>{if(baseView&&back)baseView={...baseView,marrowBasis:basisFor(back)};};
+ const moveOffset=(dx,dy)=>{offset=[clamp(offset[0]+dx,-24,24),clamp(offset[1]+dy,-24,24)];};
  const api={
-  toggle(){manual=!manual;if(!manual)explore=false;return manual;},
-  setExplore(v){explore=!!v;if(explore)manual=true;return explore;},
-  orbit(yaw,pitch){if(!explore||!back||![yaw,pitch].every(Number.isFinite))return;const a=Math.atan2(back[0],back[2])+yaw,b=clamp(Math.asin(clamp(back[1],-1,1))+pitch,-1.45,1.45);back=[Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)];},
-  pan(dx,dy){if(explore&&[dx,dy].every(Number.isFinite))offset=[clamp(offset[0]+dx,-24,24),clamp(offset[1]+dy,-24,24)];},
-  zoomBy(f,x=.5,y=.5){if(!explore||!Number.isFinite(f)||f<=0)return;const next=clamp(zoom*f,.55,12),ratio=next/zoom;const ax=(baseView?.anchorX??.5)+offset[0],ay=(baseView?.anchorY??.5)+offset[1];offset=[clamp(offset[0]+(ax-x)*(ratio-1),-24,24),clamp(offset[1]+(ay-y)*(ratio-1),-24,24)];zoom=next;},
+  toggle(){manual=!manual;if(!manual){explore=false;grab=null;}return manual;},
+  setExplore(v){explore=!!v;grab=null;if(explore){manual=true;freeze();}return explore;},
+  orbit(yaw,pitch){
+   if(!explore||!back||![yaw,pitch].every(Number.isFinite))return;
+   freeze();const a=Math.atan2(back[0],back[2])+yaw,b=clamp(Math.asin(clamp(back[1],-1,1))+pitch,-1.45,1.45);
+   back=[Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)];refresh();
+  },
+  beginDrag(x,y,w,h){
+   if(!explore||!baseView||w<=0||h<=0)return false;
+   freeze();const c=view(),point=screenGrab(c,x/w,y/h,territory?.world,region?.radius);
+   if(!finite3(point))return false;
+   grab={point,x,y,w,h};return true;
+  },
+  dragTo(x,y,w,h){
+   if(!explore||!grab||![x,y,w,h].every(Number.isFinite)||w<=0||h<=0)return false;
+   if(w!==grab.w||h!==grab.h)return this.beginDrag(x,y,w,h);
+   const dx=x-grab.x,dy=y-grab.y,sensitivity=2.5/Math.max(1,Math.min(w,h))/Math.sqrt(Math.max(1,zoom));
+   // Grab-and-drag: a rightward finger rotates the visible face right; a
+   // downward finger rotates it down. Keep the original surface under the finger.
+   this.orbit(-dx*sensitivity,dy*sensitivity);
+   const c=view(),q=project(c,grab.point,w,h);
+   if(q[2]>.004&&q.every(Number.isFinite))moveOffset(x/w-q[0],y/h-q[1]);
+   grab.x=x;grab.y=y;return true;
+  },
+  endDrag(){grab=null;},
+  pan(dx,dy){if(explore&&[dx,dy].every(Number.isFinite)){freeze();moveOffset(dx,dy);}},
+  zoomBy(f,x=.5,y=.5){
+   if(!explore||!Number.isFinite(f)||f<=0)return;
+   freeze();const next=clamp(zoom*f,.55,12),ratio=next/zoom,c=view();
+   if(c)moveOffset((c.anchorX-x)*(ratio-1),(c.anchorY-y)*(ratio-1));zoom=next;
+  },
   fit(){fit();},
-  find(p){if(!baseView||!finite3(p))return false;const current={...baseView,zoom:baseView.zoom*zoom,anchorX:baseView.anchorX+offset[0],anchorY:baseView.anchorY+offset[1]};const [x,y,d]=project(current,p,current.width,current.height);if(d<=.004||![x,y].every(Number.isFinite))return false;offset=[clamp(offset[0]+.5-x,-24,24),clamp(offset[1]+(overview.height>overview.width?.53:.49)-y,-24,24)];return true;},
+  find(p){
+   const current=view();if(!current||!finite3(p))return false;
+   const [x,y,d]=project(current,p,current.width,current.height);
+   if(d<=.004||![x,y].every(Number.isFinite))return false;
+   moveOffset(.5-x,(current.height>current.width?.53:.49)-y);return true;
+  },
   setHeld(v){held=!!v;},
   setAuto(v){auto=!!v;},
   reset(){amount=0;back=region=territory=presented=overview=baseView=null;held=flight=blocked=explore=false;fit();},
@@ -79,9 +127,12 @@ export function createAntCamera(){
    if(wanted&&!back)back=chooseOverview(live,region,T.world,p);
    const step=clamp(dt,0,.05)/(wanted?.68:.54);
    amount=clamp(amount+(wanted?step:-step),0,1);
-   if(!back||amount===0){blocked=false;presented=copyCamera(live);return presented;}
-   const base=baseView=fitOverview({...live,zoom:Math.max(live.zoom,100)},region,back,[p,...(flight?path:[])]);
-   overview={...base,zoom:base.zoom*zoom,anchorX:base.anchorX+offset[0],anchorY:base.anchorY+offset[1]};
+   if(!back||amount===0){blocked=false;lens=null;grab=null;presented=copyCamera(live);return presented;}
+   if(lens&&(lens.width!==live.width||lens.height!==live.height)){lens=null;grab=null;}
+   // A fit is performed on entry, resize or explicit FIT, not on each orbit angle.
+   if(!lens){baseView=fitOverview({...live,zoom:Math.max(live.zoom,100)},region,back,[p,...(flight?path:[])]);if(explore)freeze();}
+   else baseView={...copyCamera(live),target:{x:region.center[0],y:region.center[1],z:region.center[2]},marrowBasis:basisFor(back),marrowDistance:lens.marrowDistance,zoom:lens.zoom,frameSpan:lens.frameSpan,anchorX:.5,anchorY:live.height>live.width?.53:.49};
+   overview=view();
    presented=blendCamera(live,overview,smooth(amount));
    blocked=!sight(T.world,presented,p);
    return presented;
@@ -96,7 +147,7 @@ export function createAntCamera(){
    const pixels=Math.min(cam.width/3.25,cam.height/cam.frameSpan)*cam.zoom*cam.marrowDistance/depth*footprint;
    return {x:x*cam.width,y:y*cam.height,angle:Math.atan2(dy,dx),pixels,occluded:blocked,alpha:smooth(clamp((amount-.15)/.55,0,1))};
   },
-  get state(){return {manual,held,auto,flight,amount,blocked,explore,zoom,offset:offset.slice(),back:back?.slice()??null,active:amount>0};}
+  get state(){return {manual,held,auto,flight,amount,blocked,explore,zoom,offset:offset.slice(),back:back?.slice()??null,active:amount>0,grabbed:!!grab,lensLocked:!!lens};}
  };
  return api;
 }
