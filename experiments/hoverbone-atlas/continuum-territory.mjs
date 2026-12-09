@@ -5,6 +5,10 @@ const ROOT='/assets/atlas/vhf/axis/v1/';
 const P='bonehub-vhf-';
 export const PILOT_IDS=[4,5,6].flatMap(n=>[P+'vertebra_t'+n,P+'rib_'+n+'_left',P+'rib_'+n+'_right']);
 export const THORAX_IDS=[...Array.from({length:12},(_,i)=>P+'vertebra_t'+(i+1)),...['left','right'].flatMap(side=>Array.from({length:12},(_,i)=>P+'rib_'+(i+1)+'_'+side)),P+'sternum'];
+// Preserve the actual specimen's sixth lumbar-labelled mesh. No relabelling or
+// invented segmentation: the manifest has not been anatomically re-qualified.
+export const COLUMN_IDS=[...Array.from({length:7},(_,i)=>P+'vertebra_c'+(i+1)),...Array.from({length:12},(_,i)=>P+'vertebra_t'+(i+1)),...Array.from({length:6},(_,i)=>P+'vertebra_l'+(i+1)),P+'sacrum'];
+export const AXIS_IDS=[...THORAX_IDS,...COLUMN_IDS.filter(id=>!THORAX_IDS.includes(id))];
 const I=[1,0,0,0,1,0,0,0,1];
 const finite3=v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite);
 const sub=(a,b)=>a.map((x,i)=>x-b[i]);
