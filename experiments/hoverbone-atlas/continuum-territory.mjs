@@ -11,6 +11,10 @@ export const COLUMN_IDS=[...Array.from({length:7},(_,i)=>P+'vertebra_c'+(i+1)),.
 export const AXIS_IDS=[...THORAX_IDS,...COLUMN_IDS.filter(id=>!THORAX_IDS.includes(id))];
 export const BASIN_IDS=[...AXIS_IDS,P+'hip_left',P+'hip_right'];
 export const PELVIS_IDS=[P+'sacrum',P+'hip_left',P+'hip_right'];
+export const SHOULDER_IDS=[P+'clavicle_left',P+'clavicle_right',P+'scapula_left',P+'scapula_right'];
+export const GATE_IDS=[...BASIN_IDS,...SHOULDER_IDS];
+// Upper rib and spinal context preserves real spatial relationships to the girdle.
+export const SHOULDER_PARK_IDS=[...SHOULDER_IDS,P+'sternum',P+'vertebra_c7',...[1,2,3,4,5,6].flatMap(n=>[P+'vertebra_t'+n,P+'rib_'+n+'_left',P+'rib_'+n+'_right'])];
 const I=[1,0,0,0,1,0,0,0,1];
 const finite3=v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite);
 const sub=(a,b)=>a.map((x,i)=>x-b[i]);
