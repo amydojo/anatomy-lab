@@ -105,11 +105,17 @@ import {createPadInput} from './jump-intent.mjs';
 const padInput=createPadInput();let padState={connected:false,nose:0,tail:0,jump:false};
 import {createAirborneCamera,TIMING} from './airborne-pursuit.mjs';
 import {createAntRuntime,drawAntMarker,CAMERA_CANON} from './ant-runtime.mjs';
+import {createTourCapture,validTourScale} from './world-tour.mjs';
+import {inventoryFor} from './continuum-play-territory.mjs';
 const antRuntime=createAntRuntime(),ant=antRuntime.camera;let antPath=[];
 let anticipationTime=0;
 const airCamera=createAirborneCamera({enabled:new URLSearchParams(location.search).get('pursuit')!=='off'}),airCamEnabled=new URLSearchParams(location.search).get('aircam')!=='off';
 let landingFx=null;
-const BUILD = 'HOVER BONE / CONTINUUM 017 / FOOT GATE';
+const BUILD = 'HOVER BONE / CONTINUUM 018 / WORLD TOUR';
+const tourParams=new URLSearchParams(location.search),tourMode=tourParams.get('tour')==='1';
+let tourStorage;try{tourStorage=localStorage;}catch{}
+const tour=createTourCapture({enabled:tourMode,storage:tourStorage,device:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio,cameraCanon:CAMERA_CANON}});
+let territoryBusy=false,territoryReady=false;
 const previousBuild = aligned?'HOVER BONE / RESONANCE 004 / '+phaseArm:visualChoice==='classic'?'HOVER BONE / RESONANCE 001':visualChoice==='regulation'?'HOVER BONE / RESONANCE 002':'HOVER BONE / RESONANCE 003';
 const $ = (id) => document.getElementById(id);
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -140,7 +146,7 @@ const travel = () => clamp(H * 0.15, 56, 120);
 let touched = false;
 function firstTouch() { if (touched) return; touched = true; setTimeout(() => $('hint').classList.add('gone'), 2200); }
 canvas.addEventListener('pointerdown', (e) => {
-  if (screen !== 'ride'||introLoading||scoreGate||launchSelectionActive) return;
+  if (screen !== 'ride'||territoryBusy||introLoading||scoreGate||launchSelectionActive) return;
   if(antRuntime.pointerDown(e,canvas))return;
   const allowFace=faceAllowed();director?.touch();
   e.preventDefault();
@@ -213,7 +219,7 @@ function beginMagneticFlight(result){
  recorder.event('transfer-launch',{from:result.from,to:result.to,duration:result.duration,magnetic:true,practice:true});
 
  for(const d of drawState){d.last=null;d.seg++;}
- schoolAttempts++;selectedTarget=null;
+ schoolAttempts++;selectedTarget=null;tour.event('launch');
  flash('TRANSFER · '+shortBone(result.from)+' → '+shortBone(result.to));
 }
 function currentTargets(){
@@ -223,11 +229,11 @@ function currentTargets(){
  return neighbors(T,rider);
 }
 function queueJump(source){
- if(!rider||screen!=='ride'||ant.state.explore||director?.active||rider.airborne||introLoading||scoreGate||launchSelectionActive)return;
+ if(!rider||territoryBusy||screen!=='ride'||ant.state.explore||director?.active||rider.airborne||introLoading||scoreGate||launchSelectionActive)return;
  if(magnet.state.state==='locking'){magnet.cancel();flash('MAGNET RELEASED');return;}
  if(rider.m.overdrive.boost){rider.cancelDischarge();clearResonance();}
  currentTargets();cancelRecoil(recoil);clearResonance();
- lockStarted=performance.now();acc=0;
+ lockStarted=performance.now();acc=0;tour.event('request');
  if(magnet.start(T,rider,selectedTarget))flash('MAGNETIC LOCK · HOLDING POSITION');
  else flash(magnet.state.why);
 }
@@ -248,17 +254,20 @@ let shotMode = (() => { const q = new URLSearchParams(location.search).get('shot
 
 const storeReady = createStore();
 let archivePending=0,archiveError='',archiveLastSaved=null;
+const archiveWrites=new Set();
 function persistRide(rec,final=false){
   archivePending++;
-  return storeReady.then(st=>st.putRide(rec)).then(result=>{
+  const write=storeReady.then(st=>st.putRide(rec)).then(result=>{
     if(result?.stale)return;
     if(result?.persistent){archiveLastSaved=rec.summary.id;archiveError='';}
     else archiveError=result?.error||'Ride is in session memory only';
   }).catch(e=>{archiveError=e?.message||'Ride save failed';console.error('Archive save',e);}).finally(()=>{
     archivePending=Math.max(0,archivePending-1);
     if(imprint&&screen==='imprint')imprint.refresh();
+    archiveWrites.delete(write);
     if(final&&archiveError)flash('RIDE NOT SAVED TO DEVICE · OPEN ARCHIVE');
   });
+  archiveWrites.add(write);return write;
 }
 const recorder = createAtlasRecorder({
   getConfig: () => ({ preset: 'rider002', label: 'RIDER 002', hz: 240, dt: STEP, params: { ...rider.m.p }, body, terrain: T ? `${T.def.name} / ${T.def.feature}` : '', names: { [T.def.part]: T.def.name }, build: BUILD, spawn: { name: spawn ? spawn.name : '' } }),
@@ -288,36 +297,41 @@ function feedDrawing() {
 // ---------------- territory ----------------
 const boneModel = (s) => new Float32Array([s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, 0, 0, 0, 1]);
 async function enterTerritory(id, scale, spawnName = null, explicitSpawn = null) {
+  if(territoryBusy)throw Error('A territory is already loading');
+  territoryBusy=true;
+  if(tourMode){tour.begin(id,scale,TERRITORIES[id]?inventoryFor(id).length:null);tour.stage('loading specimen');}
   const veil=$('loader');veil.classList.remove('done');veil.classList.add('veil');
+  if(tourMode&&$('tourAbort'))$('tourAbort').hidden=territoryReady;
   try {
     if(!qualification?.territories[id]?.admitted||!Number.isFinite(scale)||scale<4||scale>16)throw Error('Experimental scale outside 4–16');
     status('Loading specimen');
     const candidate=at(await loadTerritory(id,{...env(),onProgress:status}),scale);
-    status('Validating bone spawns');
+    status('Validating bone spawns');tour.stage('validating spawns');
     const nextSpawns=await prepareSpawns(candidate,status);
     if(!nextSpawns.length)throw Error('No validated bone spawn at '+fmtScale(scale));
     const ordered=nextSpawns.slice().sort((a,b)=>Number(b.name===spawnName)-Number(a.name===spawnName));
     if(explicitSpawn){const h=candidate.world.ray(add(explicitSpawn.point,mul(explicitSpawn.normal,.006)),mul(explicitSpawn.normal,-1),.025);if(h){const sp={...explicitSpawn,id:h.id,point:h.point,normal:h.normal};if(validateSpawn(candidate,sp).ok)ordered.unshift({name:sp.name||'LINE START',spawn:sp});}}
     let chosen=null;
-    status('Testing contact with RIDER 002');
+    status('Testing contact with RIDER 002');tour.stage('first-contact trial');
     for(const s of ordered){
       const check=trial(candidate,s.spawn);
       if(check.maxIntrusion<=0&&check.supported&&Number.isFinite(check.displacement)){chosen=s;break;}
     }
     if(!chosen)throw Error('No candidate passed the first-contact clearance test');
     if(rider){interruptRelease('territory');recorder.end(rider,'scale change');}
-    T=candidate;spawns=nextSpawns;spawn={...chosen.spawn,name:chosen.name};
+    territoryReady=false;T=candidate;spawns=nextSpawns;spawn={...chosen.spawn,name:chosen.name};
     if(loadedBones!==id){renderer.clearBones();loadedBones=id;}
-    status('Shading matched specimen');
+    status('Shading matched specimen');tour.stage('shading specimen');
     await applyAnatomy('FULL');
-    store('continuum017.territory',JSON.stringify({id,scale,spawn:chosen.name}));
+    store('continuum018.territory',JSON.stringify({id,scale,spawn:chosen.name}));
     reset();if(ghost)rebuildGhost();
-    veil.classList.add('done');veil.classList.remove('veil');syncWhere();return T;
+    syncWhere();territoryReady=true;veil.classList.add('done');veil.classList.remove('veil');if($('tourAbort'))$('tourAbort').hidden=true;tour.admitted(T.id,T.bones.length,T.triangles);return T;
   }catch(e){
-    status('Unavailable · '+e.message);console.error(e);
-    if(rider){veil.classList.add('done');veil.classList.remove('veil');}
+    tour.failed(e);status('Unavailable · '+e.message);console.error(e);
+    if(territoryReady&&rider){veil.classList.add('done');veil.classList.remove('veil');}
+    else if(tourMode&&$('tourAbort'))$('tourAbort').hidden=false;
     throw e;
-  }
+  }finally{territoryBusy=false;acc=0;last=performance.now();tour.pause();}
 }
 function syncWhere() {
   const q = qualification?.territories?.[T.id];
@@ -407,7 +421,7 @@ async function boot() {
     const requested=new URLSearchParams(location.search).get('territory');const selected=requested==='pilot'?PILOT:requested==='thorax'?THORAX:requested==='axis'?AXIS:requested==='pelvis'?PELVIS:requested==='basin'?BASIN:requested==='shoulder-park'?SHOULDER_PARK:requested==='shoulder-gate'?GATE:requested==='leg-park'?LEG_PARK:requested==='femur-gate'?FEMUR_GATE:requested==='cranial-park'?CRANIAL_PARK:requested==='cranial-gate'?CRANIAL_GATE:requested==='arm-park'?ARM_PARK:requested==='arm-gate'?ARM_GATE:requested==='knee-park'?KNEE_PARK:requested==='leg-gate'?LEG_GATE:requested==='hand-gate'?HAND_GATE:requested==='hand-park'?HAND_PARK:requested==='foot-gate'?FOOT_GATE:requested==='foot-park'?FOOT_PARK:await chooseAsset(status);
 
     qualification={territories:Object.fromEntries(Object.keys(TERRITORIES).map(id=>[id,{admitted:true,min:4,max:16,default:'PARK',presets:PRESETS,measured:[],spawns:[],source:'BoneHub VHF · CC BY 4.0 · source-space experimental layout; registration unverified'}]))};
-    const saved = (() => { try { return new URLSearchParams(location.search).has('territory')?null:JSON.parse(store('continuum017.territory') || 'null'); } catch { return null; } })();
+    const saved = (() => { try { return new URLSearchParams(location.search).has('territory')?null:JSON.parse(store('continuum018.territory') || 'null'); } catch { return null; } })();
     const ok = saved && qualification.territories[saved.id]?.admitted && saved.scale >= qualification.territories[saved.id].min && saved.scale <= qualification.territories[saved.id].max;
     if(introLoading){
       await enterTerritory('cranium',3,'VERTEX');
@@ -459,7 +473,7 @@ async function boot() {
       document.body.classList.add('overture','director-enabled');
       document.body.classList.add('experience');
       introLoading=false;
-    }else {const id=ok?saved.id:selected;const order=[id,...(id===FOOT_GATE?[FOOT_PARK,HAND_PARK,LEG_GATE,KNEE_PARK,ARM_GATE,ARM_PARK,CRANIAL_GATE,CRANIAL_PARK,FEMUR_GATE,LEG_PARK,GATE,SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===FOOT_PARK?[KNEE_PARK,LEG_PARK,PELVIS,PILOT]:id===HAND_GATE?[HAND_PARK,LEG_GATE,KNEE_PARK,ARM_GATE,ARM_PARK,CRANIAL_GATE,CRANIAL_PARK,FEMUR_GATE,LEG_PARK,GATE,SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===HAND_PARK?[ARM_PARK,SHOULDER_PARK,THORAX,PILOT]:id===LEG_GATE?[KNEE_PARK,ARM_GATE,ARM_PARK,CRANIAL_GATE,CRANIAL_PARK,FEMUR_GATE,LEG_PARK,GATE,SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===KNEE_PARK?[LEG_PARK,PELVIS,PILOT]:id===ARM_GATE?[ARM_PARK,CRANIAL_GATE,CRANIAL_PARK,FEMUR_GATE,LEG_PARK,GATE,SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===ARM_PARK?[SHOULDER_PARK,THORAX,PILOT]:id===CRANIAL_GATE?[CRANIAL_PARK,FEMUR_GATE,LEG_PARK,GATE,SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===CRANIAL_PARK?[AXIS,THORAX,PILOT]:id===FEMUR_GATE?[LEG_PARK,GATE,SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===LEG_PARK?[PELVIS,PILOT]:id===GATE?[SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===SHOULDER_PARK?[THORAX,PILOT]:id===BASIN?[PELVIS,AXIS,THORAX,PILOT]:id===AXIS?[THORAX,PILOT]:id===THORAX?[PILOT]:id===PELVIS?[PILOT]:[])];let failure=null;for(const next of order){try{await enterTerritory(next,next===id&&ok?saved.scale:8,next===id&&ok?saved.spawn:null);failure=null;break;}catch(e){failure=e;evidence.fullFallback=e.message;console.warn('Territory unavailable',next,e);}}if(failure)throw failure;}
+    }else {const id=ok?saved.id:selected;const order=[id,...(id===FOOT_GATE?[FOOT_PARK,HAND_PARK,LEG_GATE,KNEE_PARK,ARM_GATE,ARM_PARK,CRANIAL_GATE,CRANIAL_PARK,FEMUR_GATE,LEG_PARK,GATE,SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===FOOT_PARK?[KNEE_PARK,LEG_PARK,PELVIS,PILOT]:id===HAND_GATE?[HAND_PARK,LEG_GATE,KNEE_PARK,ARM_GATE,ARM_PARK,CRANIAL_GATE,CRANIAL_PARK,FEMUR_GATE,LEG_PARK,GATE,SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===HAND_PARK?[ARM_PARK,SHOULDER_PARK,THORAX,PILOT]:id===LEG_GATE?[KNEE_PARK,ARM_GATE,ARM_PARK,CRANIAL_GATE,CRANIAL_PARK,FEMUR_GATE,LEG_PARK,GATE,SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===KNEE_PARK?[LEG_PARK,PELVIS,PILOT]:id===ARM_GATE?[ARM_PARK,CRANIAL_GATE,CRANIAL_PARK,FEMUR_GATE,LEG_PARK,GATE,SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===ARM_PARK?[SHOULDER_PARK,THORAX,PILOT]:id===CRANIAL_GATE?[CRANIAL_PARK,FEMUR_GATE,LEG_PARK,GATE,SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===CRANIAL_PARK?[AXIS,THORAX,PILOT]:id===FEMUR_GATE?[LEG_PARK,GATE,SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===LEG_PARK?[PELVIS,PILOT]:id===GATE?[SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===SHOULDER_PARK?[THORAX,PILOT]:id===BASIN?[PELVIS,AXIS,THORAX,PILOT]:id===AXIS?[THORAX,PILOT]:id===THORAX?[PILOT]:id===PELVIS?[PILOT]:[])];let failure=null;for(const next of order){try{await enterTerritory(next,next===id?(tourMode?validTourScale(tourParams.get('scale')):ok?saved.scale:8):8,next===id&&ok?saved.spawn:null);failure=null;break;}catch(e){failure=e;evidence.fullFallback=e.message;console.warn('Territory unavailable',next,e);}}if(failure)throw failure;}
     $('loader').classList.remove('done');$('loader').classList.add('veil');
     status('DISTRICT · QUALIFYING ENTRY ROUTE');
     // Standard entry contact is already validated; no repeated flight school scan.
@@ -520,10 +534,11 @@ function frame(now) {
   // a negative frame delta is clamped to zero so the fixed-step accumulator never stalls.
   const realMs = Math.max(0, now - last), real = Math.min(0.05, realMs / 1000);
   last = now;
+  if(territoryBusy||!territoryReady){acc=0;tour.pause();requestAnimationFrame(frame);return;}
   // Do not run the rig, solver, or director with dt=0 while waiting for audio.
   if(launchSelectionActive){if(launchSelectionDirty||launchSelectionSize!==W+'x'+H){launchSelectionDirty=false;launchSelectionSize=W+'x'+H;cam.width=W;cam.height=H;try{draw(now);}catch(e){console.warn('Selection preview unavailable',e);}}requestAnimationFrame(frame);return;}
   if(scoreGate){requestAnimationFrame(frame);return;}
-  if (screen === 'imprint') { imprint.frame(real); requestAnimationFrame(frame); return; }
+  if (screen === 'imprint') { tour.pause();imprint.frame(real); requestAnimationFrame(frame); return; }
   if(director&&!director.active&&document.body.classList.contains('overture'))clearIntro();
   const watching=director&&(director.mode==='overture'||director.mode==='invitation');
   if(screen==='ride'&&!watching&&!ant.state.explore&&magnet.state.state!=='locking')acc+=real;
@@ -545,7 +560,7 @@ function frame(now) {
     const od=rider.m.overdrive,wasBoost=od.boost,stops=od.contactStops||0;
     const wasAir=rider.airborne;
     rider.step(inp, STEP);
-    if(wasAir&&!rider.airborne){const z=rider.transferState;airCamera.land();landingFx={at:now,regions:rider.regions().filter(g=>g.supported).map(g=>({point:g.point.slice(),normal:g.normal.slice()})),speed:rider.speed()};if(fieldEnabled)field.land(landingFx.regions,now);magnet.cancel('landed');selectedTarget=null;selectedFrom=null;recorder.event('transfer-land',{from:z.from,to:z.to,supported:rider.regions().every(g=>g.supported)});flash('RECAPTURE · '+shortBone(z.to));}
+    if(wasAir&&!rider.airborne){const z=rider.transferState;airCamera.land();landingFx={at:now,regions:rider.regions().filter(g=>g.supported).map(g=>({point:g.point.slice(),normal:g.normal.slice()})),speed:rider.speed()};if(fieldEnabled)field.land(landingFx.regions,now);magnet.cancel('landed');selectedTarget=null;selectedFrom=null;recorder.event('transfer-land',{from:z.from,to:z.to,supported:rider.regions().every(g=>g.supported)});tour.event('land',rider.regions().every(g=>g.supported));flash('RECAPTURE · '+shortBone(z.to));}
     if(wasBoost&&!od.boost)recorder.event('overdrive-end',{stored:od.stored,delivered:od.delivered,speed:rider.speed(),reason:(od.contactStops||0)>stops?'contact':'complete'});
     advanceSpin(spin, rider.m, STEP);
     recorder.tick(rider, inp, view, before);
@@ -560,7 +575,7 @@ function frame(now) {
   if (capped) acc = 0;
   const cost = performance.now() - t0;
   physMs = physMs * 0.9 + cost * 0.1;
-  if (!rider.m.v.every(Number.isFinite)) { recorder.end(rider, 'reset'); reset(); }
+  if (!rider.m.v.every(Number.isFinite)) { tour.event('respawn');recorder.end(rider, 'reset'); reset(); }
   if (ghost && ghost.playing && screen === 'ride'&&!ant.state.explore) { ghost.t = Math.min(ghost.duration, ghost.t + real); if (ghost.t >= ghost.duration) ghost.playing = false; $('ghostScrub').value = String(Math.round((ghost.t / Math.max(ghost.duration, 1e-9)) * 1000)); $('ghostPlay').textContent = ghost.playing ? '❚❚' : '▶'; }
   const c0 = performance.now();
   cam.width = W; cam.height = H;
@@ -577,7 +592,7 @@ function frame(now) {
   if (swing && swing.started) recorder.event('camera-swing', { deg: +(swing.started * 180 / Math.PI).toFixed(1), mode: CAMERAS[cameraIndex].label });
   if (screen === 'ride'&&!ant.state.explore) {   // read-only: notices a wedged board from the rider's own counters
     const w = wedge.update(rider.stats, shot.p, inp[0].engaged || inp[1].engaged, real);
-    if (w && w.wedged) { document.body.classList.add('wedged'); recorder.event('wedged', { after: +w.after.toFixed(2), territory: T.id, scale: T.scale }); }
+    if (w && w.wedged) { tour.event('wedge');document.body.classList.add('wedged'); recorder.event('wedged', { after: +w.after.toFixed(2), territory: T.id, scale: T.scale }); }
     if (w && w.cleared) document.body.classList.remove('wedged');
   }
   if (H > W) cam.anchorY -= ghost ? 0.035 : PORTRAIT_LIFT;   // the ghost bar takes the upper band in portrait
@@ -607,6 +622,7 @@ function frame(now) {
   if(liveCam&&!arrivalChanged)Object.assign(cam,liveCam);
   arrivalChanged=false;
   const h0 = performance.now(); hud(now); const hudMs = performance.now() - h0;
+  if(tourMode)tour.frame({ms:realMs,mode:screen==='ride'&&!watching?(ant.state.amount>.5?'ant':'ride'):'other',visible:document.visibilityState==='visible',driven:inp.some(v=>v.engaged),drawMs,physicsMs:cost});
   // Sustained-performance probes: the CPU metronome every few seconds (device speed, independent of the app).
   let metro = NaN;
   if (now - metroAt > METRONOME_EVERY * 1000) { metroAt = now; metro = metronome(); }
@@ -798,7 +814,7 @@ function hud(now) {
 // ---------------- destinations ----------------
 let workspaceFadeTimer=0;
 function go(next) {
-  if (next === screen || imprint?.restoring) return;
+  if (territoryBusy||next === screen || imprint?.restoring) return;
   setExplore(false);ant.setHeld(false);magnet.cancel('navigation');selectedTarget=null;selectedFrom=null;
   if(next==='imprint'||screen==='imprint'){document.body.classList.remove('workspace-shift');requestAnimationFrame(()=>{document.body.classList.add('workspace-shift');clearTimeout(workspaceFadeTimer);workspaceFadeTimer=setTimeout(()=>document.body.classList.remove('workspace-shift'),260);});}
   if(director?.active){director.close?.();director=null;clearDemo();clearIntro();}
@@ -1010,9 +1026,33 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){stopAntPre
 addEventListener('keydown',e=>{if(e.code==='KeyV'&&!e.repeat&&!e.target.closest?.('input,textarea,button,select')){e.preventDefault();toggleAnt();}});
 syncAnt();
 $('camBtn').onclick = () => { cameraIndex = (cameraIndex + 1) % CAMERAS.length; applyCamera(); recorder.event('camera', { mode: CAMERAS[cameraIndex].label }); };
-$('resetBtn').onclick = () => { recorder.end(rider,'reset'); reset(); };
-document.addEventListener('visibilitychange', () => { last = performance.now(); acc = 0; if (document.visibilityState === 'hidden' && rider) {magnet.cancel('hidden');padInput.reset();score.silence();localScore.silence();if(invitationIntro)$('introSound').textContent='SOUND';interruptRelease('hidden');for(const t of thumbs){t.id=null;t.active=false;t.u=0;}recorder.checkpoint(rider);} });
-addEventListener('pagehide', () => { if (rider) {interruptRelease('pagehide');recorder.checkpoint(rider);} });
+$('resetBtn').onclick = () => { if(territoryBusy||!rider)return;tour.event('respawn');recorder.end(rider,'reset'); reset(); };
+document.addEventListener('visibilitychange', () => { tour.pause();last = performance.now(); acc = 0; if (document.visibilityState === 'hidden' && rider) {magnet.cancel('hidden');padInput.reset();score.silence();localScore.silence();if(invitationIntro)$('introSound').textContent='SOUND';interruptRelease('hidden');for(const t of thumbs){t.id=null;t.active=false;t.u=0;}recorder.checkpoint(rider);} });
+addEventListener('pagehide', () => { if (rider) {interruptRelease('pagehide');recorder.checkpoint(rider);}if(tourMode){tour.event('archive',{pending:archivePending,error:archiveError,lastSaved:archiveLastSaved});tour.close('pagehide');} });
+if(tourMode){
+ canvas.addEventListener('webglcontextlost',()=>tour.event('context-lost'));
+ const tourBack=$('tourBack'),tourAbort=$('tourAbort');let exitAnyway=false;
+ const snapshotArchive=()=>({pending:archivePending,error:archiveError,lastSaved:archiveLastSaved});
+ const leave=()=>{tour.event('archive',snapshotArchive());tour.close('returned to tour');location.href='./world-tour.html';};
+ if(tourBack){tourBack.hidden=false;document.body.classList.add('world-tour');
+  tourBack.onclick=async()=>{
+   if(territoryBusy)return;
+   if(exitAnyway){leave();return;}
+   territoryBusy=true;tourBack.disabled=true;tourBack.textContent='SAVING…';tour.pause();
+   try{
+    if(rider){interruptRelease('tour return');if(recorder.active)recorder.end(rider,'world tour');}
+    const writes=[...archiveWrites];let timer;
+    try{await Promise.race([Promise.allSettled(writes),new Promise(resolve=>{timer=setTimeout(resolve,4000);})]);}finally{clearTimeout(timer);}
+    tour.event('archive',snapshotArchive());
+    if(archivePending||archiveError){exitAnyway=true;tourBack.textContent='LEAVE ANYWAY';flash('SAVE NOT CONFIRMED · OPEN ARCHIVE OR LEAVE ANYWAY');}
+    else{leave();return;}
+   }catch(e){exitAnyway=true;tourBack.textContent='LEAVE ANYWAY';flash('SAVE NOT CONFIRMED · '+(e.message||'UNAVAILABLE'));}
+   finally{territoryBusy=false;tourBack.disabled=false;last=performance.now();acc=0;}
+  };
+ }
+ if(tourAbort){tourAbort.hidden=false;tourAbort.onclick=()=>{if(!territoryReady){tour.close('returned during load');location.href='./world-tour.html';}};}
+ addEventListener('pageshow',e=>{if(e.persisted&&!tour.current)location.reload();});
+}
 
 // ---------------- TERRITORY sheet ----------------
 let pick = { id: FOOT_PARK, scale: 8, spawn: null };
@@ -1031,7 +1071,7 @@ function buildTerritorySheet() {
   }
   const select=$('toothSelect');select.hidden=true;select.previousElementSibling.hidden=true;select.replaceChildren(new Option('Choose bone',''));for(const [id,def] of Object.entries(TERRITORIES))if(id.startsWith('tooth-'))select.add(new Option(def.feature+' · '+def.name,id));select.onchange=()=>{if(!select.value)return;pick.id=select.value;pick.scale=PRESETS.PARK;pick.spawn=null;syncTerritorySheet();};
   $('scaleSlider').oninput = (e) => { const q = qualification.territories[pick.id]; pick.scale = fromSlider(q, +e.target.value); syncTerritorySheet(false); };
-  $('territoryGo').onclick = async () => { $('territoryStatus').textContent = ''; try { await enterTerritory(pick.id, pick.scale, pick.spawn); pick={id:T.id,scale:T.scale,spawn:spawn.name};go('ride'); syncTerritorySheet(); } catch (e) { $('territoryStatus').textContent = e.message; } };
+  $('territoryGo').onclick = async () => { if(territoryBusy)return;$('territoryStatus').textContent = ''; try { await enterTerritory(pick.id, pick.scale, pick.spawn); pick={id:T.id,scale:T.scale,spawn:spawn.name};go('ride'); syncTerritorySheet(); } catch (e) { $('territoryStatus').textContent = e.message; } };
   syncTerritorySheet();
 }
 function syncTerritorySheet(moveSlider = true) {
@@ -1063,5 +1103,5 @@ const app = {
   },
 };
 window.__dentitionEvidence=evidence;
-window.__atlas = {get cameraCanon(){return CAMERA_CANON;},get ant(){return ant.state;},get airborneCamera(){return airCamera.state;},get field(){return field.state;},get collection(){return {storage:evidence.storage,asset:evidence.asset,territory:T?.id,teeth:T?.bones?.map(t=>t.id)};},get district(){return {attempts:schoolAttempts,entry:schoolReport,magnet:magnet.state,selectedTarget,magneticTransfers:rider?.m.overdrive.magneticTransfers||0,pad:padState};},get transfer(){return rider?.transferState;},get porcelain(){return porcelainEnabled===1;},get nightCircuit(){return porcelainEnabled===2;},get lightingMode(){return ['original','porcelain','night','exposure','spectral','eclipse'][porcelainEnabled];}, get faceValue(){return {enabled:faceEnabled,mode:ignitionMode,target:faceTarget,visual:faceVisual,pending:ignition.pending,eligible:faceAllowed()};}, get photometric(){const t=directorFrame?.scene?.T||T;return {enabled:canonLighting,active:!!presentedLighting,profile:presentedLighting,territory:t?.id,scale:t?.scale,stations:[],shot:directorFrame?.shot,elapsed:director?.elapsed};}, get typography(){return spatialTitles.diagnostics;}, get audio(){return localScore.diagnostics;}, get phaseAlignment(){return aligned?{arm:phaseArm,phase:resonance.phase,receptive:resonance.receptive,returning:resonance.returning,connected:resonance.connected}:null;}, get invitation(){return departureEvidence;}, get director(){return director;}, get loop() { return { acc, last, physMs, screen }; }, get rider() { return rider; }, get T() { return T; }, get screen() { return screen; }, get ghost() { return ghost; }, get drawing() { return drawing; }, recorder, storeReady, thumbs, readInput, app, get imprint() { return imprint; }, get continuity() { return continuity; }, get cam() { return cam; }, get wedge() { return wedge; }, perfLog, get anatomy() { return { quality: anatomyQuality, picked: anatomyPick, note: anatomyNote, triangles: renderer.boneTriangles }; } };
+window.__atlas = {get worldTour(){return tour.current;},get cameraCanon(){return CAMERA_CANON;},get ant(){return ant.state;},get airborneCamera(){return airCamera.state;},get field(){return field.state;},get collection(){return {storage:evidence.storage,asset:evidence.asset,territory:T?.id,teeth:T?.bones?.map(t=>t.id)};},get district(){return {attempts:schoolAttempts,entry:schoolReport,magnet:magnet.state,selectedTarget,magneticTransfers:rider?.m.overdrive.magneticTransfers||0,pad:padState};},get transfer(){return rider?.transferState;},get porcelain(){return porcelainEnabled===1;},get nightCircuit(){return porcelainEnabled===2;},get lightingMode(){return ['original','porcelain','night','exposure','spectral','eclipse'][porcelainEnabled];}, get faceValue(){return {enabled:faceEnabled,mode:ignitionMode,target:faceTarget,visual:faceVisual,pending:ignition.pending,eligible:faceAllowed()};}, get photometric(){const t=directorFrame?.scene?.T||T;return {enabled:canonLighting,active:!!presentedLighting,profile:presentedLighting,territory:t?.id,scale:t?.scale,stations:[],shot:directorFrame?.shot,elapsed:director?.elapsed};}, get typography(){return spatialTitles.diagnostics;}, get audio(){return localScore.diagnostics;}, get phaseAlignment(){return aligned?{arm:phaseArm,phase:resonance.phase,receptive:resonance.receptive,returning:resonance.returning,connected:resonance.connected}:null;}, get invitation(){return departureEvidence;}, get director(){return director;}, get loop() { return { acc, last, physMs, screen }; }, get rider() { return rider; }, get T() { return T; }, get screen() { return screen; }, get ghost() { return ghost; }, get drawing() { return drawing; }, recorder, storeReady, thumbs, readInput, app, get imprint() { return imprint; }, get continuity() { return continuity; }, get cam() { return cam; }, get wedge() { return wedge; }, perfLog, get anatomy() { return { quality: anatomyQuality, picked: anatomyPick, note: anatomyNote, triangles: renderer.boneTriangles }; } };
 boot();
