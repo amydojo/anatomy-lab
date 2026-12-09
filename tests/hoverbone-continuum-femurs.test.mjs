@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {inventory,GATE_IDS,FEMUR_IDS,FEMUR_GATE_IDS,LEG_PARK_IDS,sourceBox} from '../experiments/hoverbone-atlas/continuum-territory.mjs';
-import {inventoryFor,entryBones,FEMUR_GATE,LEG_PARK,GATE,TERRITORIES,shortBone,chooseAsset} from '../experiments/hoverbone-atlas/continuum-play-territory.mjs';
+import {inventoryFor,entryBones,FEMUR_GATE,LEG_PARK,GATE,TERRITORIES,shortBone,CRANIAL_GATE,chooseAsset} from '../experiments/hoverbone-atlas/continuum-play-territory.mjs';
 import {extent,fitOverview,overviewClip} from '../experiments/hoverbone-atlas/ant-camera.mjs';
 import {project} from '../experiments/hoverbone-atlas/continuity.mjs';
 const manifest=JSON.parse(readFileSync(new URL('../assets/atlas/vhf/axis/v1/manifest.json',import.meta.url),'utf8'));
@@ -16,7 +16,7 @@ test('FEMUR GATE adds both original femurs and preserves earlier inventory ident
  assert.deepEqual(inventoryFor(GATE),GATE_IDS);
  assert.deepEqual(inventoryFor(LEG_PARK),LEG_PARK_IDS);
  assert.deepEqual(FEMUR_GATE_IDS.filter(id=>!GATE_IDS.includes(id)),FEMUR_IDS);
- assert.equal(await chooseAsset(),FEMUR_GATE);
+ assert.equal(await chooseAsset(),CRANIAL_GATE);
  assert.equal(new Set(Object.values(TERRITORIES).map(t=>t.part)).size,Object.keys(TERRITORIES).length);
  for(const id of [FEMUR_GATE,LEG_PARK]){
   const starts=entryBones(id);assert.equal(starts.length,new Set(starts).size);
