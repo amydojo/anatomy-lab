@@ -40,19 +40,19 @@ function bounded(a,b,dt){
  return blendCamera(a,b,fraction);
 }
 export function createAirborneCamera(){
- let fit=null,phase='track',age=0,duration=0,settle=0,shown=null,lastEye=null,mode='track',blocked=false,amount=0;
+ let fit=null,phase='track',age=0,duration=0,settle=0,shown=null,lastEye=null,mode='track',blocked=false,amount=0,landAmount=1;
  function init(path,seconds,live,world,p){fit=fitFlight(path,live,world);duration=Math.max(.2,seconds||1);age=settle=amount=0;shown=copyCamera(live);lastEye=eyeOf(shown);blocked=false;mode=fit?'profile':'wide';}
  return {
   prepare(path,seconds,live,world,p){init(path,seconds,live,world,p);phase='anticipation';},
   begin(path,seconds,live,world,p){if(phase!=='anticipation')init(path,seconds,live,world,p);phase='flight';age=0;duration=Math.max(.2,seconds||duration||1);},
-  land(){if(phase==='flight'){phase='settle';settle=0;}},
+  land(){if(phase==='flight'){phase='settle';settle=0;landAmount=amount;}},
   reset(){fit=null;phase=mode='track';age=duration=settle=amount=0;shown=lastEye=null;blocked=false;},
   frame(live,dt,world,p){
    dt=clamp(dt,0,.05);
    if(phase==='track')return copyCamera(live);
    if(phase==='anticipation'){age+=dt;amount=.28*ease(age/TIMING.anticipation);}
    else if(phase==='flight'){age+=dt;amount=.28+.72*ease(age/Math.min(TIMING.flightEase,Math.max(.35,duration*.60)));}
-   else if(phase==='settle'){settle+=dt;amount=1-ease((settle-TIMING.landingHold)/TIMING.returnTime);}
+   else if(phase==='settle'){settle+=dt;amount=landAmount*(1-ease((settle-TIMING.landingHold)/TIMING.returnTime));}
    const wide={...copyCamera(live),zoom:live.zoom*(1-.32*amount)};
    const target=fit?mix(fit.center,p,FOLLOW):null;
    const profile=fit?{...live,target:obj(target),marrowBasis:fit.basis.slice(),marrowDistance:fit.distance,zoom:fit.zoom,anchorX:.5,anchorY:.49}:null;
@@ -67,8 +67,8 @@ export function createAirborneCamera(){
    else {c=candidates.find(q=>clear(world,lastEye||eyeOf(previous),eyeOf(q),.002))||copyCamera(previous);blocked=!clear(world,eyeOf(c),p);mode='continuity-guard';}
    shown=copyCamera(c);lastEye=eyeOf(c);
    if(phase==='settle'&&amount<=0){
-    const d=delta(c,live);
-    if(d.turn<.025&&d.lens<.025&&d.distance<.025&&d.target<.009&&d.anchor<.01&&clear(world,lastEye,eyeOf(live),.002)&&clear(world,eyeOf(live),p)){this.reset();return copyCamera(live);}
+    const d=delta(previous,live);
+    if(d.turn<.18*dt&&d.lens<.12*dt&&d.distance<.14*dt&&d.target<.10*dt&&d.anchor<.05*dt&&clear(world,lastEye,eyeOf(live),.002)&&clear(world,eyeOf(live),p)){this.reset();return copyCamera(live);}
    }
    return c;
   },
