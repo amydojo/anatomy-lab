@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {inventory,COLUMN_IDS,AXIS_IDS,THORAX_IDS,sourceBox} from '../experiments/hoverbone-atlas/continuum-territory.mjs';
-import {AXIS,THORAX,PILOT,BASIN,GATE,FEMUR_GATE,inventoryFor,entryBones,TERRITORIES,chooseAsset} from '../experiments/hoverbone-atlas/continuum-play-territory.mjs';
+import {AXIS,THORAX,PILOT,BASIN,GATE,FEMUR_GATE,inventoryFor,entryBones,TERRITORIES,CRANIAL_GATE,chooseAsset} from '../experiments/hoverbone-atlas/continuum-play-territory.mjs';
 import {extent,fitOverview,overviewClip} from '../experiments/hoverbone-atlas/ant-camera.mjs';
 import {project} from '../experiments/hoverbone-atlas/continuity.mjs';
 const manifest=JSON.parse(readFileSync(new URL('../assets/atlas/vhf/axis/v1/manifest.json',import.meta.url),'utf8'));
@@ -14,7 +14,7 @@ test('AXIS preserves all 51 original source structures, including L6',async()=>{
  assert.deepEqual(inventoryFor(AXIS),AXIS_IDS);
  assert.deepEqual(inventoryFor(THORAX),THORAX_IDS);
  assert.equal(inventoryFor(PILOT).length,9);
- assert.equal(await chooseAsset(),FEMUR_GATE);
+ assert.equal(await chooseAsset(),CRANIAL_GATE);
  assert.equal(new Set(Object.values(TERRITORIES).map(t=>t.part)).size,Object.keys(TERRITORIES).length);
  assert.equal(new Set(entryBones(AXIS)).size,entryBones(AXIS).length);
  assert.ok(entryBones(AXIS).every(id=>AXIS_IDS.includes(id)));
