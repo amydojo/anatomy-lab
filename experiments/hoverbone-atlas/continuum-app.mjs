@@ -105,11 +105,12 @@ import {createPadInput} from './jump-intent.mjs';
 const padInput=createPadInput();let padState={connected:false,nose:0,tail:0,jump:false};
 import {createAirborneCamera,TIMING} from './airborne-pursuit.mjs';
 import {createAntCamera,drawAntMarker} from './ant-camera.mjs';
-const ant=createAntCamera();let antPath=[];
+import {createOrbitGestures} from './orbit-gestures.mjs';
+const ant=createAntCamera(),orbitGestures=createOrbitGestures(ant);let antPath=[];
 let anticipationTime=0;
 const airCamera=createAirborneCamera({enabled:new URLSearchParams(location.search).get('pursuit')!=='off'}),airCamEnabled=new URLSearchParams(location.search).get('aircam')!=='off';
 let landingFx=null;
-const BUILD = 'HOVER BONE / CONTINUUM 004 / ANT';
+const BUILD = 'HOVER BONE / CONTINUUM 005 / ORBIT';
 const previousBuild = aligned?'HOVER BONE / RESONANCE 004 / '+phaseArm:visualChoice==='classic'?'HOVER BONE / RESONANCE 001':visualChoice==='regulation'?'HOVER BONE / RESONANCE 002':'HOVER BONE / RESONANCE 003';
 const $ = (id) => document.getElementById(id);
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -141,6 +142,7 @@ let touched = false;
 function firstTouch() { if (touched) return; touched = true; setTimeout(() => $('hint').classList.add('gone'), 2200); }
 canvas.addEventListener('pointerdown', (e) => {
   if (screen !== 'ride'||introLoading||scoreGate||launchSelectionActive) return;
+  if(ant.state.explore){e.preventDefault();if(orbitGestures.down(e.pointerId,e.clientX,e.clientY,e.shiftKey||e.button===1||e.button===2)){try{canvas.setPointerCapture(e.pointerId);}catch{}}return;}
   const allowFace=faceAllowed();director?.touch();
   e.preventDefault();
   if(ignition.begin(e,faceTarget,allowFace,performance.now())){try{canvas.setPointerCapture(e.pointerId);}catch{}return;}
@@ -152,10 +154,12 @@ canvas.addEventListener('pointerdown', (e) => {
   firstTouch();
 });
 canvas.addEventListener('pointermove', (e) => {
+  if(ant.state.explore){if(orbitGestures.move(e.pointerId,e.clientX,e.clientY,W,H))e.preventDefault();return;}
   if(ignition.move(e)){e.preventDefault();return;}
   for (const t of thumbs) { if (t.id !== e.pointerId) continue; e.preventDefault(); t.px=e.clientX; t.y = e.clientY; t.u = clamp((t.ay - t.y) / travel(), -1, 1); }
 });
 const lift = (e) => {
+ if(ant.state.explore||orbitGestures.up(e.pointerId)){orbitGestures.up(e.pointerId);return;}
  if(ignition.finish(e,performance.now(),faceAllowed(),()=>requestLaunch('face-value')))return;
  const t=thumbs.find(t=>t.active&&t.id===e.pointerId);if(!t)return;
  if(e.type==='pointerup'&&Number.isFinite(e.clientX)&&Number.isFinite(e.clientY)){t.px=e.clientX;t.y=e.clientY;}
@@ -167,11 +171,13 @@ const lift = (e) => {
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, lift);
 document.addEventListener('touchmove', (e) => { if (!e.target.closest('.sheet, #launchSelection .ls-scroll')) e.preventDefault(); }, { passive: false });
 document.addEventListener('gesturestart', (e) => e.preventDefault());
+canvas.addEventListener('wheel',e=>{if(ant.state.explore){e.preventDefault();ant.zoomBy(Math.exp(-e.deltaY*.002),e.clientX/W,e.clientY/H);}},{passive:false});
+canvas.addEventListener('contextmenu',e=>{if(ant.state.explore)e.preventDefault();});
 addEventListener('keydown', (e) => { if (e.target.closest && e.target.closest('input')) return; if(scoreGate||launchSelectionActive)return; keys[e.code] = true; if (['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(e.code)) { director?.touch(); e.preventDefault(); firstTouch(); } });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 addEventListener('blur', () => {magnet.cancel('blur');padInput.reset();interruptRelease('blur'); for (const k in keys) keys[k] = false; for (const t of thumbs) { t.id = null; t.active = false; } });
 function readInput() {
-  if (screen !== 'ride') return [{ engaged: false, u: 0 }, { engaged: false, u: 0 }];
+  if (screen !== 'ride'||ant.state.explore) return [{ engaged: false, u: 0 }, { engaged: false, u: 0 }];
   const kn = (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0), kt = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
   const n = thumbs[0], t = thumbs[1],pn=kn||padState.nose,pt=kt||padState.tail;
   return [{ engaged: n.active || !!pn, u: n.active ? n.u : pn }, { engaged: t.active || !!pt, u: -(t.active ? t.u : pt) }];
@@ -183,7 +189,7 @@ const env = () => ({ VHF: globalThis.BodyVHF, Marrow: globalThis.BodyMarrow, Mar
 let schoolReport=null;
 let qualification = null, renderer, rider, rig, continuity, cutaway = 0, rigCut = false, T = null, wedge = createWedgeWatch(), loadedBones = null, spawns = [], spawn = null, presetName = '';
 function faceAllowed(){return faceEnabled&&!!rider&&screen==='ride'&&!director?.active&&!introLoading&&!scoreGate&&!thumbs.some(t=>t.active)&&!recoil.pending&&canRelease();}
-function canRelease(){return magnet.state.state!=='locking'&&!!rider&&!rider.airborne&&screen==='ride'&&resonanceEnabled&&rider.m.overdrive.enabled&&!rider.m.overdrive.boost&&rider.m.overdrive.stored>=MIN_CHARGE&&rider.speed()<8;}
+function canRelease(){return !ant.state.explore&&magnet.state.state!=='locking'&&!!rider&&!rider.airborne&&screen==='ride'&&resonanceEnabled&&rider.m.overdrive.enabled&&!rider.m.overdrive.boost&&rider.m.overdrive.stored>=MIN_CHARGE&&rider.speed()<8;}
 function requestLaunch(source,profile){
  if(!canRelease()||!rider.launch(profile))return false;
  cancelRecoil(recoil);
@@ -218,7 +224,7 @@ function currentTargets(){
  return neighbors(T,rider);
 }
 function queueJump(source){
- if(!rider||screen!=='ride'||director?.active||rider.airborne||introLoading||scoreGate||launchSelectionActive)return;
+ if(!rider||screen!=='ride'||ant.state.explore||director?.active||rider.airborne||introLoading||scoreGate||launchSelectionActive)return;
  if(magnet.state.state==='locking'){magnet.cancel();flash('MAGNET RELEASED');return;}
  if(rider.m.overdrive.boost){rider.cancelDischarge();clearResonance();}
  currentTargets();cancelRecoil(recoil);clearResonance();
@@ -323,7 +329,7 @@ function syncWhere() {
 }
 
 function reset() {
-  ant.reset();antPath=[];airCamera.reset();field.reset();magnet.cancel('reset');selectedTarget=null;selectedFrom=null;padInput.reset();landingFx=null;
+  ant.reset();orbitGestures.clear();antPath=[];airCamera.reset();field.reset();magnet.cancel('reset');selectedTarget=null;selectedFrom=null;padInput.reset();landingFx=null;
   if(arrivalTrails){arrivalTrails.forEach(x=>x.clear());arrivalTrails=null;}
   clearResonance();
   rider = createRide(T,spawn,{enabled:resonanceEnabled});
@@ -521,14 +527,14 @@ function frame(now) {
   if (screen === 'imprint') { imprint.frame(real); requestAnimationFrame(frame); return; }
   if(director&&!director.active&&document.body.classList.contains('overture'))clearIntro();
   const watching=director&&(director.mode==='overture'||director.mode==='invitation');
-  if(screen==='ride'&&!watching&&magnet.state.state!=='locking')acc+=real;
+  if(screen==='ride'&&!watching&&!ant.state.explore&&magnet.state.state!=='locking')acc+=real;
   else acc=0;
   if(arrivalTrails&&!watching){arrivalAge+=real;if(arrivalAge>=12){arrivalTrails.forEach(x=>x.clear());arrivalTrails=null;}}
   try{padState=padInput.read(navigator.getGamepads?.()||[]);}catch{padState={connected:false,nose:0,tail:0,jump:false};}
   if(padState.jump)queueJump('R1');
   if(magnet.state.state==='locking')acc=0;
   const inp = readInput();
-  if(autoRelease()&&screen==='ride'){
+  if(autoRelease()&&screen==='ride'&&!ant.state.explore){
     const e=updateRecoil(recoil,thumbs,Math.min(W,H),canRelease(),now);
     if(e?.type==='engage')recorder.event('recoil-engage',{depth:e.depth,stored:rider.m.overdrive.stored});
   }
@@ -547,7 +553,7 @@ function frame(now) {
     sessionTime += STEP; { const f0 = performance.now(); feedDrawing(); trailFeed += performance.now() - f0; }
     acc -= STEP; n++;
   }
-  if(screen==='ride'&&!watching&&magnet.state.state==='locking'){
+  if(screen==='ride'&&!watching&&!ant.state.explore&&magnet.state.state==='locking'){
     if(now-lockStarted>9000){magnet.cancel('SEARCH LIMIT · MOVE A LITTLE');flash('MOVE A LITTLE · TRY AGAIN');}
     else {const result=magnet.step(T,rider);if(result?.ok)beginMagneticFlight(result);else if(magnet.state.state==='unavailable')flash(magnet.state.why+' · MOVE A LITTLE');}
   }
@@ -556,7 +562,7 @@ function frame(now) {
   const cost = performance.now() - t0;
   physMs = physMs * 0.9 + cost * 0.1;
   if (!rider.m.v.every(Number.isFinite)) { recorder.end(rider, 'reset'); reset(); }
-  if (ghost && ghost.playing && screen === 'ride') { ghost.t = Math.min(ghost.duration, ghost.t + real); if (ghost.t >= ghost.duration) ghost.playing = false; $('ghostScrub').value = String(Math.round((ghost.t / Math.max(ghost.duration, 1e-9)) * 1000)); $('ghostPlay').textContent = ghost.playing ? '❚❚' : '▶'; }
+  if (ghost && ghost.playing && screen === 'ride'&&!ant.state.explore) { ghost.t = Math.min(ghost.duration, ghost.t + real); if (ghost.t >= ghost.duration) ghost.playing = false; $('ghostScrub').value = String(Math.round((ghost.t / Math.max(ghost.duration, 1e-9)) * 1000)); $('ghostPlay').textContent = ghost.playing ? '❚❚' : '▶'; }
   const c0 = performance.now();
   cam.width = W; cam.height = H;
   camInput.steering = inp[0].engaged || inp[1].engaged;
@@ -570,15 +576,15 @@ function frame(now) {
   cutaway = continuity.blocked ? Math.min(1, cutaway + real / open) : Math.max(0, cutaway - real / close);
   rigCut = !!(cut && cut.safetyCut);
   if (swing && swing.started) recorder.event('camera-swing', { deg: +(swing.started * 180 / Math.PI).toFixed(1), mode: CAMERAS[cameraIndex].label });
-  if (screen === 'ride') {   // read-only: notices a wedged board from the rider's own counters
+  if (screen === 'ride'&&!ant.state.explore) {   // read-only: notices a wedged board from the rider's own counters
     const w = wedge.update(rider.stats, shot.p, inp[0].engaged || inp[1].engaged, real);
     if (w && w.wedged) { document.body.classList.add('wedged'); recorder.event('wedged', { after: +w.after.toFixed(2), territory: T.id, scale: T.scale }); }
     if (w && w.cleared) document.body.classList.remove('wedged');
   }
   if (H > W) cam.anchorY -= ghost ? 0.035 : PORTRAIT_LIFT;   // the ghost bar takes the upper band in portrait
   const camMs = performance.now() - c0;
-  recorder.frame(realMs, cost, n, capped);
-  if(resonanceEnabled&&screen==='ride')advanceResonance(resonance,rider.m,thumbs,recoil,releaseSnapshot,real);
+  if(!ant.state.explore)recorder.frame(realMs, cost, n, capped);
+  if(resonanceEnabled&&screen==='ride'&&!ant.state.explore)advanceResonance(resonance,rider.m,thumbs,recoil,releaseSnapshot,real);
   // Keep the original rig and continuity camera private; DIRECTOR supplies a
   // presentation camera only. Restore before diagnostics and next rig update.
   const liveCam=director?.active?copyCamera(cam):null;
@@ -596,7 +602,7 @@ function frame(now) {
   revealMix+=(Number(spectralReveal&&screen==='ride'&&!director?.active)-revealMix)*(1-Math.exp(-Math.min(real,.1)*5));
   const baselineCam=copyCamera(cam);
   if(!director?.active&&Number.isFinite(cam.zoom))cam.zoom*=1-.42*revealMix;
-  if(airCamEnabled&&!director?.active&&screen==='ride')Object.assign(cam,airCamera.frame(cam,real,T.world,shot.p,[bd.gimbal,...bd.decks.flatMap(d=>[d.hinge,d.pod])]));
+  if(airCamEnabled&&!director?.active&&screen==='ride')Object.assign(cam,airCamera.frame(cam,ant.state.explore?0:real,T.world,shot.p,[bd.gimbal,...bd.decks.flatMap(d=>[d.hinge,d.pod])]));
   if(!director?.active&&screen==='ride')Object.assign(cam,ant.frame(cam,T,rider.board().gimbal,real,{airborne:rider.airborne,path:antPath}));
   const d0 = performance.now(); draw(now); const drawMs = performance.now() - d0;
   if(liveCam&&!arrivalChanged)Object.assign(cam,liveCam);
@@ -605,7 +611,7 @@ function frame(now) {
   // Sustained-performance probes: the CPU metronome every few seconds (device speed, independent of the app).
   let metro = NaN;
   if (now - metroAt > METRONOME_EVERY * 1000) { metroAt = now; metro = metronome(); }
-  if (screen === 'ride') recorder.camera({ frameMs: realMs, shot: shotMode, camMode: cameraIndex, cam, last: continuity.last, rigCut, cutaway, W, H,
+  if (screen === 'ride'&&!ant.state.explore) recorder.camera({ frameMs: realMs, shot: shotMode, camMode: cameraIndex, cam, last: continuity.last, rigCut, cutaway, W, H,
     points: [bd.gimbal, ...bd.decks.flatMap((d) => [d.hinge, d.pod])],   // diagnostics: what was presented, as presented
     resonance:aligned&&resonanceEnabled?{arm:phaseArm,phase:resonance.phase,receptive:resonance.receptive,returning:resonance.returning,connected:resonance.connected,opening:resonance.opening,catchAge:resonance.catchAge,releaseAge:resonance.release?.age,mask:(thumbs[0].active?1:0)|(thumbs[1].active?2:0),launches:rider.m.overdrive.launches,boost:rider.m.overdrive.boost,output:rider.m.overdrive.output,remaining:rider.m.overdrive.remaining,stored:rider.m.overdrive.stored,delivered:rider.m.overdrive.delivered,contactStops:rider.m.overdrive.contactStops||0,speed:rider.speed(),forward:rider.forwardSpeed(),label:$('chargeBtn').textContent}:null,
     perf: { physMs: cost - trailFeed, trailFeedMs: trailFeed, steps: n, camMs, trailItemsMs, drawMs: drawMs - trailItemsMs, hudMs,
@@ -717,6 +723,7 @@ function drawThumbs() {
   og.setTransform(dpr, 0, 0, dpr, 0, 0); og.clearRect(0, 0, W, H);
   if (screen !== 'ride') return;
   if(ant.state.active){const b=rider.board();drawAntMarker(og,ant.marker(cam,b.gimbal,b.heading));}
+  if(ant.state.explore)return;
   if(faceHalo&&faceVisual){const {x,y,radius}=faceHalo,r=Math.max(14,Math.min(90,radius*2.9));const g=og.createRadialGradient(x,y,Math.max(1,radius*.35),x,y,r);g.addColorStop(0,'rgba(255,172,75,'+faceVisual.halo+')');g.addColorStop(1,'rgba(255,96,12,0)');og.fillStyle=g;og.fillRect(x-r,y-r,2*r,2*r);}
   if(directorFrame?.invite&&!thumbs.some(t=>t.active)){drawInvitation(og,W,H,thumbs);return;}
   if(directorFrame?.actor){
@@ -777,9 +784,9 @@ function hud(now) {
   $('chargeBtn').dataset.phase=ignitionMode==='manual'?(canRelease()?'full':od.boost?'glide':''):regulated&&resonanceEnabled?resonance.phase:'';
   $('chargeBtn').disabled=!canRelease();
   const tb=$('transferBtn'),ms=magnet.state,pending=ms.state==='locking',targets=currentTargets();
-  tb.dataset.state=rider.airborne?'air':pending?'queued':targets.length?'ready':'idle';tb.disabled=!!rider.airborne;tb.setAttribute('aria-pressed',String(pending));
+  tb.dataset.state=rider.airborne?'air':pending?'queued':targets.length?'ready':'idle';tb.disabled=!!rider.airborne||ant.state.explore;tb.setAttribute('aria-pressed',String(pending));
   $('jumpStatus').textContent=rider.airborne?'AIRBORNE':pending?'LOCKING · TAP TO CANCEL':ms.state==='unavailable'?'MOVE A LITTLE · RETRY':'TAP TO TRANSFER';
-  $('magnetTarget').textContent=rider.airborne?shortBone(rider.transferState.to):selectedTarget?'TO '+shortBone(selectedTarget):targets.length?'AUTO · '+targets.length+' NEARBY':'NO CONTACT';$('magnetTarget').disabled=pending||rider.airborne||!targets.length;
+  $('magnetTarget').textContent=rider.airborne?shortBone(rider.transferState.to):selectedTarget?'TO '+shortBone(selectedTarget):targets.length?'AUTO · '+targets.length+' NEARBY':'NO CONTACT';$('magnetTarget').disabled=ant.state.explore||pending||rider.airborne||!targets.length;
   $('tLink').innerHTML = `${resonanceEnabled?Math.round(od.stored):le.toFixed(1)}<em>J</em>`; $('tLinkBar').style.width = `${clamp(resonanceEnabled?od.stored/CAPACITY:le/14,0,1)*100}%`;
   $('contact').classList.toggle('on', now < flashUntil + 400);
   syncAnt();
@@ -793,7 +800,7 @@ function hud(now) {
 let workspaceFadeTimer=0;
 function go(next) {
   if (next === screen || imprint?.restoring) return;
-  ant.setHeld(false);magnet.cancel('navigation');selectedTarget=null;selectedFrom=null;
+  setExplore(false);ant.setHeld(false);magnet.cancel('navigation');selectedTarget=null;selectedFrom=null;
   if(next==='imprint'||screen==='imprint'){document.body.classList.remove('workspace-shift');requestAnimationFrame(()=>{document.body.classList.add('workspace-shift');clearTimeout(workspaceFadeTimer);workspaceFadeTimer=setTimeout(()=>document.body.classList.remove('workspace-shift'),260);});}
   if(director?.active){director.close?.();director=null;clearDemo();clearIntro();}
   if (screen === 'ride' && next !== 'ride') { interruptRelease('navigation'); for (const t of thumbs) { t.id = null; t.active = false; } }
@@ -986,18 +993,26 @@ applyShot();
 // A short tap latches ANT; holding peeks without changing the latch.
 const antButton=$('antBtn');let antTimer=null,antPress=null,antPeek=false;
 function syncAnt(){
- const state=ant.state;antButton.setAttribute('aria-pressed',String(state.manual));antButton.classList.toggle('on',state.manual||state.held||(state.auto&&state.flight));
+ const state=ant.state;
+ const dock=$('orbitDock');dock.hidden=!state.manual||screen!=='ride';document.body.classList.toggle('orbit-explore',state.explore&&screen==='ride');
+ $('orbitMode').textContent=state.explore?'RESUME RIDE':'EXPLORE';$('orbitMode').setAttribute('aria-pressed',String(state.explore));$('orbitTools').hidden=!state.explore;$('orbitZoom').textContent=state.zoom.toFixed(1)+'×';antButton.setAttribute('aria-pressed',String(state.manual));antButton.classList.toggle('on',state.manual||state.held||(state.auto&&state.flight));
  const auto=$('antAuto');if(auto){auto.textContent='ANT FLIGHT · '+(state.auto?'ON':'OFF');auto.setAttribute('aria-pressed',String(state.auto));}
 }
-function toggleAnt(){if(screen!=='ride'||!rider)return;ant.toggle();syncAnt();recorder.event('ant-view',{enabled:ant.state.manual});}
+function setExplore(v){if(v&&(!rider||screen!=='ride'||director?.active||!ant.state.manual))return;const before=ant.state.explore;if(before===!!v)return;orbitGestures.clear();acc=0;last=performance.now();for(const k in keys)keys[k]=false;for(const t of thumbs){t.id=null;t.active=false;t.u=0;t.fade=0;}ignition.reset();clearResonance();if(v&&magnet.state.state==='locking')magnet.cancel('explore');ant.setExplore(v);syncAnt();if(rider)recorder.event('orbit-mode',{explore:!!v});}
+function toggleAnt(){if(screen!=='ride'||!rider)return;if(ant.state.explore)setExplore(false);ant.toggle();syncAnt();recorder.event('ant-view',{enabled:ant.state.manual});}
+$('orbitMode').onclick=()=>setExplore(!ant.state.explore);
+$('orbitFind').onclick=()=>{if(rider)ant.find(rider.board().gimbal);};
+$('orbitFit').onclick=()=>ant.fit();
+$('orbitIn').onclick=()=>ant.zoomBy(1.3);
+$('orbitOut').onclick=()=>ant.zoomBy(1/1.3);
 function stopAntPress(cancel=false){if(antTimer!==null)clearTimeout(antTimer);antTimer=null;const tap=antPress!==null&&!antPeek&&!cancel;antPress=null;antPeek=false;ant.setHeld(false);if(tap)toggleAnt();syncAnt();}
 ant.setAuto(store('continuum004.antAuto')==='1');
 antButton.addEventListener('pointerdown',e=>{if(e.button!==0||antPress!==null||screen!=='ride'||!rider)return;e.preventDefault();antPress=e.pointerId;antPeek=false;try{antButton.setPointerCapture(e.pointerId);}catch{}antTimer=setTimeout(()=>{if(antPress!==null){antPeek=true;ant.setHeld(true);syncAnt();}},180);});
 antButton.addEventListener('pointerup',e=>{if(e.pointerId===antPress)stopAntPress();});
 for(const type of ['pointercancel','lostpointercapture'])antButton.addEventListener(type,e=>{if(e.pointerId===antPress)stopAntPress(true);});
 antButton.addEventListener('click',e=>{if(e.detail===0)toggleAnt();});
-addEventListener('blur',()=>stopAntPress(true));
-document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAntPress(true);});
+addEventListener('blur',()=>{stopAntPress(true);orbitGestures.clear();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){stopAntPress(true);orbitGestures.clear();}});
 addEventListener('keydown',e=>{if(e.code==='KeyV'&&!e.repeat&&!e.target.closest?.('input,textarea,button,select')){e.preventDefault();toggleAnt();}});
 syncAnt();
 $('camBtn').onclick = () => { cameraIndex = (cameraIndex + 1) % CAMERAS.length; applyCamera(); recorder.event('camera', { mode: CAMERAS[cameraIndex].label }); };
