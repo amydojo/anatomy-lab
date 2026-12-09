@@ -1,0 +1,93 @@
+// CONTINUUM 004 / ANT — camera-only view of the actual shared anatomical territory.
+import {copyCamera,blendCamera,eyeOf} from './director.mjs';
+import {project} from './continuity.mjs';
+const add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),mul=(a,s)=>a.map(v=>v*s);
+const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const len=a=>Math.hypot(...a),unit=(a,f=[0,0,1])=>len(a)>1e-8?mul(a,1/len(a)):f.slice(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const finite3=v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite);
+const smooth=t=>t*t*t*(10+t*(-15+6*t));
+export function extent(T){
+ const parts=T.bones?.length?T.bones:T.parts,scale=T.scale;
+ if(!parts?.length||!Number.isFinite(scale)||scale<=0)return null;
+ const lo=[0,1,2].map(k=>Math.min(...parts.map(p=>p.min[k]*scale))),hi=[0,1,2].map(k=>Math.max(...parts.map(p=>p.max[k]*scale)));
+ if(!finite3(lo)||!finite3(hi)||lo.some((v,i)=>v>hi[i]))return null;
+ const center=mul(add(lo,hi),.5),radius=Math.max(.05,len(sub(hi,lo))*.5),corners=[];
+ for(const x of [lo[0],hi[0]])for(const y of [lo[1],hi[1]])for(const z of [lo[2],hi[2]])corners.push([x,y,z]);
+ return {center,radius,corners};
+}
+function sight(world,cam,p){
+ if(!world?.ray)return true;
+ const d=sub(p,eyeOf(cam)),l=len(d);
+ return l<=.006||!world.ray(eyeOf(cam),mul(d,1/l),l-.006);
+}
+export function fitOverview(live,region,back,extra=[]){
+ const center=region.center,right=unit(cross([0,1,0],back),[1,0,0]),up=unit(cross(back,right),[0,1,0]);
+ back=unit(back);const width=Math.max(1,live.width),height=Math.max(1,live.height),portrait=height>width;
+ const anchorX=.5,anchorY=portrait?.53:.49,limits=portrait?{x:.43,y:.265}:{x:.40,y:.32};
+ const marks=[...region.corners,...extra.filter(finite3)],D=Math.max(region.radius*4.5,...marks.map(p=>dot(sub(p,center),back)+region.radius*1.5));
+ const m=Math.min(width/3.25,height/live.frameSpan);
+ let zoom=Infinity;
+ for(const p of marks){
+  const d=sub(p,center),perspective=D/(D-dot(d,back)),x=Math.abs(dot(d,right))*perspective*m,y=Math.abs(dot(d,up))*perspective*m;
+  if(x>1e-9)zoom=Math.min(zoom,limits.x*width/x);
+  if(y>1e-9)zoom=Math.min(zoom,limits.y*height/y);
+ }
+ return {...copyCamera(live),target:{x:center[0],y:center[1],z:center[2]},marrowBasis:[...right,...up,...back],marrowDistance:D,zoom:Math.max(1e-5,Math.min(zoom,live.zoom)),anchorX,anchorY};
+}
+export function chooseOverview(live,region,world,p){
+ const original=live.marrowBasis.slice(6,9),rad=unit([original[0],0,original[2]],[0,0,1]);
+ let best=null;
+ for(const a of [0,Math.PI/4,-Math.PI/4,Math.PI/2,-Math.PI/2,Math.PI]){
+  const horizontal=[rad[0]*Math.cos(a)+rad[2]*Math.sin(a),0,rad[2]*Math.cos(a)-rad[0]*Math.sin(a)];
+  for(const rise of [.42,.85]){
+   const back=unit(add(horizontal,[0,rise,0])),view=fitOverview(live,region,back,[p]),visible=sight(world,view,p);
+   const score=(visible?3:0)+dot(back,original)*.75+.08*view.zoom;
+   if(!best||score>best.score)best={back,score};
+  }
+ }
+ return best.back;
+}
+export function createAntCamera(){
+ let amount=0,back=null,region=null,territory=null,manual=false,held=false,auto=false,flight=false,blocked=false,presented=null;
+ const api={
+  toggle(){manual=!manual;return manual;},
+  setHeld(v){held=!!v;},
+  setAuto(v){auto=!!v;},
+  reset(){amount=0;back=region=territory=presented=null;held=flight=blocked=false;},
+  frame(live,T,p,dt,{airborne=false,path=[]}={}){
+   flight=!!airborne;
+   const wanted=manual||held||(auto&&flight);
+   if(territory!==T){territory=T;region=extent(T);back=null;amount=0;presented=null;}
+   if(!region||!finite3(p))return copyCamera(live);
+   if(wanted&&!back)back=chooseOverview(live,region,T.world,p);
+   const step=clamp(dt,0,.05)/(wanted?.68:.54);
+   amount=clamp(amount+(wanted?step:-step),0,1);
+   if(!back||amount===0){back=null;blocked=false;presented=copyCamera(live);return presented;}
+   const overview=fitOverview(live,region,back,[p,...(flight?path:[])]);
+   presented=blendCamera(live,overview,smooth(amount));
+   blocked=!sight(T.world,presented,p);
+   return presented;
+  },
+  marker(cam,p,heading,footprint=.0742){
+   if(amount<.15)return null;
+   const [x,y,depth]=project(cam,p,cam.width,cam.height);
+   if(depth<=.004||!Number.isFinite(x)||!Number.isFinite(y)||x<0||x>1||y<0||y>1)return null;
+   const h=project(cam,add(p,mul(heading,footprint*.5)),cam.width,cam.height);
+   const dx=(h[0]-x)*cam.width,dy=(h[1]-y)*cam.height;
+   const pixels=Math.min(cam.width/3.25,cam.height/cam.frameSpan)*cam.zoom*cam.marrowDistance/depth*footprint;
+   return {x:x*cam.width,y:y*cam.height,angle:Math.atan2(dy,dx),pixels,occluded:blocked,alpha:smooth(clamp((amount-.15)/.55,0,1))};
+  },
+  get state(){return {manual,held,auto,flight,amount,blocked,active:amount>0};}
+ };
+ return api;
+}
+// Small, honest location cue: the real model stays its original size. If hidden,
+// use an open dashed ring rather than drawing a fake foreground vehicle.
+export function drawAntMarker(g,m){
+ if(!m||m.alpha<=0||(!m.occluded&&m.pixels>=18))return;
+ const r=clamp(m.pixels*.65+5,7,13);
+ g.save();g.globalAlpha=m.alpha*(m.occluded?.73:.9);g.lineWidth=1.2;g.strokeStyle='#e7d4ff';g.shadowColor='#b38aff';g.shadowBlur=6;
+ if(m.occluded)g.setLineDash([2,3]);g.beginPath();g.arc(m.x,m.y,r,0,2*Math.PI);g.stroke();g.setLineDash([]);
+ if(!m.occluded){g.beginPath();g.moveTo(m.x+Math.cos(m.angle)*(r+2),m.y+Math.sin(m.angle)*(r+2));g.lineTo(m.x+Math.cos(m.angle)*(r+6),m.y+Math.sin(m.angle)*(r+6));g.stroke();}
+ g.restore();
+}
