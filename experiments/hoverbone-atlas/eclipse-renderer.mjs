@@ -96,6 +96,7 @@ uniform highp vec4 uTrailShape;
 uniform highp vec4 uTrailExpression;
 out highp vec3 vTrailWorld; out highp vec2 vTrailData; out highp float vTrailTime;
 uniform vec2 uViewport; uniform float uAnchorX, uAnchorY, uZoom, uFrameSpan, uDistance;
+uniform vec2 uClipRange;
 uniform mat3 uBasis; uniform vec3 uTarget; uniform mat4 uModel;
 out vec3 vViewNormal; out highp vec3 vView; out highp vec2 vUV;
 out highp vec3 vPorcelainLocal; out highp vec3 vPorcelainNormal;
@@ -118,7 +119,7 @@ void main(){
   vec3 p = wp.xyz - uTarget;
   float x = dot(p, uBasis[0]), y = dot(p, uBasis[1]), z2 = dot(p, uBasis[2]);
   float scale = min(uViewport.x / 3.25, uViewport.y / uFrameSpan) * uZoom;
-  float D = uDistance, depth = D - z2, near = .004, far = 20.;
+  float D = uDistance, depth = D - z2, near = uClipRange.x, far = uClipRange.y;
   float w = depth / D;
   float clipZ = ((far + near) / (far - near) * depth - 2. * far * near / (far - near)) / D;
   gl_Position = vec4(x * scale / (uViewport.x * .5) + (uAnchorX - .5) * 2. * w, y * scale / (uViewport.y * .5) - (uAnchorY - .5) * 2. * w, clipZ, w);
@@ -495,7 +496,7 @@ export function createRenderer(canvas, { profileGpu = false } = {}) {
   gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(prog));
   const U = {};
-  for (const n of ['uCircuitScale', 'uPorcelain', 'uViewport', 'uAnchorX', 'uAnchorY', 'uZoom', 'uFrameSpan', 'uDistance', 'uBasis', 'uTarget', 'uModel', 'uMode', 'uColor', 'uAlpha', 'uBase', 'uORM', 'uNormalMap', 'uEmission', 'uBaseFactor', 'uEmissionFactor', 'uFactors', 'uUp', 'uFog', 'uChroma', 'uPigment', 'uAtmosphere', 'uAccent', 'uCut', 'uCutPass', 'uLightMix','uRideLight','uCinemaGrade','uIgnition','uLampPos[0]','uLampTarget[0]','uShadowBody[0]','uFixedKey','uTrailShape','uTrailLook','uTrailExpression']) U[n] = gl.getUniformLocation(prog, n);
+  for (const n of ['uCircuitScale', 'uPorcelain', 'uViewport', 'uAnchorX', 'uAnchorY', 'uZoom', 'uFrameSpan', 'uDistance', 'uClipRange', 'uBasis', 'uTarget', 'uModel', 'uMode', 'uColor', 'uAlpha', 'uBase', 'uORM', 'uNormalMap', 'uEmission', 'uBaseFactor', 'uEmissionFactor', 'uFactors', 'uUp', 'uFog', 'uChroma', 'uPigment', 'uAtmosphere', 'uAccent', 'uCut', 'uCutPass', 'uLightMix','uRideLight','uCinemaGrade','uIgnition','uLampPos[0]','uLampTarget[0]','uShadowBody[0]','uFixedKey','uTrailShape','uTrailLook','uTrailExpression']) U[n] = gl.getUniformLocation(prog, n);
 
   function mesh(positions, normals, indices, uv = null) {
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
@@ -588,7 +589,7 @@ export function createRenderer(canvas, { profileGpu = false } = {}) {
     setAfterburn(rig, materials) { afterburn.length = 0; for (const m of rig) afterburn.push({ name: m.name, ...soup(m.parts) }); this.materials = materials; },
     setGlow(p, n) { glow.set(p, n); },
     setMetal(p, n) { metal.set(p, n); },
-    frame(cam, view, { models, afterburnPose = null, ghostPose = null, ghostAlpha = 0.55, tension = 0, glowColorRuns = [], trails = [], boneModel = IDENT, boneAlpha = 1, background = [.055, .06, .07], fog = 1, cut = null, typography = null, worldTypography = null, lighting = null, ignition = null, trailStyle = getTrailStyle(), trailExpression = getTrailExpression(), studioBackground = false } = {}) {
+    frame(cam, view, { models, afterburnPose = null, ghostPose = null, ghostAlpha = 0.55, tension = 0, glowColorRuns = [], trails = [], boneModel = IDENT, boneAlpha = 1, background = [.055, .06, .07], fog = 1, cut = null, typography = null, worldTypography = null, lighting = null, ignition = null, trailStyle = getTrailStyle(), trailExpression = getTrailExpression(), studioBackground = false, clipRange = null } = {}) {
       const dpr = view.pixelRatio ?? Math.min(window.devicePixelRatio || 1, 2);
       const W = Math.round(view.width * dpr), H = Math.round(view.height * dpr);
       if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
@@ -602,6 +603,8 @@ export function createRenderer(canvas, { profileGpu = false } = {}) {
       gl.useProgram(prog);
       gl.uniform1f(U.uPorcelain,porcelainEnabled); gl.uniform1f(U.uCircuitScale,.0742*Math.max(Math.abs(boneModel[0]),.0001));
       gl.uniform1f(U.uFog, fog);
+      const near=Number.isFinite(clipRange?.near)?Math.max(.004,clipRange.near):.004,far=Number.isFinite(clipRange?.far)?Math.max(20,near+.01,clipRange.far):20;
+      gl.uniform2f(U.uClipRange,near,far);
       gl.uniform1f(U.uChroma,colored?1:0);gl.uniform3fv(U.uPigment,pigment);gl.uniform3fv(U.uAtmosphere,ambient);gl.uniform3fv(U.uAccent,accent);
       gl.uniform1f(U.uLightMix,lighting?.mix||0);gl.uniform1f(U.uRideLight,lighting?.ride||0);gl.uniform4fv(U.uCinemaGrade,lighting?.grade||[0,0,0,0]);
       if(lighting){gl.uniform4fv(U['uLampPos[0]'],lighting.pos);gl.uniform4fv(U['uLampTarget[0]'],lighting.target);gl.uniform4fv(U['uShadowBody[0]'],lighting.shadow);gl.uniform3fv(U.uFixedKey,lighting.key);}
