@@ -1,0 +1,13 @@
+# SPECIMEN 026 / acquisition and preflight
+
+Received original Sketchfab GLB from user. Embedded attribution: Melbourne Dental School, Left maxillary first permanent molar (FDI 26), CC BY 4.0. Original retained unchanged. 81,658,596 bytes; 33 chunks; 2,554,761 triangles; 2,124,316 chunk vertices; 1,282,050 vertices after exact coordinate weld. Crown faces raw +Z. Physical units are not verified. Normalize by provisional crown x-span (460 raw units, z >=500), rotate raw +Z to +Y and +Y to -Z.
+
+Source topology: 3,078 connected components, 1,121 boundary edges, 1,180 nonmanifold edges. Topology-preserving reduction stalled at 1,558,747 faces. Dominant component: 2,448,587 faces, 872 boundary edges, 761 nonmanifold edges. All excluded components retained in original. VTK quadric decimation of dominant component generated the local hero and mobile candidates; not the earlier Blender script.
+
+Hero: 199,999 triangles, 99,278 vertices, 714 boundary edges, 913 nonmanifold edges, 3 components, SHA256 484d8b5faff9548c9fcea1c67951cfed1ef70a25f7a680ca8130a7e2d0ffb3fa. Sampled source-to-hero surface distance p95 0.001383 crown widths, max 0.008115; reverse p95 0.000789, max 0.002018. Visual render shows distinct cusps, branching central fissures and root structures, with rough scan areas.
+
+Mobile candidate: 99,998 triangles, 49,413 vertices, 667 boundary edges, 804 nonmanifold edges, 4 components, SHA256 60c8c1f04d5da5d7a2949fbcc0dcf312e73fc53e9cdab389da02f42a12740db5. Derived from hero. Both GLBs and full manifest exist as conversation artifacts, not yet in Git.
+
+Geometric proxy: top-down 16-ray footprint ring, 548 candidate crown centers, crown cutoff 0.218 normalized Y. Complete ray support: MACRO (4 board lengths across crown) 288/548 = 52.6%; PARK (8) 405/548 = 73.9%; MONUMENT (16) 475/548 = 86.7%. This is not contact continuity or a rider trial. Start MONUMENT for the first actual ride after mesh repair, then PARK, then MACRO.
+
+Collision admission REJECTED pending topology repair, bidirectional fidelity evaluation on repaired mesh, winding and swept-contact tests. No gameplay integration, deployment, production mutation, or native riding qualification. Next step: construct a controlled manifold exterior collision derivative with explicit geometric error limits, retaining the source-derived render mesh and unchanged RIDER 002 plant. Do not silently fill anatomical gaps or smooth fissures.
