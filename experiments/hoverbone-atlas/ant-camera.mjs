@@ -58,29 +58,29 @@ export function chooseOverview(live,region,world,p){
  return best.back;
 }
 export function createAntCamera(){
- let amount=0,back=null,region=null,territory=null,manual=false,held=false,auto=false,flight=false,blocked=false,presented=null,overview=null,explore=false,zoom=1,offset=[0,0];
+ let amount=0,back=null,region=null,territory=null,manual=false,held=false,auto=false,flight=false,blocked=false,presented=null,overview=null,baseView=null,explore=false,zoom=1,offset=[0,0];
  const fit=()=>{zoom=1;offset=[0,0];};
  const api={
   toggle(){manual=!manual;if(!manual)explore=false;return manual;},
   setExplore(v){explore=!!v;if(explore)manual=true;return explore;},
   orbit(yaw,pitch){if(!explore||!back||![yaw,pitch].every(Number.isFinite))return;const a=Math.atan2(back[0],back[2])+yaw,b=clamp(Math.asin(clamp(back[1],-1,1))+pitch,-1.45,1.45);back=[Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)];},
   pan(dx,dy){if(explore&&[dx,dy].every(Number.isFinite))offset=[clamp(offset[0]+dx,-24,24),clamp(offset[1]+dy,-24,24)];},
-  zoomBy(f,x=.5,y=.5){if(!explore||!Number.isFinite(f)||f<=0)return;const next=clamp(zoom*f,.55,12),ratio=next/zoom;const ax=overview?.anchorX??.5,ay=overview?.anchorY??.5;offset=[clamp(offset[0]+(ax-x)*(ratio-1),-24,24),clamp(offset[1]+(ay-y)*(ratio-1),-24,24)];zoom=next;},
+  zoomBy(f,x=.5,y=.5){if(!explore||!Number.isFinite(f)||f<=0)return;const next=clamp(zoom*f,.55,12),ratio=next/zoom;const ax=(baseView?.anchorX??.5)+offset[0],ay=(baseView?.anchorY??.5)+offset[1];offset=[clamp(offset[0]+(ax-x)*(ratio-1),-24,24),clamp(offset[1]+(ay-y)*(ratio-1),-24,24)];zoom=next;},
   fit(){fit();},
-  find(p){if(!overview||!finite3(p))return false;const [x,y,d]=project(overview,p,overview.width,overview.height);if(d<=.004||![x,y].every(Number.isFinite))return false;offset=[clamp(offset[0]+.5-x,-24,24),clamp(offset[1]+(overview.height>overview.width?.53:.49)-y,-24,24)];return true;},
+  find(p){if(!baseView||!finite3(p))return false;const current={...baseView,zoom:baseView.zoom*zoom,anchorX:baseView.anchorX+offset[0],anchorY:baseView.anchorY+offset[1]};const [x,y,d]=project(current,p,current.width,current.height);if(d<=.004||![x,y].every(Number.isFinite))return false;offset=[clamp(offset[0]+.5-x,-24,24),clamp(offset[1]+(overview.height>overview.width?.53:.49)-y,-24,24)];return true;},
   setHeld(v){held=!!v;},
   setAuto(v){auto=!!v;},
-  reset(){amount=0;back=region=territory=presented=overview=null;held=flight=blocked=explore=false;fit();},
+  reset(){amount=0;back=region=territory=presented=overview=baseView=null;held=flight=blocked=explore=false;fit();},
   frame(live,T,p,dt,{airborne=false,path=[]}={}){
    flight=!!airborne;
    const wanted=manual||held||(auto&&flight);
-   if(territory!==T){territory=T;region=extent(T);back=null;amount=0;presented=overview=null;fit();}
+   if(territory!==T){territory=T;region=extent(T);back=null;amount=0;presented=overview=baseView=null;fit();}
    if(!region||!finite3(p))return copyCamera(live);
    if(wanted&&!back)back=chooseOverview(live,region,T.world,p);
    const step=clamp(dt,0,.05)/(wanted?.68:.54);
    amount=clamp(amount+(wanted?step:-step),0,1);
    if(!back||amount===0){blocked=false;presented=copyCamera(live);return presented;}
-   const base=fitOverview({...live,zoom:Math.max(live.zoom,100)},region,back,[p,...(flight?path:[])]);
+   const base=baseView=fitOverview({...live,zoom:Math.max(live.zoom,100)},region,back,[p,...(flight?path:[])]);
    overview={...base,zoom:base.zoom*zoom,anchorX:base.anchorX+offset[0],anchorY:base.anchorY+offset[1]};
    presented=blendCamera(live,overview,smooth(amount));
    blocked=!sight(T.world,presented,p);
