@@ -124,7 +124,7 @@ export function createAtlasRecorder({ getConfig, getTerritory, onCheckpoint, onE
     const T = track.T, reg = r.regions(), link = linkEnergy(r.m), sp = Math.hypot(r.m.v[0], r.m.v[1]);
     reg.forEach((g, i) => {
       const c = track.contacts[i];
-      if (!g.supported) { if (c.last) { c.last = null; c.seg++; track.breaks.push({ t, kind: 'unsupported', contact: i }); } return; }
+      if (r.airborne || !g.supported) { if (c.last) { c.last = null; c.seg++; track.breaks.push({ t, kind: 'unsupported', contact: i }); } return; }
       if (c.last) {
         const d = Math.hypot(...sub(g.point, c.last));
         if (d > BREAK * SPACING) { c.seg++; track.breaks.push({ t, kind: 'jump', contact: i }); }
