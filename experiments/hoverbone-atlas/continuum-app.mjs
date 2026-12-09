@@ -32,7 +32,7 @@ import { linkEnergy, DEG } from '../caster/plant.mjs';
 import { MATERIALS } from '../caster/afterburn.mjs';
 import { afterburnPose, advanceSpin, rigFor } from '../hoverbone-afterburn/afterburn-pose.mjs';
 import { TERRITORIES as sharedTerritories } from './territory.mjs';
-import { TERRITORIES, loadTerritory, at, chooseAsset, namedSpawns, prepareSpawns, trial, evidence, PRESETS, PILOT, THORAX, AXIS, BASIN, PELVIS, GATE, SHOULDER_PARK, FEMUR_GATE, LEG_PARK, CRANIAL_GATE, CRANIAL_PARK, ARM_GATE, ARM_PARK, LEG_GATE, KNEE_PARK } from './continuum-play-territory.mjs';
+import { TERRITORIES, loadTerritory, at, chooseAsset, namedSpawns, prepareSpawns, trial, evidence, PRESETS, PILOT, THORAX, AXIS, BASIN, PELVIS, GATE, SHOULDER_PARK, FEMUR_GATE, LEG_PARK, CRANIAL_GATE, CRANIAL_PARK, ARM_GATE, ARM_PARK, LEG_GATE, KNEE_PARK, HAND_GATE, HAND_PARK } from './continuum-play-territory.mjs';
 import {createRide,shortBone,createMagnet,neighbors} from './continuum-play-territory.mjs';
 Object.assign(sharedTerritories,TERRITORIES);
 import { survey, validateSpawn, vertexNormals } from './terrain-intel.mjs';
@@ -109,7 +109,7 @@ const antRuntime=createAntRuntime(),ant=antRuntime.camera;let antPath=[];
 let anticipationTime=0;
 const airCamera=createAirborneCamera({enabled:new URLSearchParams(location.search).get('pursuit')!=='off'}),airCamEnabled=new URLSearchParams(location.search).get('aircam')!=='off';
 let landingFx=null;
-const BUILD = 'HOVER BONE / CONTINUUM 015 / LEG DAY';
+const BUILD = 'HOVER BONE / CONTINUUM 016 / HAND GATE';
 const previousBuild = aligned?'HOVER BONE / RESONANCE 004 / '+phaseArm:visualChoice==='classic'?'HOVER BONE / RESONANCE 001':visualChoice==='regulation'?'HOVER BONE / RESONANCE 002':'HOVER BONE / RESONANCE 003';
 const $ = (id) => document.getElementById(id);
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -310,7 +310,7 @@ async function enterTerritory(id, scale, spawnName = null, explicitSpawn = null)
     if(loadedBones!==id){renderer.clearBones();loadedBones=id;}
     status('Shading matched specimen');
     await applyAnatomy('FULL');
-    store('continuum015.territory',JSON.stringify({id,scale,spawn:chosen.name}));
+    store('continuum016.territory',JSON.stringify({id,scale,spawn:chosen.name}));
     reset();if(ghost)rebuildGhost();
     veil.classList.add('done');veil.classList.remove('veil');syncWhere();return T;
   }catch(e){
@@ -404,10 +404,10 @@ async function boot() {
     renderer.setAfterburn(rigFor((await import('../caster/plant.mjs')).presetParams('rider002')), MATERIALS);
     if(introLoading)document.body.classList.add('cinematic-load');
     status('Loading territories');
-    const requested=new URLSearchParams(location.search).get('territory');const selected=requested==='pilot'?PILOT:requested==='thorax'?THORAX:requested==='axis'?AXIS:requested==='pelvis'?PELVIS:requested==='basin'?BASIN:requested==='shoulder-park'?SHOULDER_PARK:requested==='shoulder-gate'?GATE:requested==='leg-park'?LEG_PARK:requested==='femur-gate'?FEMUR_GATE:requested==='cranial-park'?CRANIAL_PARK:requested==='cranial-gate'?CRANIAL_GATE:requested==='arm-park'?ARM_PARK:requested==='arm-gate'?ARM_GATE:requested==='knee-park'?KNEE_PARK:requested==='leg-gate'?LEG_GATE:await chooseAsset(status);
+    const requested=new URLSearchParams(location.search).get('territory');const selected=requested==='pilot'?PILOT:requested==='thorax'?THORAX:requested==='axis'?AXIS:requested==='pelvis'?PELVIS:requested==='basin'?BASIN:requested==='shoulder-park'?SHOULDER_PARK:requested==='shoulder-gate'?GATE:requested==='leg-park'?LEG_PARK:requested==='femur-gate'?FEMUR_GATE:requested==='cranial-park'?CRANIAL_PARK:requested==='cranial-gate'?CRANIAL_GATE:requested==='arm-park'?ARM_PARK:requested==='arm-gate'?ARM_GATE:requested==='knee-park'?KNEE_PARK:requested==='leg-gate'?LEG_GATE:requested==='hand-gate'?HAND_GATE:requested==='hand-park'?HAND_PARK:await chooseAsset(status);
 
     qualification={territories:Object.fromEntries(Object.keys(TERRITORIES).map(id=>[id,{admitted:true,min:4,max:16,default:'PARK',presets:PRESETS,measured:[],spawns:[],source:'BoneHub VHF · CC BY 4.0 · source-space experimental layout; registration unverified'}]))};
-    const saved = (() => { try { return new URLSearchParams(location.search).has('territory')?null:JSON.parse(store('continuum015.territory') || 'null'); } catch { return null; } })();
+    const saved = (() => { try { return new URLSearchParams(location.search).has('territory')?null:JSON.parse(store('continuum016.territory') || 'null'); } catch { return null; } })();
     const ok = saved && qualification.territories[saved.id]?.admitted && saved.scale >= qualification.territories[saved.id].min && saved.scale <= qualification.territories[saved.id].max;
     if(introLoading){
       await enterTerritory('cranium',3,'VERTEX');
@@ -459,7 +459,7 @@ async function boot() {
       document.body.classList.add('overture','director-enabled');
       document.body.classList.add('experience');
       introLoading=false;
-    }else {const id=ok?saved.id:selected;const order=[id,...(id===LEG_GATE?[KNEE_PARK,ARM_GATE,ARM_PARK,CRANIAL_GATE,CRANIAL_PARK,FEMUR_GATE,LEG_PARK,GATE,SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===KNEE_PARK?[LEG_PARK,PELVIS,PILOT]:id===ARM_GATE?[ARM_PARK,CRANIAL_GATE,CRANIAL_PARK,FEMUR_GATE,LEG_PARK,GATE,SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===ARM_PARK?[SHOULDER_PARK,THORAX,PILOT]:id===CRANIAL_GATE?[CRANIAL_PARK,FEMUR_GATE,LEG_PARK,GATE,SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===CRANIAL_PARK?[AXIS,THORAX,PILOT]:id===FEMUR_GATE?[LEG_PARK,GATE,SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===LEG_PARK?[PELVIS,PILOT]:id===GATE?[SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===SHOULDER_PARK?[THORAX,PILOT]:id===BASIN?[PELVIS,AXIS,THORAX,PILOT]:id===AXIS?[THORAX,PILOT]:id===THORAX?[PILOT]:id===PELVIS?[PILOT]:[])];let failure=null;for(const next of order){try{await enterTerritory(next,next===id&&ok?saved.scale:8,next===id&&ok?saved.spawn:null);failure=null;break;}catch(e){failure=e;evidence.fullFallback=e.message;console.warn('Territory unavailable',next,e);}}if(failure)throw failure;}
+    }else {const id=ok?saved.id:selected;const order=[id,...(id===HAND_GATE?[HAND_PARK,LEG_GATE,KNEE_PARK,ARM_GATE,ARM_PARK,CRANIAL_GATE,CRANIAL_PARK,FEMUR_GATE,LEG_PARK,GATE,SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===HAND_PARK?[ARM_PARK,SHOULDER_PARK,THORAX,PILOT]:id===LEG_GATE?[KNEE_PARK,ARM_GATE,ARM_PARK,CRANIAL_GATE,CRANIAL_PARK,FEMUR_GATE,LEG_PARK,GATE,SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===KNEE_PARK?[LEG_PARK,PELVIS,PILOT]:id===ARM_GATE?[ARM_PARK,CRANIAL_GATE,CRANIAL_PARK,FEMUR_GATE,LEG_PARK,GATE,SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===ARM_PARK?[SHOULDER_PARK,THORAX,PILOT]:id===CRANIAL_GATE?[CRANIAL_PARK,FEMUR_GATE,LEG_PARK,GATE,SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===CRANIAL_PARK?[AXIS,THORAX,PILOT]:id===FEMUR_GATE?[LEG_PARK,GATE,SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===LEG_PARK?[PELVIS,PILOT]:id===GATE?[SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===SHOULDER_PARK?[THORAX,PILOT]:id===BASIN?[PELVIS,AXIS,THORAX,PILOT]:id===AXIS?[THORAX,PILOT]:id===THORAX?[PILOT]:id===PELVIS?[PILOT]:[])];let failure=null;for(const next of order){try{await enterTerritory(next,next===id&&ok?saved.scale:8,next===id&&ok?saved.spawn:null);failure=null;break;}catch(e){failure=e;evidence.fullFallback=e.message;console.warn('Territory unavailable',next,e);}}if(failure)throw failure;}
     $('loader').classList.remove('done');$('loader').classList.add('veil');
     status('DISTRICT · QUALIFYING ENTRY ROUTE');
     // Standard entry contact is already validated; no repeated flight school scan.
@@ -1015,7 +1015,7 @@ document.addEventListener('visibilitychange', () => { last = performance.now(); 
 addEventListener('pagehide', () => { if (rider) {interruptRelease('pagehide');recorder.checkpoint(rider);} });
 
 // ---------------- TERRITORY sheet ----------------
-let pick = { id: LEG_GATE, scale: 8, spawn: null };
+let pick = { id: HAND_PARK, scale: 8, spawn: null };
 const toSlider = (q, s) => Math.round((Math.log(s / q.min) / Math.log(q.max / q.min)) * 1000);
 const fromSlider = (q, v) => { const s = q.min * Math.pow(q.max / q.min, v / 1000); return Math.round(s * 20) / 20; };
 function buildTerritorySheet() {
