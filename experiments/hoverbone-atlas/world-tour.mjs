@@ -30,7 +30,7 @@ export function createTourCapture({storage,enabled=false,clock=()=>performance.n
  function changed(){dirty=true;}
  function close(reason='left'){if(!active)return;if(active.state==='loading')active.state='interrupted';active.end=reason;active.endedAt=stamp();changed();flush();active=null;skip=true;}
  function begin(territory,scale,expected){if(!enabled)return;close('next territory');active={id:stamp()+'-'+(++serial)+'-'+Math.random().toString(36).slice(2,8),territory,scale,expected,device,startedAt:stamp(),state:'loading',stage:'loading',entryMs:null,actual:null,error:null,ride:fresh(),ant:fresh(),transfer:{requested:0,launches:0,landed:0,supported:0},wedges:0,respawns:0,contextLosses:0,archive:null};active.startClock=clock();skip=true;changed();flush();}
- function stage(value){if(active){active.stage=value;changed();}}
+ function stage(value){if(active){active.stage=value;changed();flush();}}
  function admitted(actual,count,triangles){if(!active)return;active.state=actual===active.territory&&count===active.expected?'entered':'mismatch';active.actual=actual;active.count=count;active.triangles=triangles;active.entryMs=Math.max(0,clock()-active.startClock);active.stage='entry complete';skip=true;changed();flush();}
  function failed(err){if(!active)return;active.state='failed';active.error=String(err?.message||err).slice(0,500);active.entryMs=Math.max(0,clock()-active.startClock);changed();flush();}
  function pause(){skip=true;flush();}
