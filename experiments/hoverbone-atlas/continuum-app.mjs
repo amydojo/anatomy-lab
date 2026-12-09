@@ -115,7 +115,7 @@ const BUILD = 'HOVER BONE / CONTINUUM 018 / WORLD TOUR';
 const tourParams=new URLSearchParams(location.search),tourMode=tourParams.get('tour')==='1';
 let tourStorage;try{tourStorage=localStorage;}catch{}
 const tour=createTourCapture({enabled:tourMode,storage:tourStorage,device:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio,cameraCanon:CAMERA_CANON}});
-let territoryBusy=false;
+let territoryBusy=false,territoryReady=false;
 const previousBuild = aligned?'HOVER BONE / RESONANCE 004 / '+phaseArm:visualChoice==='classic'?'HOVER BONE / RESONANCE 001':visualChoice==='regulation'?'HOVER BONE / RESONANCE 002':'HOVER BONE / RESONANCE 003';
 const $ = (id) => document.getElementById(id);
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -301,6 +301,7 @@ async function enterTerritory(id, scale, spawnName = null, explicitSpawn = null)
   territoryBusy=true;
   if(tourMode){tour.begin(id,scale,TERRITORIES[id]?inventoryFor(id).length:null);tour.stage('loading specimen');}
   const veil=$('loader');veil.classList.remove('done');veil.classList.add('veil');
+  if(tourMode&&$('tourAbort'))$('tourAbort').hidden=territoryReady;
   try {
     if(!qualification?.territories[id]?.admitted||!Number.isFinite(scale)||scale<4||scale>16)throw Error('Experimental scale outside 4–16');
     status('Loading specimen');
@@ -318,16 +319,17 @@ async function enterTerritory(id, scale, spawnName = null, explicitSpawn = null)
     }
     if(!chosen)throw Error('No candidate passed the first-contact clearance test');
     if(rider){interruptRelease('territory');recorder.end(rider,'scale change');}
-    T=candidate;spawns=nextSpawns;spawn={...chosen.spawn,name:chosen.name};
+    territoryReady=false;T=candidate;spawns=nextSpawns;spawn={...chosen.spawn,name:chosen.name};
     if(loadedBones!==id){renderer.clearBones();loadedBones=id;}
     status('Shading matched specimen');tour.stage('shading specimen');
     await applyAnatomy('FULL');
     store('continuum018.territory',JSON.stringify({id,scale,spawn:chosen.name}));
     reset();if(ghost)rebuildGhost();
-    veil.classList.add('done');veil.classList.remove('veil');syncWhere();tour.admitted(T.id,T.bones.length,T.triangles);return T;
+    syncWhere();territoryReady=true;veil.classList.add('done');veil.classList.remove('veil');if($('tourAbort'))$('tourAbort').hidden=true;tour.admitted(T.id,T.bones.length,T.triangles);return T;
   }catch(e){
     tour.failed(e);status('Unavailable · '+e.message);console.error(e);
-    if(rider){veil.classList.add('done');veil.classList.remove('veil');}
+    if(territoryReady&&rider){veil.classList.add('done');veil.classList.remove('veil');}
+    else if(tourMode&&$('tourAbort'))$('tourAbort').hidden=false;
     throw e;
   }finally{territoryBusy=false;acc=0;last=performance.now();tour.pause();}
 }
@@ -532,7 +534,7 @@ function frame(now) {
   // a negative frame delta is clamped to zero so the fixed-step accumulator never stalls.
   const realMs = Math.max(0, now - last), real = Math.min(0.05, realMs / 1000);
   last = now;
-  if(territoryBusy){acc=0;tour.pause();requestAnimationFrame(frame);return;}
+  if(territoryBusy||!territoryReady){acc=0;tour.pause();requestAnimationFrame(frame);return;}
   // Do not run the rig, solver, or director with dt=0 while waiting for audio.
   if(launchSelectionActive){if(launchSelectionDirty||launchSelectionSize!==W+'x'+H){launchSelectionDirty=false;launchSelectionSize=W+'x'+H;cam.width=W;cam.height=H;try{draw(now);}catch(e){console.warn('Selection preview unavailable',e);}}requestAnimationFrame(frame);return;}
   if(scoreGate){requestAnimationFrame(frame);return;}
@@ -1048,7 +1050,7 @@ if(tourMode){
    finally{territoryBusy=false;tourBack.disabled=false;last=performance.now();acc=0;}
   };
  }
- if(tourAbort){tourAbort.hidden=false;tourAbort.onclick=()=>{if(!rider){tour.close('returned during load');location.href='./world-tour.html';}};}
+ if(tourAbort){tourAbort.hidden=false;tourAbort.onclick=()=>{if(!territoryReady){tour.close('returned during load');location.href='./world-tour.html';}};}
  addEventListener('pageshow',e=>{if(e.persisted&&!tour.current)location.reload();});
 }
 
