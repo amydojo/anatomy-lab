@@ -40,19 +40,42 @@ export async function admitBytes(b){
  for(let k=0;k<idx.length;k++){idx[k]=dv.getUint32(bin+(iv.byteOffset||0)+(i.byteOffset||0)+4*k,true);if(idx[k]>=p.count)throw Error('Invalid triangle');}
  parent={pos,idx};base=null;evidence.asset=spec.sha256;return 'full';
 }
+// Native collection: the exact approved GLB is stored in transport-sized base64
+// segments. The source digest is checked by admitBytes before any mesh is used.
+export async function bundledBytes(status,fetcher=fetch){
+ const count=13,chunk=600000,output=new Uint8Array(spec.bytes);
+ let done=0;
+ for(let start=0;start<count;start+=4){
+  const parts=await Promise.all(Array.from({length:Math.min(4,count-start)},(_,j)=>start+j).map(async i=>{
+   const url=new URL('./assets/arch007/part-'+String(i).padStart(2,'0')+'.b64',import.meta.url);
+   const q=await fetcher(url);
+   if(!q.ok)throw Error('Collection segment '+(i+1)+' unavailable (HTTP '+q.status+')');
+   const encoded=(await q.text()).replace(/\s/g,'');
+   if(encoded.length!==(i===12?540:chunk)||!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))throw Error('Invalid collection segment '+(i+1));
+   const raw=atob(encoded),offset=i*450000;
+   if(raw.length!==Math.min(450000,spec.bytes-offset))throw Error('Collection segment size mismatch');
+   for(let k=0;k<raw.length;k++)output[offset+k]=raw.charCodeAt(k);
+   status('LOADING TEETH · '+Math.round(++done/count*100)+'%');
+  }));
+ }
+ return output.buffer;
+}
 export async function chooseAsset(status){
  status('LOADING COLLECTION');
- // The same-origin bundled asset takes precedence over any device cache.
- try{const q=await fetch(new URL('./assets/full-arch-007.glb',import.meta.url));if(!q.ok)throw Error('Not bundled');const b=await q.arrayBuffer();await admitBytes(b);evidence.storage='bundled';try{await remember(b)}catch{}return 'full';}catch{}
- try{const b=await cached();if(b){await admitBytes(b);evidence.storage='device';return 'full';}}catch{}
- return new Promise(resolve=>{
-  const loader=document.getElementById('loader'),panel=document.createElement('div');
-  panel.style.cssText='display:grid;gap:14px;width:min(86vw,360px);text-align:center;color:#efe7d7;touch-action:auto;font:14px system-ui';
-  const copy=document.createElement('p');copy.textContent='Install the dental collection once. Select the full-arch GLB; individual teeth and sets will be available from the in-game selector.';
-  const input=document.createElement('input');input.type='file';input.accept='.glb,application/octet-stream,model/gltf-binary';input.style.cssText='max-width:100%;font-size:14px;touch-action:auto';
-  panel.append(copy,input);loader.append(panel);status('INSTALL COLLECTION');
-  input.onchange=async()=>{try{if(!input.files?.[0])return;input.disabled=true;const b=await input.files[0].arrayBuffer();await admitBytes(b);try{await remember(b);evidence.storage='device';navigator.storage?.persist?.().catch(()=>{});}catch{evidence.storage='session';}panel.remove();resolve('full');}catch(e){status(e.message);input.disabled=false;input.value='';}};
- });
+ try{
+  const b=await bundledBytes(status);
+  status('VERIFYING ANATOMY');
+  await admitBytes(b);evidence.storage='bundled';
+  // Cache is optional; never gate a ride on IndexedDB or a persistent-storage grant.
+  remember(b).catch(()=>{});return 'full';
+ }catch(e){
+  console.warn('Bundled collection unavailable',e);
+  try{const b=await Promise.race([cached(),new Promise(resolve=>setTimeout(()=>resolve(null),1200))]);if(b){await admitBytes(b);evidence.storage='device';return 'full';}}catch{}
+  const loader=document.getElementById('loader'),button=document.createElement('button');
+  button.textContent='RETRY DOWNLOAD';button.style.cssText='padding:13px 22px;border:1px solid #9785b8;border-radius:10px;background:#221e31;color:#eee6fa;touch-action:manipulation;font:600 13px system-ui';
+  button.onclick=()=>location.reload();loader.append(button);
+  throw Error('Collection download failed. Check connection and retry. No import required.');
+ }
 }
 export function geometryFor(id,source=parent){
  if(!source||!TERRITORIES[id])throw Error('Collection unavailable');
