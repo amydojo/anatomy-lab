@@ -9,6 +9,8 @@ export const THORAX_IDS=[...Array.from({length:12},(_,i)=>P+'vertebra_t'+(i+1)),
 // invented segmentation: the manifest has not been anatomically re-qualified.
 export const COLUMN_IDS=[...Array.from({length:7},(_,i)=>P+'vertebra_c'+(i+1)),...Array.from({length:12},(_,i)=>P+'vertebra_t'+(i+1)),...Array.from({length:6},(_,i)=>P+'vertebra_l'+(i+1)),P+'sacrum'];
 export const AXIS_IDS=[...THORAX_IDS,...COLUMN_IDS.filter(id=>!THORAX_IDS.includes(id))];
+export const BASIN_IDS=[...AXIS_IDS,P+'hip_left',P+'hip_right'];
+export const PELVIS_IDS=[P+'sacrum',P+'hip_left',P+'hip_right'];
 const I=[1,0,0,0,1,0,0,0,1];
 const finite3=v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite);
 const sub=(a,b)=>a.map((x,i)=>x-b[i]);
