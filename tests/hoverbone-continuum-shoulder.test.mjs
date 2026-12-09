@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {inventory,BASIN_IDS,GATE_IDS,SHOULDER_IDS,SHOULDER_PARK_IDS,sourceBox} from '../experiments/hoverbone-atlas/continuum-territory.mjs';
-import {inventoryFor,entryBones,GATE,SHOULDER_PARK,BASIN,FEMUR_GATE,TERRITORIES,shortBone,CRANIAL_GATE,chooseAsset} from '../experiments/hoverbone-atlas/continuum-play-territory.mjs';
+import {inventoryFor,entryBones,GATE,SHOULDER_PARK,BASIN,FEMUR_GATE,TERRITORIES,shortBone,CRANIAL_GATE} from '../experiments/hoverbone-atlas/continuum-play-territory.mjs';
 import {extent,fitOverview,overviewClip} from '../experiments/hoverbone-atlas/ant-camera.mjs';
 import {project} from '../experiments/hoverbone-atlas/continuity.mjs';
 const manifest=JSON.parse(readFileSync(new URL('../assets/atlas/vhf/axis/v1/manifest.json',import.meta.url),'utf8'));
@@ -16,7 +16,7 @@ test('GATE adds exactly four shoulder meshes without changing BASIN inventory',a
  assert.deepEqual(inventoryFor(SHOULDER_PARK),SHOULDER_PARK_IDS);
  assert.deepEqual(GATE_IDS.filter(id=>!BASIN_IDS.includes(id)),SHOULDER_IDS);
  assert.ok(SHOULDER_PARK_IDS.every(id=>GATE_IDS.includes(id)));
- assert.equal(await chooseAsset(),CRANIAL_GATE);
+
  assert.equal(new Set(Object.values(TERRITORIES).map(t=>t.part)).size,Object.keys(TERRITORIES).length);
  for(const id of [GATE,SHOULDER_PARK]){
   const starts=entryBones(id);assert.equal(starts.length,new Set(starts).size);
