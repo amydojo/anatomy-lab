@@ -1,0 +1,13 @@
+# ARCH 006 / registered posterior arc
+
+Status: source selected, acquisition blocked, preflight implementation committed. No playable ARCH runtime or tested multi-tooth transfer. ADJACENCY 005 was a design brief only; no 005 branch was present at audit. Branch from the user's perceptually approved ENAMEL 004; leave it untouched.
+
+Source: Cristian Díaz, Carlos Andres Ferro Sanchez, Oscar Campo, Data of 3D models of human jaw with teeth, ligaments, and bone structures, Mendeley Data V1, 2024-08-06, DOI 10.17632/97c3pf8h2h.1, CC BY 4.0. https://data.mendeley.com/datasets/97c3pf8h2h/1. Authors report CT plus registered intraoral crowns, remeshed and error-corrected for simulation. Not the Melbourne FDI 26 scan. Request original Teeth folder STL exports D33–D37; preserve all source files, provenance and frame.
+
+Run node scripts/arch006-preflight.mjs SOURCE_DIR OUTPUT.json. Binary STL only; inspect any alternate format before conversion. The tool hashes sources, records exact coordinate weld topology and bounds, inventories triangle ranges, and reports adjacent AABB lower bounds. It has not been executed against the original dataset; zero AABB separation does not establish tooth contact or interpenetration.
+
+Use one common rigid orientation and scale for the entire assembly. Do not independently normalize teeth, fabricate gaps, introduce bridge surfaces, or assume this patient's spacing has open gaps. Keep the original alignment as immutable reference; explicitly label any later deliberately spaced variant. Enamel visual/collision identity per derivative. First validate each single surface, then D36/D37 as a two-tooth sub-experiment, then full D33–37. Derivative target budget to be determined from measured topology, fidelity and device performance.
+
+RIDER 002 currently queries local support and can record part-ID changes, but this is not evidence of safe unsupported flight. Existing spatial recorder assumes a single T.def.part and uses triangle anchors without per-sample part identifiers. Before multi-tooth runtime, either use a disconnected aggregate with stable tooth triangle ranges and qualify gap semantics or introduce a versioned part-aware archive format with backward compatibility. Do not silently lose anchors, force snap across gaps, or invent ballistic behavior. Qualify gap approaches, return paths, deliberate transfers if physically supported, respawn, swept clearance and native iPhone ride feel.
+
+External dataset download failed in the working environment (DNS unavailable). Source files required before mesh preparation. No production changes or paid services authorized.
