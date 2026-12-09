@@ -583,7 +583,7 @@ function frame(now) {
   }
   if (H > W) cam.anchorY -= ghost ? 0.035 : PORTRAIT_LIFT;   // the ghost bar takes the upper band in portrait
   const camMs = performance.now() - c0;
-  recorder.frame(realMs, cost, n, capped);
+  if(!ant.state.explore)recorder.frame(realMs, cost, n, capped);
   if(resonanceEnabled&&screen==='ride'&&!ant.state.explore)advanceResonance(resonance,rider.m,thumbs,recoil,releaseSnapshot,real);
   // Keep the original rig and continuity camera private; DIRECTOR supplies a
   // presentation camera only. Restore before diagnostics and next rig update.
@@ -611,7 +611,7 @@ function frame(now) {
   // Sustained-performance probes: the CPU metronome every few seconds (device speed, independent of the app).
   let metro = NaN;
   if (now - metroAt > METRONOME_EVERY * 1000) { metroAt = now; metro = metronome(); }
-  if (screen === 'ride') recorder.camera({ frameMs: realMs, shot: shotMode, camMode: cameraIndex, cam, last: continuity.last, rigCut, cutaway, W, H,
+  if (screen === 'ride'&&!ant.state.explore) recorder.camera({ frameMs: realMs, shot: shotMode, camMode: cameraIndex, cam, last: continuity.last, rigCut, cutaway, W, H,
     points: [bd.gimbal, ...bd.decks.flatMap((d) => [d.hinge, d.pod])],   // diagnostics: what was presented, as presented
     resonance:aligned&&resonanceEnabled?{arm:phaseArm,phase:resonance.phase,receptive:resonance.receptive,returning:resonance.returning,connected:resonance.connected,opening:resonance.opening,catchAge:resonance.catchAge,releaseAge:resonance.release?.age,mask:(thumbs[0].active?1:0)|(thumbs[1].active?2:0),launches:rider.m.overdrive.launches,boost:rider.m.overdrive.boost,output:rider.m.overdrive.output,remaining:rider.m.overdrive.remaining,stored:rider.m.overdrive.stored,delivered:rider.m.overdrive.delivered,contactStops:rider.m.overdrive.contactStops||0,speed:rider.speed(),forward:rider.forwardSpeed(),label:$('chargeBtn').textContent}:null,
     perf: { physMs: cost - trailFeed, trailFeedMs: trailFeed, steps: n, camMs, trailItemsMs, drawMs: drawMs - trailItemsMs, hudMs,
