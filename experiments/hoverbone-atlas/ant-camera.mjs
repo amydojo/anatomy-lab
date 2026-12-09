@@ -34,6 +34,16 @@ export function fitOverview(live,region,back,extra=[]){
  }
  return {...copyCamera(live),target:{x:center[0],y:center[1],z:center[2]},marrowBasis:[...right,...up,...back],marrowDistance:D,zoom:Math.max(1e-5,Math.min(zoom,live.zoom)),anchorX,anchorY};
 }
+// Match the renderer's perspective depth, including every corner of the actual
+// specimen. Near/far are presentation-only and are recomputed during transitions.
+export function overviewClip(cam,region,extra=[]){
+ const target=[cam.target.x,cam.target.y,cam.target.z],back=cam.marrowBasis.slice(6,9);
+ const depths=[...region.corners,...extra.filter(finite3)].map(p=>cam.marrowDistance-dot(sub(p,target),back));
+ const lo=Math.min(...depths),hi=Math.max(...depths);
+ const far=Math.max(20,hi+Math.max(.5,region.radius*.12));
+ const near=lo>.12?Math.max(.004,Math.min(lo*.12,far*.08)): .004;
+ return {near,far};
+}
 export function chooseOverview(live,region,world,p){
  const original=live.marrowBasis.slice(6,9),rad=unit([original[0],0,original[2]],[0,0,1]);
  let best=null;
@@ -68,6 +78,7 @@ export function createAntCamera(){
    blocked=!sight(T.world,presented,p);
    return presented;
   },
+  clip(cam,p){return amount>0&&region?overviewClip(cam,region,[p]):null;},
   marker(cam,p,heading,footprint=.0742){
    if(amount<.15)return null;
    const [x,y,depth]=project(cam,p,cam.width,cam.height);
