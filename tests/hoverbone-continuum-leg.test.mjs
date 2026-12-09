@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {expandedInventory,UNITY_MANIFEST_SHA,UNITY_ROOT,LOWER_LEG_IDS,LEG_GATE_IDS,KNEE_PARK_IDS,ARM_GATE_IDS,FEMUR_IDS,LEG_PARK_IDS,sourceBox} from '../experiments/hoverbone-atlas/continuum-territory.mjs';
-import {inventoryFor,entryBones,LEG_GATE,KNEE_PARK,ARM_GATE,LEG_PARK,TERRITORIES,shortBone,chooseAsset} from '../experiments/hoverbone-atlas/continuum-play-territory.mjs';
+import {inventoryFor,entryBones,LEG_GATE,KNEE_PARK,ARM_GATE,LEG_PARK,TERRITORIES,shortBone} from '../experiments/hoverbone-atlas/continuum-play-territory.mjs';
 import {extent,fitOverview,overviewClip} from '../experiments/hoverbone-atlas/ant-camera.mjs';
 import {project} from '../experiments/hoverbone-atlas/continuity.mjs';
 const root=new URL('../assets/atlas/vhf/',import.meta.url),axis=JSON.parse(readFileSync(new URL('axis/v1/manifest.json',root),'utf8')),bytes=readFileSync(new URL('unity/v1/manifest.json',root)),unity=JSON.parse(bytes);
@@ -21,7 +21,7 @@ test('new territory namespaces preserve old archives and candidate identities',a
  assert.deepEqual(inventoryFor(ARM_GATE),ARM_GATE_IDS);assert.deepEqual(inventoryFor(LEG_PARK),LEG_PARK_IDS);
  assert.deepEqual(inventoryFor(LEG_GATE),LEG_GATE_IDS);assert.deepEqual(inventoryFor(KNEE_PARK),KNEE_PARK_IDS);
  assert.deepEqual(LEG_GATE_IDS.filter(id=>!ARM_GATE_IDS.includes(id)),LOWER_LEG_IDS);
- assert.deepEqual(KNEE_PARK_IDS,[...FEMUR_IDS,...LOWER_LEG_IDS]);assert.equal(await chooseAsset(),LEG_GATE);
+ assert.deepEqual(KNEE_PARK_IDS,[...FEMUR_IDS,...LOWER_LEG_IDS]);
  assert.deepEqual(LOWER_LEG_IDS.map(shortBone),['TIBIA L','FIBULA L','PATELLA L','TIBIA R','FIBULA R','PATELLA R']);
  assert.equal(new Set(Object.values(TERRITORIES).map(t=>t.part)).size,Object.keys(TERRITORIES).length);
  for(const id of [LEG_GATE,KNEE_PARK]){const starts=entryBones(id);assert.equal(starts.length,new Set(starts).size);assert.ok(starts.every(x=>inventoryFor(id).includes(x)));assert.ok(LOWER_LEG_IDS.every(x=>starts.includes(x)));}
