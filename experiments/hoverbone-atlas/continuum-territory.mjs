@@ -42,7 +42,13 @@ export function layout(parts){
 async function digestPart(p){
  const v=new Uint8Array(p.positions.buffer,p.positions.byteOffset,p.positions.byteLength),i=new Uint8Array(p.indices.buffer,p.indices.byteOffset,p.indices.byteLength),all=new Uint8Array(v.length+i.length);all.set(v);all.set(i,v.length);return sha256(all.buffer);
 }
-export async function loadContinuum({VHF,Marrow,MarrowSurface,fetchBytes,onProgress=()=>{}},{ids=PILOT_IDS}={}){
+// Build surface-anchor grids only when a bone actually receives a recorded contact.
+export function lazyTriangleIndex(parts,build=triangleIndex){
+ const byId=new Map(parts.map(p=>[p.id,p])),cache=new Map();
+ const get=id=>{const p=byId.get(id);if(!p)return null;if(!cache.has(id))cache.set(id,build([p]));return cache.get(id);};
+ return {locate(id,q,tol){return get(id)?.locate(id,q,tol)??null;},point(id,tri,bary){const p=byId.get(id);if(!p||!Number.isInteger(tri)||tri<0||tri>=p.indices.length/3)throw Error('Unknown triangle');return [0,1,2].map(k=>bary.reduce((n,w,i)=>n+w*p.positions[p.indices[tri*3+i]*3+k],0));},get indexedBones(){return cache.size;}};
+}
+export async function loadContinuum({VHF,Marrow,MarrowSurface,fetchBytes,onProgress=()=>{}},{ids=PILOT_IDS,id='continuum-thorax-pilot'}={}){
  const bytes=await fetchBytes(ROOT+'manifest.json');
  if(await sha256(bytes)!==AXIS_MANIFEST_SHA)throw Error('Source manifest integrity');
  const manifest=JSON.parse(new TextDecoder().decode(bytes)),entries=inventory(manifest,ids),canonical=[];
@@ -61,17 +67,18 @@ export async function loadContinuum({VHF,Marrow,MarrowSurface,fetchBytes,onProgr
  for(const p of canonical)digests[p.id]=await digestPart(p);
  onProgress('Building multi-bone exact contact');
  const base=Marrow.collision(parts,null,true);
- const index=triangleIndex(parts);
- return {id:'continuum-thorax-pilot',parts,canonical,base,index,digests,surface:MarrowSurface,source:SOURCES.bonehub,transform:makeTransform(I,origin),triangles:entries.reduce((n,s)=>n+s.triangles,0),assets:{manifestSha256:AXIS_MANIFEST_SHA,registration:manifest.registration,entries:entries.map(s=>({id:s.id,file:s.file,sha256:s.sha256}))},registration:'same-source layout; anatomical registration not independently qualified'};
+ const index=lazyTriangleIndex(parts);
+ return {id,parts,canonical,base,index,digests,surface:MarrowSurface,source:SOURCES.bonehub,transform:makeTransform(I,origin),triangles:entries.reduce((n,s)=>n+s.triangles,0),assets:{manifestSha256:AXIS_MANIFEST_SHA,registration:manifest.registration,entries:entries.map(s=>({id:s.id,file:s.file,sha256:s.sha256}))},registration:'same-source layout; anatomical registration not independently qualified'};
 }
 export function atContinuum(t,scale){
  if(!Number.isFinite(scale)||scale<=0)throw Error('Invalid scale');
  return {...t,scale,world:scaledWorld(t.base,scale),transform:makeTransform(t.transform.R,t.transform.o,scale),identity:{territory:t.id,parts:t.parts.map(p=>({id:p.id,digest:t.digests[p.id]})),scale,R:t.transform.R,o:t.transform.o,assets:t.assets,source:t.source.label,license:t.source.license,doi:t.source.doi}};
 }
 // Validates starts against ALL surrounding bones, not merely the selected bone.
-export function qualifyStarts(T,{samples=160,maxPerBone=1}={}){
+export function qualifyStarts(T,{samples=160,maxPerBone=1,boneIds=null}={}){
  const result=[];
  for(const p of T.parts){
+  if(boneIds&&!boneIds.includes(p.id))continue;
   const sv=survey({...T,def:{part:p.id}},samples);
   let found=0;
   for(const h of sv.samples.filter(x=>x.rideable).sort((a,b)=>b.support-a.support||a.maxTurnDeg-b.maxTurnDeg)){
