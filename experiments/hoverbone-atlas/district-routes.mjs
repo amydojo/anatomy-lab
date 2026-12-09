@@ -20,8 +20,8 @@ export function optionsFor(T,r,from){
   // Rank by approximate same-height ballistic range; actual geometry has final say.
   const mass=r.m.p.mass;
   const predicted=e=>{const en=.85*e,up=Math.sqrt(2*en*.30/mass),h=Math.sqrt(speed*speed+2*en*.70/mass);return SCALE*h*2*up/4;};
-  const energies=[100,175,250,350,450,550,650].filter(e=>e<=r.m.overdrive.stored).sort((a,b)=>Math.abs(predicted(a)-q.dist)-Math.abs(predicted(b)-q.dist));
-  for(const e of energies.slice(0,3))out.push({direction:d,energy:e,target:q.t.fdi});
+  const energies=[100,175,250,350,450,550,650].sort((a,b)=>Math.abs(predicted(a)-q.dist)-Math.abs(predicted(b)-q.dist));
+  for(const e of energies.slice(0,3))out.push({direction:d,energy:e,target:q.t.fdi,practice:true});
  }
  }
  return out;
