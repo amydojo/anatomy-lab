@@ -223,8 +223,8 @@ export function createRider({ world, surface, spawn, params = null }) {
     const refuse=reason=>{if(!probe)transferState={...transferState,phase:'ground',reason};return {ok:false,reason};};
     if(flight)return {ok:false,reason:'ALREADY AIRBORNE'};
     if(!['pair','arch','full'].includes(T.id))return refuse('DENTAL TERRITORY ONLY');
-    const od=m.overdrive;
-    if(!od?.enabled||od.boost||od.stored<400)return refuse('BUILD 400 J CHARGE');
+    const od=m.overdrive,practice=options.practice===true;
+    if(!od?.enabled||od.boost||(!practice&&od.stored<400))return refuse('BUILD 400 J CHARGE');
     if(N[1]<.35)return refuse('LAUNCH FROM A CROWN');
     const supportHit=support(P,N),from=supportHit&&toothAt(T,supportHit.point);
     if(!from||!contactDirections(false).regions.every(x=>x.supported)||Math.max(...intrusions(board(P,N,E1),P).map(x=>x.value))>0)return refuse('FIND STABLE CONTACT');
@@ -232,7 +232,7 @@ export function createRider({ world, surface, spawn, params = null }) {
     const horiz=[old[0],0,old[2]],heading=unit(plane(add(mul(E1,Math.cos(m.q[2])),mul(e2Of(N,E1),Math.sin(m.q[2]))),[0,1,0]),[0,0,1]);
     const originalDir=unit(horiz,heading),requested=options.direction;let dir=originalDir;
     if(requested?.length===3&&requested.every(Number.isFinite)){dir=unit([requested[0],0,requested[2]],originalDir);if(len(horiz)/SCALE>.8&&dot(dir,originalDir)<.5)return refuse('TURN TOWARD THE GAP');}
-    const mass=m.p.mass,spent=Math.min(od.stored,Math.max(100,Math.min(650,Number.isFinite(options.energy)?options.energy:650))),energy=.85*spent;
+    const mass=m.p.mass,spent=Math.min(practice?800:od.stored,Math.max(100,Math.min(650,Number.isFinite(options.energy)?options.energy:650))),energy=.85*spent;
     const h0=len(horiz)/SCALE,y0=old[1]/SCALE;
     const vh=Math.sqrt(h0*h0+2*energy*.70/mass),vy=Math.sqrt(y0*y0+2*energy*.30/mass);
     const vel=add(mul(dir,vh*SCALE),[0,vy*SCALE,0]);
@@ -286,7 +286,7 @@ export function createRider({ world, surface, spawn, params = null }) {
     const result={ok:true,from,to:land.to,duration:land.t,spent,path,direction:dir.slice()};
     if(probe)return result;
     // Commit only after all admission checks. Assisted heading is selected before takeoff; no waypoint steering.
-    od.stored-=spent;od.delivered+=energy;od.loss+=spent-energy;od.launches++;od.output=0;
+    if(practice){od.practiceSpent=(od.practiceSpent||0)+spent;}else{od.stored-=spent;od.delivered+=energy;od.loss+=spent-energy;}od.launches++;od.output=0;
     od.remaining=0;od.boost=false;
     flight={t:0,start,initial,land,pointAt,velocityAt,from,spent,energy};
     m.v[2]=m.v[3]=m.v[4]=0;
