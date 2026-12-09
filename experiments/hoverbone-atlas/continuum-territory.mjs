@@ -37,6 +37,13 @@ export const HAND_GATE_IDS=[...LEG_GATE_IDS,...HAND_IDS];
 export const HAND_PARK_IDS=[...HAND_IDS,...ARM_IDS.filter(id=>/radius_|ulna_/.test(id))];
 // Bound initial spawn surveying; every loaded structure remains a transfer candidate.
 export const HAND_ENTRY_IDS=['left','right'].flatMap(side=>['radius','ulna','scaphoid','capitate','hamate','metacarpal_1','metacarpal_3','metacarpal_5','phalange_hand_3'].map(n=>P+n+'_'+side));
+// Foot phalanges are grouped by digit in the original specimen inventory.
+const FOOT_NAMES=['calcaneus','talus','navicular','cuboid','medial_cuneiform','intermediate_cuneiform','lateral_cuneiform',...Array.from({length:5},(_,i)=>'metatarsal_'+(i+1)),...Array.from({length:5},(_,i)=>'phalange_foot_'+(i+1))];
+export const FOOT_IDS=['left','right'].flatMap(side=>FOOT_NAMES.map(n=>P+n+'_'+side));
+export const FOOT_GATE_IDS=[...HAND_GATE_IDS,...FOOT_IDS];
+export const FOOT_PARK_IDS=[...FOOT_IDS,...LOWER_LEG_IDS.filter(id=>/tibia_|fibula_/.test(id))];
+// Representative ankle, heel, arch and digit entry points; full contact inventory retained.
+export const FOOT_ENTRY_IDS=['left','right'].flatMap(side=>['tibia','fibula','talus','calcaneus','navicular','cuboid','metatarsal_1','metatarsal_3','metatarsal_5','phalange_foot_3'].map(n=>P+n+'_'+side));
 // Upper rib and spinal context preserves real spatial relationships to the girdle.
 export const SHOULDER_PARK_IDS=[...SHOULDER_IDS,P+'sternum',P+'vertebra_c7',...[1,2,3,4,5,6].flatMap(n=>[P+'vertebra_t'+n,P+'rib_'+n+'_left',P+'rib_'+n+'_right'])];
 const I=[1,0,0,0,1,0,0,0,1];
