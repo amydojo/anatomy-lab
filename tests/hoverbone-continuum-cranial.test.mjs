@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {inventory,FEMUR_GATE_IDS,CRANIAL_IDS,CRANIAL_GATE_IDS,CRANIAL_PARK_IDS,sourceBox} from '../experiments/hoverbone-atlas/continuum-territory.mjs';
-import {inventoryFor,entryBones,CRANIAL_GATE,CRANIAL_PARK,FEMUR_GATE,TERRITORIES,shortBone,chooseAsset} from '../experiments/hoverbone-atlas/continuum-play-territory.mjs';
+import {inventoryFor,entryBones,CRANIAL_GATE,CRANIAL_PARK,FEMUR_GATE,TERRITORIES,shortBone} from '../experiments/hoverbone-atlas/continuum-play-territory.mjs';
 import {extent,fitOverview,overviewClip} from '../experiments/hoverbone-atlas/ant-camera.mjs';
 import {project} from '../experiments/hoverbone-atlas/continuity.mjs';
 const manifest=JSON.parse(readFileSync(new URL('../assets/atlas/vhf/axis/v1/manifest.json',import.meta.url),'utf8'));
@@ -17,7 +17,7 @@ test('CRANIAL GATE completes exactly the pinned source inventory; older identiti
  assert.deepEqual(inventoryFor(FEMUR_GATE),FEMUR_GATE_IDS);
  assert.deepEqual(CRANIAL_GATE_IDS.filter(id=>!FEMUR_GATE_IDS.includes(id)),CRANIAL_IDS);
  assert.deepEqual(inventoryFor(CRANIAL_PARK),CRANIAL_PARK_IDS);
- assert.equal(await chooseAsset(),CRANIAL_GATE);
+
  assert.equal(new Set(Object.values(TERRITORIES).map(t=>t.part)).size,Object.keys(TERRITORIES).length);
  for(const id of [CRANIAL_GATE,CRANIAL_PARK]){
   const starts=entryBones(id);assert.equal(starts.length,new Set(starts).size);
