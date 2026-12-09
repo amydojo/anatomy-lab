@@ -104,9 +104,8 @@ const field=createField(),fieldEnabled=new URLSearchParams(location.search).get(
 import {createPadInput} from './jump-intent.mjs';
 const padInput=createPadInput();let padState={connected:false,nose:0,tail:0,jump:false};
 import {createAirborneCamera,TIMING} from './airborne-pursuit.mjs';
-import {createAntCamera,drawAntMarker} from './ant-camera.mjs';
-import {createOrbitGestures} from './orbit-gestures.mjs';
-const ant=createAntCamera(),orbitGestures=createOrbitGestures(ant);let antPath=[];
+import {createAntRuntime,drawAntMarker,CAMERA_CANON} from './ant-runtime.mjs';
+const antRuntime=createAntRuntime(),ant=antRuntime.camera;let antPath=[];
 let anticipationTime=0;
 const airCamera=createAirborneCamera({enabled:new URLSearchParams(location.search).get('pursuit')!=='off'}),airCamEnabled=new URLSearchParams(location.search).get('aircam')!=='off';
 let landingFx=null;
@@ -142,7 +141,7 @@ let touched = false;
 function firstTouch() { if (touched) return; touched = true; setTimeout(() => $('hint').classList.add('gone'), 2200); }
 canvas.addEventListener('pointerdown', (e) => {
   if (screen !== 'ride'||introLoading||scoreGate||launchSelectionActive) return;
-  if(ant.state.explore){e.preventDefault();if(orbitGestures.down(e.pointerId,e.clientX,e.clientY,e.shiftKey||e.button===1||e.button===2)){try{canvas.setPointerCapture(e.pointerId);}catch{}}return;}
+  if(antRuntime.pointerDown(e,canvas))return;
   const allowFace=faceAllowed();director?.touch();
   e.preventDefault();
   if(ignition.begin(e,faceTarget,allowFace,performance.now())){try{canvas.setPointerCapture(e.pointerId);}catch{}return;}
@@ -154,12 +153,12 @@ canvas.addEventListener('pointerdown', (e) => {
   firstTouch();
 });
 canvas.addEventListener('pointermove', (e) => {
-  if(ant.state.explore){if(orbitGestures.move(e.pointerId,e.clientX,e.clientY,W,H))e.preventDefault();return;}
+  if(antRuntime.pointerMove(e,W,H))return;
   if(ignition.move(e)){e.preventDefault();return;}
   for (const t of thumbs) { if (t.id !== e.pointerId) continue; e.preventDefault(); t.px=e.clientX; t.y = e.clientY; t.u = clamp((t.ay - t.y) / travel(), -1, 1); }
 });
 const lift = (e) => {
- if(ant.state.explore||orbitGestures.up(e.pointerId)){orbitGestures.up(e.pointerId);return;}
+ if(antRuntime.pointerEnd(e))return;
  if(ignition.finish(e,performance.now(),faceAllowed(),()=>requestLaunch('face-value')))return;
  const t=thumbs.find(t=>t.active&&t.id===e.pointerId);if(!t)return;
  if(e.type==='pointerup'&&Number.isFinite(e.clientX)&&Number.isFinite(e.clientY)){t.px=e.clientX;t.y=e.clientY;}
@@ -329,7 +328,7 @@ function syncWhere() {
 }
 
 function reset() {
-  ant.reset();orbitGestures.clear();antPath=[];airCamera.reset();field.reset();magnet.cancel('reset');selectedTarget=null;selectedFrom=null;padInput.reset();landingFx=null;
+  antRuntime.reset();antPath=[];airCamera.reset();field.reset();magnet.cancel('reset');selectedTarget=null;selectedFrom=null;padInput.reset();landingFx=null;
   if(arrivalTrails){arrivalTrails.forEach(x=>x.clear());arrivalTrails=null;}
   clearResonance();
   rider = createRide(T,spawn,{enabled:resonanceEnabled});
@@ -992,13 +991,8 @@ $('shotBtn').onclick = () => { shotMode = shotMode === 'B' ? 'A' : 'B'; store('c
 applyShot();
 // A short tap latches ANT; holding peeks without changing the latch.
 const antButton=$('antBtn');let antTimer=null,antPress=null,antPeek=false;
-function syncAnt(){
- const state=ant.state;
- const dock=$('orbitDock');dock.hidden=!state.manual||screen!=='ride';document.body.classList.toggle('orbit-explore',state.explore&&screen==='ride');
- $('orbitMode').textContent=state.explore?'RESUME RIDE':'EXPLORE';$('orbitMode').disabled=!state.explore&&state.amount<.999;$('orbitMode').setAttribute('aria-pressed',String(state.explore));$('orbitTools').hidden=!state.explore;$('orbitZoom').textContent=state.zoom.toFixed(1)+'×';antButton.setAttribute('aria-pressed',String(state.manual));antButton.classList.toggle('on',state.manual||state.held||(state.auto&&state.flight));
- const auto=$('antAuto');if(auto){auto.textContent='ANT FLIGHT · '+(state.auto?'ON':'OFF');auto.setAttribute('aria-pressed',String(state.auto));}
-}
-function setExplore(v){if(v&&(!rider||screen!=='ride'||director?.active||!ant.state.manual||ant.state.amount<.999))return;const before=ant.state.explore;if(before===!!v)return;orbitGestures.clear();acc=0;last=performance.now();for(const k in keys)keys[k]=false;for(const t of thumbs){t.id=null;t.active=false;t.u=0;t.fade=0;}ignition.reset();clearResonance();if(v&&magnet.state.state==='locking')magnet.cancel('explore');ant.setExplore(v);syncAnt();if(rider)recorder.event('orbit-mode',{explore:!!v});}
+function syncAnt(){antRuntime.syncHud($,document.body,screen==='ride');}
+function setExplore(v){if(v&&!antRuntime.canExplore({riding:screen==='ride',hasRider:!!rider,directorActive:!!director?.active}))return;const before=ant.state.explore;if(before===!!v)return;antRuntime.clear();acc=0;last=performance.now();for(const k in keys)keys[k]=false;for(const t of thumbs){t.id=null;t.active=false;t.u=0;t.fade=0;}ignition.reset();clearResonance();if(v&&magnet.state.state==='locking')magnet.cancel('explore');ant.setExplore(v);syncAnt();if(rider)recorder.event('orbit-mode',{explore:!!v});}
 function toggleAnt(){if(screen!=='ride'||!rider)return;if(ant.state.explore)setExplore(false);ant.toggle();syncAnt();recorder.event('ant-view',{enabled:ant.state.manual});}
 $('orbitMode').onclick=()=>setExplore(!ant.state.explore);
 $('orbitFind').onclick=()=>{if(rider)ant.find(rider.board().gimbal);};
@@ -1011,8 +1005,8 @@ antButton.addEventListener('pointerdown',e=>{if(e.button!==0||antPress!==null||s
 antButton.addEventListener('pointerup',e=>{if(e.pointerId===antPress)stopAntPress();});
 for(const type of ['pointercancel','lostpointercapture'])antButton.addEventListener(type,e=>{if(e.pointerId===antPress)stopAntPress(true);});
 antButton.addEventListener('click',e=>{if(e.detail===0)toggleAnt();});
-addEventListener('blur',()=>{stopAntPress(true);orbitGestures.clear();});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){stopAntPress(true);orbitGestures.clear();}});
+addEventListener('blur',()=>{stopAntPress(true);antRuntime.clear();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){stopAntPress(true);antRuntime.clear();}});
 addEventListener('keydown',e=>{if(e.code==='KeyV'&&!e.repeat&&!e.target.closest?.('input,textarea,button,select')){e.preventDefault();toggleAnt();}});
 syncAnt();
 $('camBtn').onclick = () => { cameraIndex = (cameraIndex + 1) % CAMERAS.length; applyCamera(); recorder.event('camera', { mode: CAMERAS[cameraIndex].label }); };
@@ -1069,5 +1063,5 @@ const app = {
   },
 };
 window.__dentitionEvidence=evidence;
-window.__atlas = {get ant(){return ant.state;},get airborneCamera(){return airCamera.state;},get field(){return field.state;},get collection(){return {storage:evidence.storage,asset:evidence.asset,territory:T?.id,teeth:T?.bones?.map(t=>t.id)};},get district(){return {attempts:schoolAttempts,entry:schoolReport,magnet:magnet.state,selectedTarget,magneticTransfers:rider?.m.overdrive.magneticTransfers||0,pad:padState};},get transfer(){return rider?.transferState;},get porcelain(){return porcelainEnabled===1;},get nightCircuit(){return porcelainEnabled===2;},get lightingMode(){return ['original','porcelain','night','exposure','spectral','eclipse'][porcelainEnabled];}, get faceValue(){return {enabled:faceEnabled,mode:ignitionMode,target:faceTarget,visual:faceVisual,pending:ignition.pending,eligible:faceAllowed()};}, get photometric(){const t=directorFrame?.scene?.T||T;return {enabled:canonLighting,active:!!presentedLighting,profile:presentedLighting,territory:t?.id,scale:t?.scale,stations:[],shot:directorFrame?.shot,elapsed:director?.elapsed};}, get typography(){return spatialTitles.diagnostics;}, get audio(){return localScore.diagnostics;}, get phaseAlignment(){return aligned?{arm:phaseArm,phase:resonance.phase,receptive:resonance.receptive,returning:resonance.returning,connected:resonance.connected}:null;}, get invitation(){return departureEvidence;}, get director(){return director;}, get loop() { return { acc, last, physMs, screen }; }, get rider() { return rider; }, get T() { return T; }, get screen() { return screen; }, get ghost() { return ghost; }, get drawing() { return drawing; }, recorder, storeReady, thumbs, readInput, app, get imprint() { return imprint; }, get continuity() { return continuity; }, get cam() { return cam; }, get wedge() { return wedge; }, perfLog, get anatomy() { return { quality: anatomyQuality, picked: anatomyPick, note: anatomyNote, triangles: renderer.boneTriangles }; } };
+window.__atlas = {get cameraCanon(){return CAMERA_CANON;},get ant(){return ant.state;},get airborneCamera(){return airCamera.state;},get field(){return field.state;},get collection(){return {storage:evidence.storage,asset:evidence.asset,territory:T?.id,teeth:T?.bones?.map(t=>t.id)};},get district(){return {attempts:schoolAttempts,entry:schoolReport,magnet:magnet.state,selectedTarget,magneticTransfers:rider?.m.overdrive.magneticTransfers||0,pad:padState};},get transfer(){return rider?.transferState;},get porcelain(){return porcelainEnabled===1;},get nightCircuit(){return porcelainEnabled===2;},get lightingMode(){return ['original','porcelain','night','exposure','spectral','eclipse'][porcelainEnabled];}, get faceValue(){return {enabled:faceEnabled,mode:ignitionMode,target:faceTarget,visual:faceVisual,pending:ignition.pending,eligible:faceAllowed()};}, get photometric(){const t=directorFrame?.scene?.T||T;return {enabled:canonLighting,active:!!presentedLighting,profile:presentedLighting,territory:t?.id,scale:t?.scale,stations:[],shot:directorFrame?.shot,elapsed:director?.elapsed};}, get typography(){return spatialTitles.diagnostics;}, get audio(){return localScore.diagnostics;}, get phaseAlignment(){return aligned?{arm:phaseArm,phase:resonance.phase,receptive:resonance.receptive,returning:resonance.returning,connected:resonance.connected}:null;}, get invitation(){return departureEvidence;}, get director(){return director;}, get loop() { return { acc, last, physMs, screen }; }, get rider() { return rider; }, get T() { return T; }, get screen() { return screen; }, get ghost() { return ghost; }, get drawing() { return drawing; }, recorder, storeReady, thumbs, readInput, app, get imprint() { return imprint; }, get continuity() { return continuity; }, get cam() { return cam; }, get wedge() { return wedge; }, perfLog, get anatomy() { return { quality: anatomyQuality, picked: anatomyPick, note: anatomyNote, triangles: renderer.boneTriangles }; } };
 boot();

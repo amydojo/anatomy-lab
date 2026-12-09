@@ -603,14 +603,14 @@ export function createRenderer(canvas, { profileGpu = false } = {}) {
       gl.useProgram(prog);
       gl.uniform1f(U.uPorcelain,porcelainEnabled); gl.uniform1f(U.uCircuitScale,.0742*Math.max(Math.abs(boneModel[0]),.0001));
       gl.uniform1f(U.uFog, fog);
-      const near=Number.isFinite(clipRange?.near)?Math.max(.004,clipRange.near):.004,far=Number.isFinite(clipRange?.far)?Math.max(20,near+.01,clipRange.far):20;
-      gl.uniform2f(U.uClipRange,near,far);
       gl.uniform1f(U.uChroma,colored?1:0);gl.uniform3fv(U.uPigment,pigment);gl.uniform3fv(U.uAtmosphere,ambient);gl.uniform3fv(U.uAccent,accent);
       gl.uniform1f(U.uLightMix,lighting?.mix||0);gl.uniform1f(U.uRideLight,lighting?.ride||0);gl.uniform4fv(U.uCinemaGrade,lighting?.grade||[0,0,0,0]);
       if(lighting){gl.uniform4fv(U['uLampPos[0]'],lighting.pos);gl.uniform4fv(U['uLampTarget[0]'],lighting.target);gl.uniform4fv(U['uShadowBody[0]'],lighting.shadow);gl.uniform3fv(U.uFixedKey,lighting.key);}
       gl.uniform2f(U.uViewport, view.width, view.height);
       gl.uniform1f(U.uAnchorX, cam.anchorX); gl.uniform1f(U.uAnchorY, cam.anchorY);
       gl.uniform1f(U.uZoom, cam.zoom); gl.uniform1f(U.uFrameSpan, cam.frameSpan); gl.uniform1f(U.uDistance, cam.marrowDistance);
+      const near=Number.isFinite(clipRange?.near)?Math.max(.004,clipRange.near):.004,far=Number.isFinite(clipRange?.far)?Math.max(20,near+.01,clipRange.far):20;
+      gl.uniform2f(U.uClipRange,near,far);
       gl.uniformMatrix3fv(U.uBasis, false, cam.marrowBasis);
       gl.uniform3f(U.uTarget, cam.target.x, cam.target.y, cam.target.z);
       if (cut && cut.strength > 0) {
