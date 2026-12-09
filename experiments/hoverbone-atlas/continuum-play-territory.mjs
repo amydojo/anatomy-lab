@@ -1,17 +1,23 @@
 // CONTINUUM 003 — compatibility adapter: physical bones remain independent;
 // a deterministic composite provides the existing archive/export triangle namespace.
-import {loadContinuum,atContinuum,qualifyStarts,candidateBones,bounds} from './continuum-territory.mjs';
+import {loadContinuum,atContinuum,qualifyStarts,candidateBones,bounds,PILOT_IDS,THORAX_IDS} from './continuum-territory.mjs';
 import {sha256} from './territory.mjs';
 import {createContinuumRider,createContinuumLock} from './continuum-flight.mjs';
 import {STEP} from '../reincarnation/continuum-rider.mjs';
 import {FOOTPRINT} from './terrain-intel.mjs';
-const ID='continuum-thorax-pilot',PART='continuum-thorax-pilot-composite';
-export const TERRITORIES={[ID]:{id:ID,part:PART,name:'THORAX',feature:'T4–T6',blurb:'Three vertebrae and six ribs in shared anatomical space.'}};
+export const PILOT='continuum-thorax-pilot',THORAX='continuum-thorax-full';
+const ID=PILOT,PART=PILOT+'-composite';
+export const TERRITORIES={
+ [THORAX]:{id:THORAX,part:THORAX+'-composite',name:'THORAX',feature:'T1–T12',blurb:'24 ribs, 12 vertebrae and sternum · one shared world.'},
+ [PILOT]:{id:PILOT,part:PART,name:'THORAX',feature:'T4–T6',blurb:'Original nine-bone playground.'}
+};
+export function inventoryFor(id){if(id===THORAX)return THORAX_IDS.slice();if(id===PILOT)return PILOT_IDS.slice();throw Error('Unknown territory');}
+export function entryBones(id){return id===THORAX?[...PILOT_IDS,'bonehub-vhf-sternum','bonehub-vhf-vertebra_t1','bonehub-vhf-vertebra_t12','bonehub-vhf-rib_1_left','bonehub-vhf-rib_1_right','bonehub-vhf-rib_10_left','bonehub-vhf-rib_10_right']:inventoryFor(id);}
 export const PRESETS={MACRO:4,PARK:8,MONUMENT:16};
 export const evidence={storage:'bundled',asset:null,spawns:[],trials:[]};
-export const chooseAsset=async()=>ID;
+export const chooseAsset=async()=>THORAX;
 let cached=null;
-export function compositeOf(parts,index){
+export function compositeOf(parts,index,partId=PART){
  const nv=parts.reduce((n,p)=>n+p.positions.length/3,0),nt=parts.reduce((n,p)=>n+p.indices.length/3,0);
  const positions=new Float32Array(nv*3),indices=new Uint32Array(nt*3),ranges=[];
  let v=0,t=0;
@@ -21,10 +27,10 @@ export function compositeOf(parts,index){
   ranges.push({id:p.id,start:t,end:t+p.indices.length/3,min:p.min,max:p.max});
   v+=p.positions.length/3;t+=p.indices.length/3;
  }
- const mesh={id:PART,name:'Thorax',category:'Bone',color:[.87,.81,.70],positions,indices,...bounds(parts)};
+ const mesh={id:partId,name:'Thorax',category:'Bone',color:[.87,.81,.70],positions,indices,...bounds(parts)};
  const namespace={
   locate(id,q,tol=4e-6){
-   if(id!==PART)return index.locate(id,q,tol);
+   if(id!==partId)return index.locate(id,q,tol);
    let best=null;
    for(const r of ranges){
     if(q.some((x,i)=>x<r.min[i]-tol||x>r.max[i]+tol))continue;
@@ -34,7 +40,7 @@ export function compositeOf(parts,index){
    return best;
   },
   point(id,tri,bary){
-   if(id!==PART)return index.point(id,tri,bary);
+   if(id!==partId)return index.point(id,tri,bary);
    const r=ranges.find(r=>tri>=r.start&&tri<r.end);if(!r)throw Error('Unknown composite triangle');
    return index.point(r.id,tri-r.start,bary);
   }
@@ -42,25 +48,36 @@ export function compositeOf(parts,index){
  return {mesh,namespace,ranges};
 }
 export async function loadTerritory(id,env){
- if(id!==ID)throw Error('Unknown territory');
- if(cached)return cached;
- const physical=await loadContinuum(env),{mesh,namespace,ranges}=compositeOf(physical.parts,physical.index);
+ const def=TERRITORIES[id];if(!def)throw Error('Unknown territory');
+ if(cached?.id===id)return cached;
+ const physical=await loadContinuum(env,{ids:inventoryFor(id),id}),{mesh,namespace,ranges}=compositeOf(physical.parts,physical.index,def.part);
  const digest=await sha256(new TextEncoder().encode(JSON.stringify({version:1,parts:physical.parts.map(p=>[p.id,physical.digests[p.id]]),origin:physical.transform.o})));
  evidence.asset=digest;
- cached={...physical,physical,def:TERRITORIES[ID],parts:[mesh],bones:physical.parts,index:namespace,digests:{[PART]:digest},assets:{...physical.assets,boneRanges:ranges},unitConversion:{auPerSourceMm:0.005,plantMetresPerAu:1/.085}};
+ cached={...physical,physical,def,parts:[mesh],bones:physical.parts,index:namespace,digests:{[def.part]:digest},assets:{...physical.assets,boneRanges:ranges},unitConversion:{auPerSourceMm:0.005,plantMetresPerAu:1/.085}};
  return cached;
 }
 export function at(base,scale){
  const physical=atContinuum(base.physical,scale);
- return {...base,physical,scale,world:physical.world,transform:physical.transform,identity:{...physical.identity,part:PART,digest:base.digests[PART],assets:base.assets,unitConversion:base.unitConversion}};
+ return {...base,physical,scale,world:physical.world,transform:physical.transform,identity:{...physical.identity,part:base.def.part,digest:base.digests[base.def.part],assets:base.assets,unitConversion:base.unitConversion}};
 }
 const spawnCache=new Map();
-export function namedSpawns(T){
- if(!spawnCache.has(T.scale))spawnCache.set(T.scale,qualifyStarts(T.physical,{samples:160,maxPerBone:1}).map(s=>({name:shortBone(s.bone),spawn:{...s.spawn,name:shortBone(s.bone)}})));
- const starts=spawnCache.get(T.scale);evidence.spawns=starts.map(s=>s.spawn.id);return starts;
+export function namedSpawns(T){return spawnCache.get(T.id+':'+T.scale)||[];}
+export async function prepareSpawns(T,onProgress=()=>{}){
+ const key=T.id+':'+T.scale;
+ if(!spawnCache.has(key)){
+  const ids=entryBones(T.id),starts=[];
+  for(const [i,id] of ids.entries()){
+   onProgress('Checking entry '+(i+1)+' / '+ids.length);
+   const found=qualifyStarts(T.physical,{samples:160,maxPerBone:1,boneIds:[id]});
+   starts.push(...found.map(s=>({name:shortBone(s.bone),spawn:{...s.spawn,name:shortBone(s.bone)}})));
+   await new Promise(r=>setTimeout(r,0));
+  }
+  spawnCache.set(key,starts);
+ }
+ const starts=spawnCache.get(key);evidence.spawns=starts.map(s=>s.spawn.id);return starts;
 }
 export function shortBone(id){
- if(!id)return '—';return String(id).replace('bonehub-vhf-vertebra_','').replace('bonehub-vhf-rib_','RIB ').replace('_left',' L').replace('_right',' R').toUpperCase();
+ if(!id)return '—';return String(id).replace('bonehub-vhf-sternum','STERNUM').replace('bonehub-vhf-vertebra_','').replace('bonehub-vhf-rib_','RIB ').replace('_left',' L').replace('_right',' R').toUpperCase();
 }
 export function trial(T,spawn){
  const r=createContinuumRider(T.physical,spawn);let maxIntrusion=-Infinity;

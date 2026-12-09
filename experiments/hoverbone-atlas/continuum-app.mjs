@@ -32,7 +32,7 @@ import { linkEnergy, DEG } from '../caster/plant.mjs';
 import { MATERIALS } from '../caster/afterburn.mjs';
 import { afterburnPose, advanceSpin, rigFor } from '../hoverbone-afterburn/afterburn-pose.mjs';
 import { TERRITORIES as sharedTerritories } from './territory.mjs';
-import { TERRITORIES, loadTerritory, at, chooseAsset, namedSpawns, trial, evidence, PRESETS } from './continuum-play-territory.mjs';
+import { TERRITORIES, loadTerritory, at, chooseAsset, namedSpawns, prepareSpawns, trial, evidence, PRESETS, PILOT, THORAX } from './continuum-play-territory.mjs';
 import {createRide,shortBone,createMagnet,neighbors} from './continuum-play-territory.mjs';
 Object.assign(sharedTerritories,TERRITORIES);
 import { survey, validateSpawn, vertexNormals } from './terrain-intel.mjs';
@@ -110,7 +110,7 @@ const ant=createAntCamera(),orbitGestures=createOrbitGestures(ant);let antPath=[
 let anticipationTime=0;
 const airCamera=createAirborneCamera({enabled:new URLSearchParams(location.search).get('pursuit')!=='off'}),airCamEnabled=new URLSearchParams(location.search).get('aircam')!=='off';
 let landingFx=null;
-const BUILD = 'HOVER BONE / CONTINUUM 005 / ORBIT';
+const BUILD = 'HOVER BONE / CONTINUUM 006 / THORAX';
 const previousBuild = aligned?'HOVER BONE / RESONANCE 004 / '+phaseArm:visualChoice==='classic'?'HOVER BONE / RESONANCE 001':visualChoice==='regulation'?'HOVER BONE / RESONANCE 002':'HOVER BONE / RESONANCE 003';
 const $ = (id) => document.getElementById(id);
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -295,7 +295,7 @@ async function enterTerritory(id, scale, spawnName = null, explicitSpawn = null)
     status('Loading specimen');
     const candidate=at(await loadTerritory(id,{...env(),onProgress:status}),scale);
     status('Validating bone spawns');
-    const nextSpawns=namedSpawns(candidate);
+    const nextSpawns=await prepareSpawns(candidate,status);
     if(!nextSpawns.length)throw Error('No validated bone spawn at '+fmtScale(scale));
     const ordered=nextSpawns.slice().sort((a,b)=>Number(b.name===spawnName)-Number(a.name===spawnName));
     if(explicitSpawn){const h=candidate.world.ray(add(explicitSpawn.point,mul(explicitSpawn.normal,.006)),mul(explicitSpawn.normal,-1),.025);if(h){const sp={...explicitSpawn,id:h.id,point:h.point,normal:h.normal};if(validateSpawn(candidate,sp).ok)ordered.unshift({name:sp.name||'LINE START',spawn:sp});}}
@@ -311,7 +311,7 @@ async function enterTerritory(id, scale, spawnName = null, explicitSpawn = null)
     if(loadedBones!==id){renderer.clearBones();loadedBones=id;}
     status('Shading matched specimen');
     await applyAnatomy('FULL');
-    store('continuum003.territory',JSON.stringify({id,scale,spawn:chosen.name}));
+    store('continuum006.territory',JSON.stringify({id,scale,spawn:chosen.name}));
     reset();if(ghost)rebuildGhost();
     veil.classList.add('done');veil.classList.remove('veil');syncWhere();return T;
   }catch(e){
@@ -323,7 +323,7 @@ async function enterTerritory(id, scale, spawnName = null, explicitSpawn = null)
 function syncWhere() {
   const q = qualification?.territories?.[T.id];
   presetName = q ? (Object.entries(q.presets).find(([, v]) => Math.abs(v - T.scale) < 1e-9)?.[0] || 'CUSTOM') : '';
-  $('where2').textContent = `${T.def.name} · ${fmtScale(T.scale)}`;
+  $('where2').textContent = `${T.def.name} · ${T.bones.length} BONES · ${fmtScale(T.scale)}`;
   $('terrain').textContent = `${T.def.name} · ${fmtScale(T.scale)}`;
   document.body.classList.toggle('single-tooth',false);
 }
@@ -379,7 +379,7 @@ async function prepareTrailerScenes(){
    const q=qualification.territories[id];if(!q?.admitted||scale<q.min||scale>q.max)continue;
    status('Preparing trailer · '+id.toUpperCase());
    const world=at(await loadTerritory(id,{...env(),onProgress:status}),scale);
-   const candidates=namedSpawns(world,survey(world,160)),chosen=candidates.find(x=>x.name===preferred)||candidates[0];
+   const candidates=await prepareSpawns(world,status),chosen=candidates.find(x=>x.name===preferred)||candidates[0];
    if(!chosen)continue;
    const actor=createResonantRider({world:world.world,surface:world.surface,spawn:chosen.spawn});
    const key=id+':FULL';if(!renderer.hasBones(key)){renderer.showBones(key);for(const p of world.parts)renderer.addBone(p,vertexNormals(p));}
@@ -405,10 +405,10 @@ async function boot() {
     renderer.setAfterburn(rigFor((await import('../caster/plant.mjs')).presetParams('rider002')), MATERIALS);
     if(introLoading)document.body.classList.add('cinematic-load');
     status('Loading territories');
-    const selected=await chooseAsset(status);
+    const selected=new URLSearchParams(location.search).get('territory')==='pilot'?PILOT:await chooseAsset(status);
 
     qualification={territories:Object.fromEntries(Object.keys(TERRITORIES).map(id=>[id,{admitted:true,min:4,max:16,default:'PARK',presets:PRESETS,measured:[],spawns:[],source:'BoneHub VHF · CC BY 4.0 · source-space experimental layout; registration unverified'}]))};
-    const saved = (() => { try { return JSON.parse(store('continuum003.territory') || 'null'); } catch { return null; } })();
+    const saved = (() => { try { return new URLSearchParams(location.search).has('territory')?null:JSON.parse(store('continuum006.territory') || 'null'); } catch { return null; } })();
     const ok = saved && qualification.territories[saved.id]?.admitted && saved.scale >= qualification.territories[saved.id].min && saved.scale <= qualification.territories[saved.id].max;
     if(introLoading){
       await enterTerritory('cranium',3,'VERTEX');
@@ -460,11 +460,11 @@ async function boot() {
       document.body.classList.add('overture','director-enabled');
       document.body.classList.add('experience');
       introLoading=false;
-    }else {try{await enterTerritory(ok?saved.id:selected,ok?saved.scale:8,ok?saved.spawn:null);}catch(e){if(ok&&saved.scale!==8)await enterTerritory(selected,8);else throw e;}}
+    }else {const id=ok?saved.id:selected;try{await enterTerritory(id,ok?saved.scale:8,ok?saved.spawn:null);}catch(e){if(id===THORAX){console.warn('Full thorax unavailable; falling back to original pilot',e);evidence.fullFallback=e.message;await enterTerritory(PILOT,8);}else if(ok&&saved.scale!==8)await enterTerritory(PILOT,8);else throw e;}}
     $('loader').classList.remove('done');$('loader').classList.add('veil');
     status('DISTRICT · QUALIFYING ENTRY ROUTE');
     // Standard entry contact is already validated; no repeated flight school scan.
-    schoolReport=null;flash('CONTINUUM · '+T.def.name);
+    schoolReport=null;flash(evidence.fullFallback?'FULL THORAX UNAVAILABLE · PILOT LOADED':T.bones.length+' BONES · '+T.def.feature);
     $('loader').classList.remove('veil');
     imprint = createImprint({ app, renderer, storeReady });
     buildTerritorySheet();
@@ -1021,7 +1021,7 @@ document.addEventListener('visibilitychange', () => { last = performance.now(); 
 addEventListener('pagehide', () => { if (rider) {interruptRelease('pagehide');recorder.checkpoint(rider);} });
 
 // ---------------- TERRITORY sheet ----------------
-let pick = { id: 'femur', scale: 1, spawn: null };
+let pick = { id: THORAX, scale: 8, spawn: null };
 const toSlider = (q, s) => Math.round((Math.log(s / q.min) / Math.log(q.max / q.min)) * 1000);
 const fromSlider = (q, v) => { const s = q.min * Math.pow(q.max / q.min, v / 1000); return Math.round(s * 20) / 20; };
 function buildTerritorySheet() {
@@ -1037,7 +1037,7 @@ function buildTerritorySheet() {
   }
   const select=$('toothSelect');select.hidden=true;select.previousElementSibling.hidden=true;select.replaceChildren(new Option('Choose bone',''));for(const [id,def] of Object.entries(TERRITORIES))if(id.startsWith('tooth-'))select.add(new Option(def.feature+' · '+def.name,id));select.onchange=()=>{if(!select.value)return;pick.id=select.value;pick.scale=PRESETS.PARK;pick.spawn=null;syncTerritorySheet();};
   $('scaleSlider').oninput = (e) => { const q = qualification.territories[pick.id]; pick.scale = fromSlider(q, +e.target.value); syncTerritorySheet(false); };
-  $('territoryGo').onclick = async () => { $('territoryStatus').textContent = ''; try { await enterTerritory(pick.id, pick.scale, pick.spawn); go('ride'); syncTerritorySheet(); } catch (e) { $('territoryStatus').textContent = e.message; } };
+  $('territoryGo').onclick = async () => { $('territoryStatus').textContent = ''; try { await enterTerritory(pick.id, pick.scale, pick.spawn); pick={id:T.id,scale:T.scale,spawn:spawn.name};go('ride'); syncTerritorySheet(); } catch (e) { $('territoryStatus').textContent = e.message; } };
   syncTerritorySheet();
 }
 function syncTerritorySheet(moveSlider = true) {
