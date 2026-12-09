@@ -30,6 +30,13 @@ export const LOWER_LEG_IDS=['left','right'].flatMap(side=>['tibia','fibula','pat
 export const LEG_GATE_IDS=[...ARM_GATE_IDS,...LOWER_LEG_IDS];
 // Preserve both femurs for knee context without loading the pelvis or upper world.
 export const KNEE_PARK_IDS=[...FEMUR_IDS,...LOWER_LEG_IDS];
+// The source groups phalanges by digit: 18 source meshes per hand, not 27 separate bones.
+const HAND_NAMES=['capitate','hamate','lunate','pisiform','scaphoid','trapezium','trapezoid','triquetrum',...Array.from({length:5},(_,i)=>'metacarpal_'+(i+1)),...Array.from({length:5},(_,i)=>'phalange_hand_'+(i+1))];
+export const HAND_IDS=['left','right'].flatMap(side=>HAND_NAMES.map(n=>P+n+'_'+side));
+export const HAND_GATE_IDS=[...LEG_GATE_IDS,...HAND_IDS];
+export const HAND_PARK_IDS=[...HAND_IDS,...ARM_IDS.filter(id=>/radius_|ulna_/.test(id))];
+// Bound initial spawn surveying; every loaded structure remains a transfer candidate.
+export const HAND_ENTRY_IDS=['left','right'].flatMap(side=>['radius','ulna','scaphoid','capitate','hamate','metacarpal_1','metacarpal_3','metacarpal_5','phalange_hand_3'].map(n=>P+n+'_'+side));
 // Upper rib and spinal context preserves real spatial relationships to the girdle.
 export const SHOULDER_PARK_IDS=[...SHOULDER_IDS,P+'sternum',P+'vertebra_c7',...[1,2,3,4,5,6].flatMap(n=>[P+'vertebra_t'+n,P+'rib_'+n+'_left',P+'rib_'+n+'_right'])];
 const I=[1,0,0,0,1,0,0,0,1];
