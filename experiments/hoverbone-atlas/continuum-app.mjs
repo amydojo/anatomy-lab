@@ -43,7 +43,7 @@ import { fidelity } from './lines.mjs';
 import { createImprint } from './imprint.mjs';
 import { createContinuity,project } from './continuity.mjs';
 import {createIgnition,ignitionVisual,buttonTarget,automaticRelease} from './face-value.mjs';
-import {createDirector,copyCamera,drawInvitation} from './director.mjs';
+import {createDirector,copyCamera,drawInvitation,boundsOf} from './director.mjs';
 import {createKineticDirector,createScore} from './kinetic-director.mjs';
 import {createKineticDirector as createInvitationDirector} from './invitation-director.mjs';
 import {createKineticDirector as createTrailerDirector,DURATION as TRAILER_DURATION} from './trailer-director.mjs';
@@ -52,7 +52,7 @@ import {createKineticDirector as createFullTrailer,DURATION as FULL_TRAILER_DURA
 import {createKineticDirector as createThresholdTrailer} from './threshold-trailer.mjs';
 const launchParams=new URLSearchParams(location.search);
 import {DURATION as CHROMATIC_DURATION,CHAPTERS as CHROMATIC_CHAPTERS,cue as chromaticCue,intent as chromaticIntent,action as chromaticAction,lens as chromaticLens,chapterTitle as chromaticTitle} from './chromatic-performance.mjs';
-let chromaticFilm=launchParams.get('film')==='chromatic',filmStarted=false,filmTime=0,filmChapter=null,filmSwitch=false,filmExit=false,filmClear=0,filmExitAge=0,filmLastAttempt=-10,filmActionChapter='',filmAttemptCount=0;
+let chromaticFilm=launchParams.get('film')==='chromatic',filmStarted=false,filmSound=false,filmTime=0,filmChapter=null,filmSwitch=false,filmExit=false,filmClear=0,filmExitAge=0,filmLastAttempt=-10,filmActionChapter='',filmAttemptCount=0;
 const filmPrepared=new Map(),filmTried=new Set(),filmEvidence={chapters:[],magnetRequests:0,magnetLaunches:0,landings:0,boosts:0,issues:[]};
 const filmTerritory=k=>k==='hand'?HAND_PARK:k==='leg'?LEG_PARK:PILOT;
 const installedApp=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
@@ -558,8 +558,7 @@ function updateChromaticFilm(real,now){
  if(!filmStarted||filmSwitch)return false;
  if(filmExit)return true;
  const audio=$('scoreAudio');
- if(localScore.ready&&audio.src&&audio.currentTime>0&&!audio.ended){if(!audio.paused)filmTime=Math.max(filmTime,audio.currentTime);}
- else if(audio.ended)filmTime=96;
+ if(filmSound){if(audio.ended)filmTime=96;else if(!audio.paused)filmTime=Math.max(filmTime,audio.currentTime);else return false;}
  else filmTime+=real;
  if(filmTime>=96){beginFilmExit();return true;}
  const c=chromaticCue(filmTime);if(c!==filmChapter){if(filmTerritory(c.territory)!==T.id){void cutFilmChapter(c);return false;}paintFilmChapter(c);}
@@ -663,7 +662,7 @@ function frame(now) {
   // Do not run the rig, solver, or director with dt=0 while waiting for audio.
   if(launchSelectionActive){if(launchSelectionDirty||launchSelectionSize!==W+'x'+H){launchSelectionDirty=false;launchSelectionSize=W+'x'+H;cam.width=W;cam.height=H;try{draw(now);}catch(e){console.warn('Selection preview unavailable',e);}}requestAnimationFrame(frame);return;}
   if(scoreGate){requestAnimationFrame(frame);return;}
-  if(chromaticFilm&&!updateChromaticFilm(real,now)){acc=0;requestAnimationFrame(frame);return;}
+  if(chromaticFilm&&(document.hidden||!updateChromaticFilm(real,now))){acc=0;requestAnimationFrame(frame);return;}
   if (screen === 'imprint') { tour.pause();imprint.frame(real); requestAnimationFrame(frame); return; }
   if(director&&!director.active&&document.body.classList.contains('overture'))clearIntro();
   let watching=director&&(director.mode==='overture'||director.mode==='invitation'||(publicInitiation&&director.active));
@@ -749,7 +748,7 @@ function frame(now) {
   }else cameraGuard.suspend();
   const baselineCam=copyCamera(cam);
   if(quietRide&&!chromaticFilm)Object.assign(cam,ant.frame(cam,T,bd.gimbal,real,{airborne:rider.airborne,path:antPath}));
-  if(chromaticFilm&&!filmExit){cam.zoom=chromaticLens(filmTime,!!rider.airborne,!!rider.m.overdrive.boost,magnet.state.state==='locking');cam.anchorY=H>W?.49:.5;}
+  if(chromaticFilm&&!filmExit){cam.zoom=chromaticLens(filmTime,!!rider.airborne,!!rider.m.overdrive.boost,magnet.state.state==='locking');cam.anchorY=H>W?.49:.5;const a=filmTime-(filmChapter?.at??0);if(filmChapter?.at>=10&&a<2.2&&!rider.airborne&&!rider.m.overdrive.boost){const {center,radius}=boundsOf(T);cam.target={x:center[0],y:center[1],z:center[2]};cam.marrowDistance=Math.max(.34,radius*3.7);cam.zoom=1.22/radius;cam.anchorY=.43;}}
   if(chromaticFilm&&filmExit)qualifyChromaticExit(real);
   const d0 = performance.now(); draw(now); const drawMs = performance.now() - d0;
   if(liveCam&&!arrivalChanged)Object.assign(cam,liveCam);
@@ -965,7 +964,7 @@ function go(next) {
 }
 $('initiationSkip').onclick=()=>{if(publicInitiation)director?.touch();};
 addEventListener('keydown',e=>{if(e.code==='Escape'&&publicInitiation)director?.touch();});
-function startCinema(){if(chromaticFilm){filmStarted=true;filmTime=0;}scoreGate=false;$('scoreGate').hidden=true;last=performance.now();$('introSound').style.display='block';$('introSound').textContent=localScore.playing?'SOUND ON':'SOUND';}
+function startCinema(){if(chromaticFilm){filmStarted=true;filmSound=localScore.playing;filmTime=0;}scoreGate=false;$('scoreGate').hidden=true;last=performance.now();$('introSound').style.display='block';$('introSound').textContent=localScore.playing?'SOUND ON':'SOUND';}
 $('scoreFile').onchange=e=>{const f=e.target.files?.[0];if(!f)return;try{localScore.select(f);$('scoreStatus').textContent=localScore.name+' · ready to preview';$('scoreAudio').hidden=false;$('scoreStart').disabled=false;localScore.save();}catch(e){$('scoreStatus').textContent=e.message;}};
 $('scoreStart').onclick=async()=>{if(scoreBusy)return;scoreBusy=true;$('scoreStatus').textContent='Starting audio…';$('scoreStart').disabled=true;let timer;try{const started=await Promise.race([localScore.start(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Audio did not start within 8 seconds')),8000);})]);if(started&&scoreGate)startCinema();}catch(e){localScore.silence();if(scoreGate)$('scoreStatus').textContent=(e.message||'Playback unavailable')+' · Try again or enter silently.';}finally{clearTimeout(timer);scoreBusy=false;$('scoreStart').disabled=!localScore.ready;}};
 $('scoreSilent').onclick=()=>{localScore.silence();startCinema();};
@@ -1163,7 +1162,7 @@ addEventListener('keydown',e=>{if(e.code==='KeyV'&&!e.repeat&&!e.target.closest?
 syncAnt();
 $('camBtn').textContent='RIDE · STEADY';$('camBtn').disabled=true;$('camBtn').onclick=null;
 $('resetBtn').onclick = () => { if(territoryBusy||!rider)return;tour.event('respawn');recorder.end(rider,'reset'); reset(); };
-document.addEventListener('visibilitychange', () => { tour.pause();last = performance.now(); acc = 0; if (document.visibilityState === 'hidden' && rider) {if(publicInitiation)director?.touch();magnet.cancel('hidden');padInput.reset();score.silence();localScore.silence();if(invitationIntro)$('introSound').textContent='SOUND';interruptRelease('hidden');for(const t of thumbs){t.id=null;t.active=false;t.u=0;}recorder.checkpoint(rider);} });
+document.addEventListener('visibilitychange', () => { tour.pause();last = performance.now(); acc = 0; if (document.visibilityState === 'hidden' && rider) {if(chromaticFilm&&filmSound&&!filmExit){$('scoreAudio').pause();const b=$('chromaticSkip');if(b){b.textContent='RESUME FILM';b.onclick=()=>{$('scoreAudio').play().then(()=>{b.textContent='SKIP FILM';b.onclick=beginFilmExit;}).catch(()=>{});};}return;}if(publicInitiation)director?.touch();magnet.cancel('hidden');padInput.reset();score.silence();localScore.silence();if(invitationIntro)$('introSound').textContent='SOUND';interruptRelease('hidden');for(const t of thumbs){t.id=null;t.active=false;t.u=0;}recorder.checkpoint(rider);} });
 addEventListener('pagehide', () => { if (rider) {interruptRelease('pagehide');recorder.checkpoint(rider);}if(tourMode){tour.event('archive',{pending:archivePending,error:archiveError,lastSaved:archiveLastSaved});tour.close('pagehide');} });
 if(tourMode){
  canvas.addEventListener('webglcontextlost',()=>tour.event('context-lost'));
