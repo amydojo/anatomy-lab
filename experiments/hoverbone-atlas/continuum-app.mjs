@@ -53,7 +53,8 @@ import {createKineticDirector as createThresholdTrailer} from './threshold-trail
 const launchParams=new URLSearchParams(location.search);
 import {DURATION as CHROMATIC_DURATION,CHAPTERS as CHROMATIC_CHAPTERS,cue as chromaticCue,intent as chromaticIntent,action as chromaticAction,lens as chromaticLens,chapterTitle as chromaticTitle} from './chromatic-performance.mjs';
 import {createFilmOptics} from './chromatic-cinematography.mjs';
-const filmOptics=createFilmOptics();let filmShot=null;
+import {story as genesisStory,createTraceExtent,imprintView} from './genesis.mjs';
+const filmOptics=createFilmOptics(),filmTrace=createTraceExtent();let filmShot=null,filmMark=false,filmMarkDecided=false,filmBirthVeil=null;
 let chromaticFilm=launchParams.get('film')==='chromatic',filmStarted=false,filmSound=false,filmTime=0,filmChapter=null,filmSwitch=false,filmExit=false,filmClear=0,filmExitAge=0,filmLastAttempt=-10,filmActionChapter='',filmAttemptCount=0;
 const filmPrepared=new Map(),filmAdmissions=new Map(),filmTried=new Set(),filmEvidence={chapters:[],magnetRequests:0,magnetLaunches:0,landings:0,boosts:0,issues:[],cuts:[],audioEvents:[]};
 const filmTerritory=k=>k==='hand'?HAND_PARK:k==='leg'?LEG_PARK:PILOT;
@@ -301,6 +302,7 @@ const recorder = createAtlasRecorder({
 let drawing = null, drawState = [{ last: null, seg: 0 }, { last: null, seg: 0 }], sessionTime = 0;
 const ORANGE = [0.98, 0.45, 0.11], ORCHID = [0.95, 0.12, 0.54], IVORY = [0.94, 0.9, 0.84], INK = [0, 0, 0];
 function resetDrawing() {
+  if(chromaticFilm){filmTrace.reset();filmMark=false;filmMarkDecided=false;}
   if (drawing) drawing.forEach((l) => l.clear());
   drawing = [createTrailLayer(renderer, { color: ORANGE, alpha: 0.42, lift: trailLift() }), createTrailLayer(renderer, { color: ORCHID, alpha: 0.42, lift: trailLift() })];
   drawState = [{ last: null, seg: 0 }, { last: null, seg: 0 }]; sessionTime = 0;
@@ -310,7 +312,7 @@ function feedDrawing() {
     const s = drawState[i];
     if (!g.supported) { if (s.last) { s.last = null; s.seg++; } return; }
     if (s.last) { const d = Math.hypot(...sub(g.point, s.last)); if (d > BREAK * SPACING) s.seg++; else if (d < SPACING) return; }
-    drawing[i].add(g.point, g.normal, sessionTime, s.seg); s.last = g.point;
+    drawing[i].add(g.point, g.normal, sessionTime, s.seg); if(chromaticFilm)filmTrace.add(g.point); s.last = g.point;
   });
 }
 
@@ -553,9 +555,10 @@ async function prepareChromaticFilm(){
  if(renderer.contextLost)throw Error('Film graphics memory unavailable. Reload or enter directly.');
  paintFilmChapter(CHROMATIC_CHAPTERS[0]);
  const overlay=document.createElement('div');overlay.id='chromaticCaption';overlay.setAttribute('aria-hidden','true');overlay.innerHTML='<small></small><strong></strong><span></span>';document.body.append(overlay);
+ filmBirthVeil=document.createElement('div');filmBirthVeil.id='genesisBirthVeil';filmBirthVeil.setAttribute('aria-hidden','true');document.body.append(filmBirthVeil);
  const skip=document.createElement('button');skip.id='chromaticSkip';skip.textContent='SKIP FILM';skip.onclick=()=>{filmStarted=true;scoreGate=false;$('scoreGate').hidden=true;beginFilmExit();};document.body.append(skip);
  veil.classList.add('done');veil.classList.remove('veil');
- scoreGate=true;$('scoreGate').hidden=false;$('scoreGate').querySelector('h1').textContent='HOVER BONE';$('scoreGate').querySelector('small').textContent='MAPO DOFU™ INDUSTRIES / CHROMATIC PERFORMANCE';$('scoreStatus').textContent='Preparing original score…';$('scoreStart').textContent='PLAY FILM';$('scoreSilent').textContent='WATCH SILENTLY';$('scoreFile').hidden=true;$('scoreAlternate').hidden=true;
+ scoreGate=true;$('scoreGate').hidden=false;$('scoreGate').querySelector('h1').textContent='HOVER BONE';$('scoreGate').querySelector('small').textContent='MAPO DOFU™ INDUSTRIES / GENESIS';$('scoreStatus').textContent='Preparing original score…';$('scoreStart').textContent='PLAY FILM';$('scoreSilent').textContent='WATCH SILENTLY';$('scoreFile').hidden=true;$('scoreAlternate').hidden=true;
  await localScore.restore();const audio=$('scoreAudio');for(const event of ['waiting','stalled','pause','playing','error','ended'])audio.addEventListener(event,()=>{if(chromaticFilm&&filmStarted)filmEvidence.audioEvents.push({event,time:audio.currentTime,readyState:audio.readyState});});$('scoreStart').disabled=!localScore.ready;$('scoreStatus').textContent=localScore.ready?'THE FLOOR IS BREATHING · V046':'Original score unavailable';if(!localScore.ready){$('scoreFile').hidden=false;$('scoreAlternate').hidden=false;}
 }
 function cutFilmChapter(c){
@@ -578,7 +581,7 @@ function cutFilmChapter(c){
  paintFilmChapter(c);acc=0;filmEvidence.cuts.push({at:c.at,territory:T.id,ms:performance.now()-started});
 }
 function beginFilmExit(){
- if(filmExit)return;filmExit=true;filmTime=96;filmExitAge=0;filmClear=0;localScore.silence();magnet.cancel('film exit');acc=0;
+ if(filmExit)return;filmMark=false;filmBirthVeil?.remove();filmExit=true;filmTime=96;filmExitAge=0;filmClear=0;localScore.silence();magnet.cancel('film exit');acc=0;
 }
 function updateChromaticFilm(real,now){
  if(!filmStarted||filmSwitch)return false;
@@ -592,17 +595,24 @@ function updateChromaticFilm(real,now){
  if(key!==filmActionChapter){filmActionChapter=key;filmAttemptCount=0;filmLastAttempt=-10;}
  if(action==='magnet'&&!rider.airborne&&magnet.state.state!=='locking'&&filmAttemptCount<3&&filmTime-filmLastAttempt>2.7&&currentTargets().length){filmLastAttempt=filmTime;filmAttemptCount++;filmEvidence.magnetRequests++;queueJump('film');}
  if(action==='boost'&&filmAttemptCount<1&&canRelease()){if(requestLaunch('film-actual-charge')){filmAttemptCount++;filmEvidence.boosts++;}}
- const cap=$('chromaticCaption'),title=chromaticTitle(filmTime),od=rider.m.overdrive;
- cap.children[0].textContent=T.def.name+' / '+getColorway().toUpperCase()+' / '+getBoardColorway().toUpperCase();
- cap.children[1].textContent=title||(rider.airborne?'MAGNETIC TRANSFER':magnet.state.state==='locking'?'MAGNETIC LOCK':od.boost?'ELASTIC RELEASE':'');
- cap.children[2].textContent=od.boost?Math.round(od.output)+' W':action==='boost'?Math.round(od.stored)+' J · STORED':rider.airborne?shortBone(rider.transferState.to):'';
+ const narrative=genesisStory(filmTime);
+ // Never interrupt an in-flight transfer or an active release to show artwork.
+ if(narrative.mark&&!filmMarkDecided&&!rider.airborne&&!rider.m.overdrive.boost&&magnet.state.state!=='locking'){
+   filmMarkDecided=true;filmMark=!!filmTrace.region()&&drawing.some(l=>l.items(Infinity,.9,sessionTime).some(t=>t.chunk?.count>0));
+   filmEvidence.imprint={admitted:filmMark,points:filmTrace.points,territory:T.id,at:filmTime};
+ }
+ if(!narrative.mark)filmMark=false;
+ const cap=$('chromaticCaption');cap.children[0].textContent=filmMark?narrative.imprintLabel:'';
+ cap.children[1].textContent=narrative.title;cap.children[2].textContent='';
+ cap.style.opacity=String(narrative.opacity);
+ if(filmBirthVeil)filmBirthVeil.style.opacity=String(narrative.darkness);
  return true;
 }
 function qualifyChromaticExit(real){
  filmExitAge+=real;
  const g=cameraGuard.last,valid=!rider.airborne&&rider.regions().every(x=>x.supported)&&rider.intrusion()<=0;
  filmClear=valid&&g&&!g.blocked&&!g.sweepBlocked&&g.framed&&g.turn<.035?filmClear+1:0;
- if(filmClear>=10){recorder.end(rider,'film performance');resetDrawing();clearResonance();padInput.reset();for(const k in keys)keys[k]=false;for(const t of thumbs){t.id=null;t.active=false;t.u=0;}filmPrepared.clear();filmAdmissions.clear();renderer.releaseBonesExcept(T.id+':FULL');chromaticFilm=false;document.body.classList.remove('overture','chromatic-film');$('chromaticCaption')?.remove();$('chromaticSkip')?.remove();$('introSound').style.display='none';acc=0;flash('FIND YOUR RHYTHM');return;}
+ if(filmClear>=10){recorder.end(rider,'film performance');resetDrawing();clearResonance();padInput.reset();for(const k in keys)keys[k]=false;for(const t of thumbs){t.id=null;t.active=false;t.u=0;}filmPrepared.clear();filmAdmissions.clear();renderer.releaseBonesExcept(T.id+':FULL');chromaticFilm=false;document.body.classList.remove('overture','chromatic-film');$('chromaticCaption')?.remove();$('chromaticSkip')?.remove();filmBirthVeil?.remove();filmMark=false;$('introSound').style.display='none';acc=0;flash('FIND YOUR RHYTHM');return;}
  if(filmExitAge>1.8&&!rider.airborne){
   filmTried.add(spawn.id+':'+spawn.point.join(','));
   const alt=spawns.find(s=>{const k=s.spawn.id+':'+s.spawn.point.join(',');if(filmTried.has(k))return false;filmTried.add(k);const q=trial(T,s.spawn);return q.supported&&q.maxIntrusion<=0;});
@@ -693,7 +703,7 @@ function frame(now) {
   if (screen === 'imprint') { tour.pause();imprint.frame(real); requestAnimationFrame(frame); return; }
   if(director&&!director.active&&document.body.classList.contains('overture'))clearIntro();
   let watching=director&&(director.mode==='overture'||director.mode==='invitation'||(publicInitiation&&director.active));
-  if(screen==='ride'&&!watching&&!ant.state.explore&&magnet.state.state!=='locking')acc+=real;
+  if(screen==='ride'&&!watching&&!ant.state.explore&&magnet.state.state!=='locking'&&!filmMark)acc+=real;
   else acc=0;
   if(arrivalTrails&&!watching){arrivalAge+=real;if(arrivalAge>=12){arrivalTrails.forEach(x=>x.clear());arrivalTrails=null;}}
   try{padState=padInput.read(navigator.getGamepads?.()||[]);}catch{padState={connected:false,nose:0,tail:0,jump:false};}
@@ -777,7 +787,8 @@ function frame(now) {
   if(quietRide&&!chromaticFilm)Object.assign(cam,ant.frame(cam,T,bd.gimbal,real,{airborne:rider.airborne,path:antPath}));
   filmShot=null;
   if(chromaticFilm&&!filmExit){
-    try{filmShot=filmOptics.frame(baselineCam,T,rider,filmTime,{locking:magnet.state.state==='locking',path:antPath});
+    try{filmShot=filmMark?imprintView(baselineCam,T,filmTrace.region(),filmTime):null;
+     if(!filmShot)filmShot=filmOptics.frame(baselineCam,T,rider,filmTime,{locking:magnet.state.state==='locking',path:antPath});
      const q=filmShot.camera;if(![q.zoom,q.marrowDistance,q.target.x,q.target.y,q.target.z,...q.marrowBasis].every(Number.isFinite)||q.zoom<=0||q.marrowDistance<=0)throw Error('Invalid film optics');
      Object.assign(cam,q);
     }catch(e){filmShot=null;Object.assign(cam,baselineCam);if(filmEvidence.issues.length<40)filmEvidence.issues.push('Optics fallback: '+e.message);}
@@ -867,7 +878,8 @@ function draw(now) {
   const tension = clamp(linkEnergy(actor.m) / 14, 0, 1);
   const i0 = performance.now();
   const layers=performing?(scene?.layers||demoDrawing):drawing;
-  const trails = layers?[...layers[0].items(Infinity,undefined,performing?Infinity:sessionTime), ...layers[1].items(Infinity,undefined,performing?Infinity:sessionTime)]:[];
+  const markView=filmShot?.kind==='imprint',lineLimit=markView?sessionTime*filmShot.trailLimit:Infinity;
+  const trails = layers?[...layers[0].items(lineLimit,markView?.95:undefined,performing?Infinity:sessionTime), ...layers[1].items(lineLimit,markView?.95:undefined,performing?Infinity:sessionTime)]:[];
   if(!performing&&arrivalTrails){const alpha=.78*Math.max(0,1-arrivalAge/12);trails.push(...arrivalTrails[0].items(Infinity,alpha),...arrivalTrails[1].items(Infinity,alpha));}
   trailItemsMs = performance.now() - i0; trailDrawCount = trails.length;
   let ghostPose = null;
@@ -885,13 +897,14 @@ function draw(now) {
   renderer.frame(cam, { width: W, height: H }, {
     clipRange:filmShot?.clip??(!performing&&screen==='ride'?ant.clip(cam,b.gimbal):null),
     ...(filmShot?.kind==='ant'?{fog:.15}:!performing&&screen==='ride'&&ant.state.active?{fog:1-.85*ant.state.amount}:{}),
-    models: afterburn ? null : vehicleModels(b), afterburnPose: embodiedPose, ignition:faceVisual,
-    ghostPose, tension, glowColorRuns: runs, trails, trailStyle:performing?'classic':getTrailStyle(), trailExpression:performing?'original':getTrailExpression(), boneModel: boneModel(renderT.scale),
+    models: markView||afterburn ? null : vehicleModels(b), afterburnPose: markView?null:embodiedPose, ignition:markView?null:faceVisual,
+    ghostPose:markView?null:ghostPose, tension, glowColorRuns: markView?[]:runs, trails, trailStyle:markView?filmShot.style:performing?'classic':getTrailStyle(), trailExpression:markView?filmShot.expression:performing?'original':getTrailExpression(), boneModel: boneModel(renderT.scale),
     lighting:presentedLighting?{...viewLighting(renderT,cam,b,presentedLighting.mix,presentedLighting.ride),grade:performing&&directorFrame?.mode==='overture'?cinematicGrade(director?.elapsed,presentedLighting.ride,continuityGrade):[0,0,0,0]}:null,
     typography:thresholdTrailer&&!spatialType&&directorFrame?.copy?{text:directorFrame.copy,opacity:directorFrame.opacity??1,y:directorFrame.invite?-.62:-.60,behind:directorFrame.copy.startsWith("You've")}:null,
     worldTypography:spatialType&&directorFrame?.mode==='overture'?spatialTitles.frame(director.elapsed,cam,renderT.world,{arrivalCamera:directorFrame.arrivalCamera}):null,
-    boneAlpha:1,
-    cut: filmShot?.kind==='ant'||filmShot?.kind==='hero'?null:performing?(directorFrame.cut?{point:actor.visual().p,strength:.9,style:'ghost'}:null):cameraGuard.last?(cameraGuard.ghost>0&&ant.state.amount<.05?{point:b.gimbal,strength:cameraGuard.ghost,style:'ghost',radius:.095}:null):(cutaway > 0||airCamera.state.blocked) && (!directorFrame||directorFrame.invite||directorFrame.mode==='handoff') ? { point: rider.visual().p, strength: Math.max(cutaway,airCamera.state.blocked?.85:0), style: shotMode === 'B'||airCamera.state.blocked ? 'ghost' : 'hole' } : null,
+    boneAlpha:markView?filmShot.boneAlpha:1,
+    ...(markView?{fog:0,background:[.018,.017,.016],studioBackground:true}:{}),
+    cut: markView||filmShot?.kind==='ant'||filmShot?.kind==='hero'?null:performing?(directorFrame.cut?{point:actor.visual().p,strength:.9,style:'ghost'}:null):cameraGuard.last?(cameraGuard.ghost>0&&ant.state.amount<.05?{point:b.gimbal,strength:cameraGuard.ghost,style:'ghost',radius:.095}:null):(cutaway > 0||airCamera.state.blocked) && (!directorFrame||directorFrame.invite||directorFrame.mode==='handoff') ? { point: rider.visual().p, strength: Math.max(cutaway,airCamera.state.blocked?.85:0), style: shotMode === 'B'||airCamera.state.blocked ? 'ghost' : 'hole' } : null,
     ...(performing?{background:[.026+.029*(directorFrame.threshold||0),.031+.029*(directorFrame.threshold||0),.039+.031*(directorFrame.threshold||0)],fog:directorFrame.threshold||0}:directorFrame&&!directorFrame.invite?{background:[.026,.031,.039],fog:.65}:{}),
   });
   drawThumbs(); drawScope();
@@ -905,6 +918,7 @@ function drawThumbs() {
   if (overlay.width !== Math.round(W * dpr)) { overlay.width = Math.round(W * dpr); overlay.height = Math.round(H * dpr); }
   og.setTransform(dpr, 0, 0, dpr, 0, 0); og.clearRect(0, 0, W, H);
   if (screen !== 'ride') return;
+  if(filmShot?.kind==='imprint')return;
   if(filmShot?.kind==='ant'){drawAntMarker(og,filmShot.marker);return;}
   if(ant.state.active){const b=rider.board();drawAntMarker(og,ant.marker(cam,b.gimbal,b.heading));}
   if(ant.state.explore)return;
