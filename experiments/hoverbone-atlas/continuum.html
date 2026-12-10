@@ -361,6 +361,20 @@ body.chromatic-film #chromaticCaption{position:fixed;z-index:12;left:max(22px,en
 #chromaticSkip{position:fixed;z-index:29;right:max(15px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 15px);background:#171717a8;border:1px solid #ffffff38;border-radius:999px;color:#fff;font:500 10px var(--mono);min-height:44px;padding:8px 15px;cursor:pointer}
 body.chromatic-film #introSound,body.chromatic-film #experienceMenu,body.chromatic-film #hint,body.chromatic-film .hud,body.chromatic-film #jumpDock,body.chromatic-film #orbitDock,body.chromatic-film #initiationSkip{display:none!important}
 body.chromatic-film #scoreGate{z-index:50}
+</style><style>
+/* WAYFINDING: closed panels are not hit targets; archive retains its own orbit surface. */
+#territory:not(.open),body:not(.imprint) #imprint{pointer-events:none;visibility:hidden}
+#territory.open{pointer-events:auto;visibility:visible;z-index:13;touch-action:pan-y}
+body[data-input-owner="territory"] #arena{pointer-events:none!important}
+#territory.open button,#territory.open select{pointer-events:auto;touch-action:manipulation}
+#territory .territory-actions{position:sticky;bottom:0;z-index:2;background:var(--panel);border-top:1px solid var(--rule);padding:10px 0;display:flex;flex-direction:column;align-items:stretch;gap:6px}
+#territory .territory-actions button{min-height:48px;width:100%;flex:none}
+#territory .territory-actions .io{margin:0;align-self:stretch;white-space:normal;overflow-wrap:anywhere;min-height:16px}
+#territory .card[aria-pressed=true]{outline:2px solid var(--paper);outline-offset:-2px}
+.wayfinding-links{display:flex;gap:8px;flex-wrap:wrap;flex-basis:100%;padding:6px 0 10px}
+.wayfinding-links a,.wayfinding-recovery{color:var(--paper);text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:6px 10px;border:1px solid var(--rule);border-radius:8px;font:500 12px var(--sans);touch-action:manipulation}
+.wayfinding-links a:focus-visible,.wayfinding-recovery:focus-visible{outline:2px solid var(--paper)}
+#loader.done .wayfinding-recovery{visibility:hidden;pointer-events:none}
 </style></head>
 <body>
 <canvas id="arena" aria-label="HOVER BONE / ATLAS. Ride anatomy with both thumbs: left half drives the tail deck, right half the nose deck."></canvas>
