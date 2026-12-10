@@ -50,6 +50,7 @@ import {createKineticDirector as createThresholdTrailer} from './threshold-trail
 const launchParams=new URLSearchParams(location.search);
 const installedApp=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const installedDefault=false;
+const incarnation=true;
 const trailerParam='full'; // Public screening: fixed original 96-second cut.
 const fullTrailer=trailerParam==='full';
 import {viewLighting,installation,lightingProfile,cinematicGrade} from './overture-lighting.mjs';
@@ -80,7 +81,7 @@ const takeBanks={};
 const trialYield=()=>new Promise(r=>setTimeout(r,0));
 async function prepareTakes(world,candidates,at,arrival=false){return rehearseTakes({candidates,make:s=>createResonantRider({world:world.world,surface:world.surface,spawn:s}),input:takeInput,at,arrival,yieldWork:trialYield,limit:arrival?2:3});}
 const kineticIntro=new URLSearchParams(location.search).get('intro')!=='overture';
-const score=createScore(),localScore=createLocalScore(fullTrailer?FULL_TRAILER_DURATION:trailerMode?TRAILER_DURATION:34,document.getElementById('scoreAudio'),null);let scoreGate=false,scoreBusy=false;let demoSpin=[0,0],demoDrawing=null,demoLast=[null,null],demoSeg=[0,0];
+const score=createScore(),localScore=createLocalScore(fullTrailer?FULL_TRAILER_DURATION:trailerMode?TRAILER_DURATION:34,document.getElementById('scoreAudio'),'./THE_FLOOR_IS_BREATHING_TRAILER_96S.mp3');let scoreGate=false,scoreBusy=false;let demoSpin=[0,0],demoDrawing=null,demoLast=[null,null],demoSeg=[0,0];
 function clearDemo(adopted=false){if(adopted&&thresholdTrailer){arrivalTrails=demoDrawing;arrivalAge=0;}else if(demoDrawing)demoDrawing.forEach(x=>x.clear());demoDrawing=null;for(const scene of Object.values(fullScenes))scene.layers.forEach(x=>x.clear());fullScenes={};if(fullTrailer&&T)renderer.showBones(T.id+':'+anatomyQuality);score.silence();localScore.silence();}
 function clearIntro(){spatialTitles.reset();document.body.classList.remove('overture');$('introCopy').style.opacity='0';$('introVeil').style.opacity='0';$('introPrompt').style.opacity='0';$('introSound').style.display='none';$('trailerTitle').style.opacity='0';directorFrame=null;score.silence();localScore.silence();scoreGate=false;$('scoreGate').hidden=true;}
 const introRequested=true; // Explicitly selected film; no legacy free-ride route.
@@ -350,7 +351,7 @@ async function boot() {
         if(noseRescue&&(reviewAt===null||reviewAt>=39.5)){status('Rehearsing cranial continuation');takeBanks.nose=await rehearseTakes({candidates:spawns.filter(s=>['VERTEX','PARIETAL','FRONTAL'].includes(s.name)),make:s=>createResonantRider({world:T.world,surface:T.surface,spawn:s}),input:noseInput,at:40,limit:3,yieldWork:trialYield});}
         if(fullTrailer&&(reviewAt===null||reviewAt>=44)){fullScenes=await prepareTrailerScenes();if(!fullScenes.femur||!fullScenes.ilium)throw Error('A film territory could not be loaded');}
         if(departureGate&&artDirected&&!kineticScore&&(reviewAt===null||reviewAt>=88)){status('Preparing arrival');departureBank=prepareDepartures(T,spawns,s=>createResonantRider({world:T.world,surface:T.surface,spawn:s},{enabled:resonanceEnabled}),validateSpawn);}
-        director=(takeSafety?createTakeTrailer:kineticScore?createKineticScoreTrailer:artDirected?createArtDirectedTrailer:composedType?createComposedTrailer:horizonType?createHorizonTrailer:thresholdTrailer?createThresholdTrailer:fullTrailer?createFullTrailer:authoredTrailer?createAuthoredTrailer:trailerMode?createTrailerDirector:invitationIntro?createInvitationDirector:createKineticDirector)({T,actor,scenes:fullScenes,ride:copyCamera(cam),onDispose:clearDemo,getTrail:()=>demoTrace,spatialType,takeBanks,noseRescue,noseBank:takeBanks.nose?.takes||[],getFallbackActor:()=>rider,
+        director=(takeSafety?createTakeTrailer:kineticScore?createKineticScoreTrailer:artDirected?createArtDirectedTrailer:composedType?createComposedTrailer:horizonType?createHorizonTrailer:thresholdTrailer?createThresholdTrailer:fullTrailer?createFullTrailer:authoredTrailer?createAuthoredTrailer:trailerMode?createTrailerDirector:invitationIntro?createInvitationDirector:createKineticDirector)({T,actor,scenes:fullScenes,ride:copyCamera(cam),onDispose:clearDemo,getTrail:()=>demoTrace,incarnation,spatialType,takeBanks,noseRescue,noseBank:takeBanks.nose?.takes||[],getFallbackActor:()=>rider,
           onTake:(scene,t,take)=>{if(scene.id==='cranium'){demoLast=[null,null];demoSeg=demoSeg.map(x=>x+1);demoSpin=[0,0];portalRig=null;portalActor=null;}else scene.onCut?.();},
           getLiveCamera:(a,dt,live)=>{
             if(!portalRig||(takeSafety&&portalActor!==a)){portalActor=a;portalRig=globalThis.BodyMarrowSurface.rig(a.visual(),T.world);portalRig.setMode(CAMERAS[cameraIndex].mode);portalContinuity=createContinuity(T.world,{coupled:shotMode==='B'?1:0});portalCam=copyCamera(live);}
@@ -382,7 +383,7 @@ async function boot() {
           advanceSpin(demoSpin,a.m,dt);if(k%6!==0)return;
           a.regions().forEach((g,i)=>{if(!g.supported){if(demoLast[i])demoSeg[i]++;demoLast[i]=null;return;}if(demoLast[i]){const d=Math.hypot(...sub(g.point,demoLast[i]));if(d<SPACING)return;if(d>BREAK*SPACING)demoSeg[i]++;}demoDrawing[i].add(g.point,g.normal,takeSafety?k/240:a.m.time,demoSeg[i]);if(invitationIntro&&demoTrace.length<12000)demoTrace.push([...g.point]);demoLast[i]=g.point;});
         }});
-        if(true){scoreGate=false;$('scoreGate').hidden=true;}else if(invitationIntro){if(trailerMode){$('scoreStatus').textContent=fullTrailer?'Choose a soundtrack for the 96-second trailer.':'Choose a soundtrack for the 48-second trailer.';$('scoreStart').textContent='PLAY TRAILER';$('scoreSilent').textContent='WATCH SILENTLY';$('scoreGate').querySelector('small').textContent=fullTrailer?'MAPO DOFU™ INDUSTRIES / ATLAS REVEAL':'MAPO DOFU™ INDUSTRIES / TRAILER';}scoreGate=true;$('scoreGate').hidden=false;localScore.restore().then(()=>{if(localScore.ready&&scoreGate&&!scoreBusy){$('scoreStatus').textContent=localScore.hosted?'Original soundtrack ready.':localScore.name+' · saved on this device';$('scoreAudio').hidden=localScore.hosted;$('scoreStart').disabled=false;if(localScore.hosted)$('scoreFile').hidden=true;}});}else $('introSound').style.display='block';
+        if(invitationIntro){if(trailerMode){$('scoreStatus').textContent=fullTrailer?'Preparing the original soundtrack…':'Choose a soundtrack for the 48-second trailer.';$('scoreStart').textContent='PLAY FILM';$('scoreSilent').textContent='WATCH SILENTLY';$('scoreGate').querySelector('small').textContent=fullTrailer?'MAPO DOFU™ INDUSTRIES / ATLAS REVEAL':'MAPO DOFU™ INDUSTRIES / TRAILER';}scoreGate=true;$('scoreGate').hidden=false;localScore.restore().then(()=>{if(!localScore.ready&&scoreGate){$('scoreStatus').textContent='Original soundtrack unavailable. Select a local copy or watch silently.';}if(localScore.ready&&scoreGate&&!scoreBusy){$('scoreStatus').textContent=localScore.hosted?'Original soundtrack ready.':localScore.name+' · saved on this device';$('scoreAudio').hidden=localScore.hosted;$('scoreStart').disabled=false;if(localScore.hosted)$('scoreFile').hidden=true;}});}else $('introSound').style.display='block';
       }else director=createDirector({T,pose:rider.pose(),ride:copyCamera(cam)});
       document.body.classList.add('overture','director-enabled');
       document.body.classList.add('experience');
@@ -392,7 +393,7 @@ async function boot() {
     $('loader').classList.add('done');
     document.body.classList.remove('cinematic-load');
     last=performance.now();
-    scoreGate=false;$('scoreGate').hidden=true;$('introSound').style.display='none';
+    $('introSound').style.display='none';
     $('filmStatus').textContent='';document.body.classList.add('screening-playing');
     requestAnimationFrame(frame);
   } catch (e) { document.body.classList.remove('cinematic-load'); status('Film unavailable · ' + e.message); $('filmStatus').textContent='The screening could not load. You can still enter the world.'; console.error(e); }
@@ -539,6 +540,7 @@ function frame(now) {
     if(!director.active||directorFrame.mode==='invitation'){showFilmEnd();return;}
   }
   const d0 = performance.now(); draw(now); const drawMs = performance.now() - d0;
+  if(incarnation&&director?.elapsed>=FULL_TRAILER_DURATION&&director.qualification?.simulationTime>=FULL_TRAILER_DURATION-1/240){showFilmEnd();return;}
   if(liveCam&&!arrivalChanged)Object.assign(cam,liveCam);
   arrivalChanged=false;
   const h0 = performance.now(); hud(now); const hudMs = performance.now() - h0;
