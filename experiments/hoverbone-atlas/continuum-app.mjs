@@ -643,7 +643,7 @@ function frame(now) {
   // Direct ANT manipulation and authored cinematics retain their own presentation contracts.
   if(screen==='ride'&&!director?.active&&!ant.state.active&&!ant.state.explore){
     const marks=[bd.gimbal,...bd.decks.map(d=>d.pod)];
-    Object.assign(cam,cameraGuard.frame(cam,{world:T.world,p:shot.p,n:shot.n,marks,dt:real,meta:{territory:T.id,scale:T.scale,bone:rider.currentBone(),airborne:!!rider.airborne,phase:airCamera.state.phase,speed:rider.speed(),held:rider.stats.held,rejected:rider.stats.rejected,support:rider.regions().filter(x=>x.supported).length,frameMs:realMs,physicsMs:cost}}));
+    Object.assign(cam,cameraGuard.frame(cam,{world:T.world,p:shot.p,n:shot.n,marks,dt:real,meta:{territory:T.id,scale:T.scale,bone:shot.id??null,airborne:!!rider.airborne,phase:airCamera.state.phase,speed:rider.speed(),held:rider.stats.held,rejected:rider.stats.rejected,support:rider.regions().filter(x=>x.supported).length,frameMs:realMs,physicsMs:cost}}));
   }else cameraGuard.suspend();
   const d0 = performance.now(); draw(now); const drawMs = performance.now() - d0;
   if(liveCam&&!arrivalChanged)Object.assign(cam,liveCam);
