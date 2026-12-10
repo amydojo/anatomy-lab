@@ -3,13 +3,13 @@ import {fitOverview,overviewClip,extent} from './ant-camera.mjs';
 import {copyCamera} from './director.mjs';
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
-export const MARK_START=73,MARK_END=80;
+export const MARK_START=36,MARK_END=45;
 export function story(t){
- return {birth:t<12,mark:t>=MARK_START&&t<MARK_END,
-  darkness:t<10?.94*(1-smooth((t-.6)/7)):0,
-  title:t>=10&&t<14?"You've lived here your entire life.":t>=77&&t<79.7?'Every movement leaves a mark.':t>=90&&t<93?'Now explore it.':'',
-  imprintLabel:t>=74.4&&t<76.3?'IMPRINT':'',
-  opacity:t>=10&&t<14?smooth((t-10)/.6)*(1-smooth((t-13.4)/.6)):t>=77&&t<79.7?smooth((t-77)/.5)*(1-smooth((t-79.2)/.5)):t>=90&&t<93?smooth((t-90)/.5)*(1-smooth((t-92.5)/.5)):1};
+ return {birth:t<8,mark:t>=MARK_START&&t<MARK_END,
+  darkness:t<8?.94*(1-smooth((t-.4)/5.8)):0,
+  title:t>=8&&t<11.8?"You've lived here your entire life.":t>=41&&t<44.5?'Every movement leaves a mark.':t>=55&&t<58?'Now explore it.':'',
+  imprintLabel:t>=37.2&&t<39.2?'IMPRINT':'',
+  opacity:t>=8&&t<11.8?smooth((t-8)/.6)*(1-smooth((t-11.2)/.6)):t>=41&&t<44.5?smooth((t-41)/.5)*(1-smooth((t-44)/.5)):t>=55&&t<58?smooth((t-55)/.5)*(1-smooth((t-57.5)/.5)):1};
 }
 export function createTraceExtent(){
  let lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity],points=0;
