@@ -39,14 +39,14 @@ function recoveryView(c,old,world,p,n,marks,dt){
  const back=unit(A[2]),goals=[normal,unit(add(normal,back)),unit(add(normal,side)),unit(sub(normal,side)),unit(add(normal,mul(back,-1)))];
  let best=null;
  for(const d of goals){
-  const right=unit(sub(A[0],mul(d,dot(A[0],d))),unit(cross([0,1,0],d),A[0])),up=unit(cross(d,right)),B=[right,up,d];
+  const axis=Math.abs(d[1])<.85?[0,1,0]:[1,0,0],right=unit(sub(A[0],mul(d,dot(A[0],d))),unit(cross(axis,d))),up=unit(cross(d,right)),B=[right,up,d];
   const angle=turnAngle(A,B),turn=Math.min(angle,HARDENING.turnRate*dt),basis=turn>1e-9?turnToward(A,B,turn).flat():old.marrowBasis.slice();
   const distance=logToward(old.marrowDistance,Math.max(.23,c.marrowDistance),HARDENING.dollyRate*dt);
   const goal=fitRider({...copyCamera(c),target:obj(p),marrowBasis:basis,marrowDistance:distance,zoom:Math.min(c.zoom,old.zoom)},marks);
   const q=inspect(world,goal,marks,eyeOf(old));
   const eventual=inspect(world,{...goal,marrowBasis:B.flat(),marrowDistance:Math.max(.23,distance)},marks);
   const score=q.visible*8+(q.swept?3:0)+(q.framed?2:0)+eventual.visible*.6-angle*.15;
-  if(!best||score>best.score)best={camera:goal,result:q,score};
+  if(!best||score>best.score)best={camera:goal,result:q,score,eventualVisible:eventual.visible};
  }
  return best;
 }
@@ -87,7 +87,7 @@ export function createCameraGuard({trace=false}={}){
   // occluding anatomy. A visual cutaway is preferable to a one-frame teleport.
   if(old&&(result.blocked||!result.swept||!result.framed)){
    const escape=recoveryView(candidate,old,world,p,n,marks,dt);
-   if(escape&&(escape.result.visible>result.visible||(!result.swept&&escape.result.swept)||(!result.framed&&escape.result.framed&&escape.result.visible>=result.visible))){candidate=escape.camera;result=escape.result;}
+   if(escape&&(escape.result.visible>result.visible||(!result.swept&&escape.result.swept)||(!result.framed&&escape.result.framed&&escape.result.visible>=result.visible)||(result.blocked&&escape.result.swept&&escape.result.visible>=result.visible&&escape.eventualVisible>result.visible))){candidate=escape.camera;result=escape.result;}
   }
   const obstructed=result.blocked||!result.swept;
   blockedAge=obstructed?blockedAge+dt:0;
