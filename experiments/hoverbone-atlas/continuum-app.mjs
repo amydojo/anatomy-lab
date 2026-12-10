@@ -607,7 +607,7 @@ function qualifyChromaticExit(real){
  filmExitAge+=real;
  const g=cameraGuard.last,valid=!rider.airborne&&rider.regions().every(x=>x.supported)&&rider.intrusion()<=0;
  filmClear=valid&&g&&!g.blocked&&!g.sweepBlocked&&g.framed&&g.turn<.035?filmClear+1:0;
- if(filmClear>=10){recorder.end(rider,'film performance');resetDrawing();clearResonance();padInput.reset();for(const k in keys)keys[k]=false;for(const t of thumbs){t.id=null;t.active=false;t.u=0;}filmPrepared.clear();filmAdmissions.clear();renderer.releaseBonesExcept(T.id+':FULL');chromaticFilm=false;document.body.classList.remove('overture','chromatic-film');$('chromaticCaption')?.remove();$('chromaticSkip')?.remove();$('introSound').style.display='none';acc=0;flash('FIND YOUR RHYTHM');return;}
+ if(filmClear>=10){recorder.end(rider,'film performance');resetDrawing();clearResonance();padInput.reset();for(const k in keys)keys[k]=false;for(const t of thumbs){t.id=null;t.active=false;t.u=0;}filmPrepared.clear();filmAdmissions.clear();renderer.releaseBonesExcept(T.id+':FULL');chromaticFilm=false;try{rememberWorld('skeleton',localStorage);}catch{}document.body.classList.remove('overture','chromatic-film');$('chromaticCaption')?.remove();$('chromaticSkip')?.remove();$('introSound').style.display='none';acc=0;flash('FIND YOUR RHYTHM');return;}
  if(filmExitAge>1.8&&!rider.airborne){
   filmTried.add(spawn.id+':'+spawn.point.join(','));
   const alt=spawns.find(s=>{const k=s.spawn.id+':'+s.spawn.point.join(',');if(filmTried.has(k))return false;filmTried.add(k);const q=trial(T,s.spawn);return q.supported&&q.maxIntrusion<=0;});
