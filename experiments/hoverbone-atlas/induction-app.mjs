@@ -460,7 +460,7 @@ async function boot() {
       document.body.classList.add('overture','director-enabled');
       document.body.classList.add('experience');
       introLoading=false;
-    }else {try{await enterTerritory(ok?saved.id:selected,ok?saved.scale:8,ok?saved.spawn:null);}catch(e){if(ok&&saved.id!=='full')await enterTerritory('full',8);else throw e;}}
+    }else {const requested=new URLSearchParams(location.search).get('park');if(requested&&qualification.territories[requested]?.admitted){await enterTerritory(requested,PRESETS.PARK);}else{try{await enterTerritory(ok?saved.id:selected,ok?saved.scale:8,ok?saved.spawn:null);}catch(e){if(ok&&saved.id!=='full')await enterTerritory('full',8);else throw e;}}}
     $('loader').classList.remove('done');$('loader').classList.add('veil');
     status('DISTRICT · QUALIFYING ENTRY ROUTE');
     // Standard entry contact is already validated; no repeated flight school scan.
@@ -802,12 +802,15 @@ function go(next) {
   setExplore(false);ant.setHeld(false);magnet.cancel('navigation');selectedTarget=null;selectedFrom=null;
   if(next==='imprint'||screen==='imprint'){document.body.classList.remove('workspace-shift');requestAnimationFrame(()=>{document.body.classList.add('workspace-shift');clearTimeout(workspaceFadeTimer);workspaceFadeTimer=setTimeout(()=>document.body.classList.remove('workspace-shift'),260);});}
   if(director?.active){director.close?.();director=null;clearDemo();clearIntro();}
-  if (screen === 'ride' && next !== 'ride') { interruptRelease('navigation'); for (const t of thumbs) { t.id = null; t.active = false; } }
+  if (screen === 'ride' && next !== 'ride') { interruptRelease('navigation'); for (const t of thumbs) { if(t.id!==null){try{if(canvas.hasPointerCapture(t.id))canvas.releasePointerCapture(t.id);}catch{}} t.id = null; t.active = false; } orbitGestures.clear(); }
   if (next === 'imprint') { recorder.end(rider, 'imprint'); document.body.classList.add('imprint'); og.setTransform(1, 0, 0, 1, 0, 0); og.clearRect(0, 0, overlay.width, overlay.height); showFullAnatomy(); imprint.open(); }
   else { document.body.classList.remove('imprint'); if (screen === 'imprint') { imprint.close(); renderer.showBones(`${T.id}:${anatomyQuality}`); } }
   $('territory').classList.toggle('open', next === 'territory');
   screen = next;
   document.body.classList.toggle('interface-panel',next!=='ride');
+  canvas.style.pointerEvents=next==='ride'?'':'none';
+  $('territory').inert=next!=='territory';
+  if(next==='territory'){ $('territoryStatus').textContent='Choose a park or individual tooth.'; }
   if(next==='territory'){syncChroma();syncBoard();syncTrail();syncExpression();}
   $('navRide').style.display = next === 'ride' ? 'none' : '';
   $('navTerritory').classList.toggle('on', next === 'territory'); if(next!=='imprint'){$('navImprint').classList.remove('on');$('navStudio').classList.remove('on');}
@@ -878,7 +881,7 @@ expressionPanel.append(expressionGrid);trailPanel.after(expressionPanel);syncExp
 // Consolidate existing controls by intent; move original nodes rather than clone handlers.
 {
  const sheet=$('territory'),header=sheet.querySelector('header');
- sheet.classList.add('workspace');
+ sheet.classList.add('workspace');sheet.inert=true;
  const tabs=document.createElement('div');tabs.className='workspace-tabs';tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Ride setup');
  const pages={};
  const heading=(id)=>Array.from(sheet.children).find(el=>el.tagName==='H3'&&el.textContent.trim().startsWith(id));
@@ -890,7 +893,7 @@ expressionPanel.append(expressionGrid);trailPanel.after(expressionPanel);syncExp
  const camRow=document.createElement('div');camRow.className='toggles';const cameraHeading=document.createElement('h3');cameraHeading.textContent='CAMERA & ANATOMY';const cameraButton=$('camBtn');cameraButton.classList.remove('ridehud');const compose=document.createElement('button');const syncCompose=()=>{compose.textContent=spectralReveal?'FRAME · REVEAL':'FRAME · TRACK';compose.setAttribute('aria-pressed',String(spectralReveal));};compose.onclick=()=>{spectralReveal=!spectralReveal;syncCompose();};syncCompose();const antAuto=document.createElement('button');antAuto.id='antAuto';antAuto.onclick=()=>{ant.setAuto(!ant.state.auto);store('continuum004.antAuto',ant.state.auto?'1':'0');syncAnt();};camRow.append(cameraButton,$('shotBtn'),$('anatomyBtn'),compose,antAuto);
  const details=document.createElement('details');const summary=document.createElement('summary');summary.textContent='Anatomy details';details.append(summary,$('scaleInfo'),$('sourceNote'));
  add('territory','Teeth',[$('cards'),$('toothSelect').previousElementSibling,$('toothSelect'),scale,$('presets'),$('scaleSlider').parentElement,spawn,$('spawns'),$('territoryGo').parentElement,details]);
- $('territoryGo').classList.add('workspace-primary');
+ $('territoryGo').classList.add('workspace-primary');$('territoryGo').parentElement.classList.add('territory-actions');$('territoryGo').type='button';
  add('world','World',[chromaPanel]);
  add('board','Board',[boardPanel]);
  add('trail','Trail',[trailPanel,expressionPanel]);
@@ -1029,19 +1032,21 @@ function buildTerritorySheet() {
   for (const [id, def] of Object.entries(TERRITORIES)) {
     if(!qualification.territories[id]||id.startsWith('tooth-'))continue;
     const q = qualification.territories[id], b = document.createElement('button');
-    b.className = 'card'; b.dataset.id = id; b.disabled = !q?.admitted;
+    b.className = 'card'; b.type='button'; b.dataset.id = id; b.disabled = !q?.admitted;
     b.innerHTML = `<b>${def.name} <i>/ ${def.feature}</i></b><span>${def.blurb}</span><span>${q?.admitted ? `${fmtScale(q.min)} – ${fmtScale(q.max)}` : 'Unavailable'}</span>`;
     b.onclick = () => { pick.id = id; pick.scale = q.presets[q.default]; pick.spawn = null; syncTerritorySheet(); };
     cards.append(b);
   }
   const select=$('toothSelect');select.replaceChildren(new Option('Choose individual tooth',''));for(const [id,def] of Object.entries(TERRITORIES))if(id.startsWith('tooth-'))select.add(new Option(def.feature+' · '+def.name,id));select.onchange=()=>{if(!select.value)return;pick.id=select.value;pick.scale=PRESETS.PARK;pick.spawn=null;syncTerritorySheet();};
   $('scaleSlider').oninput = (e) => { const q = qualification.territories[pick.id]; pick.scale = fromSlider(q, +e.target.value); syncTerritorySheet(false); };
-  $('territoryGo').onclick = async () => { $('territoryStatus').textContent = ''; try { await enterTerritory(pick.id, pick.scale, pick.spawn); go('ride'); syncTerritorySheet(); } catch (e) { $('territoryStatus').textContent = e.message; } };
+  $('territoryGo').onclick = async () => { const button=$('territoryGo'); if(button.disabled)return; const target={...pick}; button.disabled=true; $('territoryStatus').textContent = 'Checking '+TERRITORIES[target.id].name+'…'; try { await enterTerritory(target.id, target.scale, target.spawn); pick={id:T.id,scale:T.scale,spawn:spawn.name}; go('ride'); syncTerritorySheet(); } catch (e) { $('territoryStatus').textContent = 'Could not enter '+TERRITORIES[target.id].name+': '+e.message+'. Your current ride is preserved.'; } finally{button.disabled=false;} };
   syncTerritorySheet();
 }
 function syncTerritorySheet(moveSlider = true) {
   const q = qualification.territories[pick.id], def = TERRITORIES[pick.id];
-  for (const c of $('cards').children) c.classList.toggle('on', c.dataset.id === pick.id);
+  for (const c of $('cards').children) {const active=c.dataset.id===pick.id;c.classList.toggle('on',active);c.setAttribute('aria-pressed',String(active));}
+  $('territoryGo').textContent='RIDE · '+def.name;
+  $('territoryStatus').textContent=def.name+' selected · '+fmtScale(pick.scale);
   $('toothSelect').value=pick.id.startsWith('tooth-')?pick.id:'';
   const pr = $('presets'); pr.innerHTML = '';
   for (const [name, s] of Object.entries(q.presets)) { const b = document.createElement('button'); b.textContent = `${name} ${fmtScale(s)}`; b.classList.toggle('on', Math.abs(s - pick.scale) < 1e-9); b.onclick = () => { pick.scale = s; syncTerritorySheet(); }; pr.append(b); }
