@@ -7,11 +7,12 @@ const norm=a=>Math.hypot(...a),unit=(a,f=[0,1,0])=>norm(a)>1e-8?mul(a,1/norm(a))
 const lerp=(a,b,t)=>a+(b-a)*t;
 const finite=a=>Array.isArray(a)&&a.length===3&&a.every(Number.isFinite);
 export const SHOTS=Object.freeze([
- [0,'hero','silhouette'],[3,'hero','articulation'],[6,'hero','ignition'],
- [10,'ant','reveal'],[14,'hero','ignition'],[17,'action','pursuit'],[23,'ant','transfer'],[28,'hero','profile'],
- [32,'ant','reveal'],[36,'hero','profile'],[40,'action','release'],[45,'hero','articulation'],[49,'ant','ribbons'],[53,'hero','ignition'],
- [56,'ant','reveal'],[60,'action','transfer'],[65,'ant','transfer'],[70,'hero','profile'],[74,'ant','ribbons'],[78,'ant','ribbons'],
- [80,'ant','reveal'],[84,'hero','ignition'],[87,'action','release'],[90,'hero','articulation'],[93,'ride','embodiment']
+ [0,'hero','silhouette'],[2.7,'hero','articulation'],[5.4,'hero','ignition'],
+ [8,'ant','reveal'],[11,'hero','profile'],[13,'action','pursuit'],
+ [17,'hero','ignition'],[19,'action','transfer'],[23,'hero','profile'],
+ [26,'action','release'],[29,'action','transfer'],[33,'hero','articulation'],
+ [36,'action','pursuit'],[45,'hero','silhouette'],[47,'action','transfer'],
+ [52,'action','release'],[55,'hero','profile'],[57,'ride','embodiment']
 ].map(([at,kind,detail])=>Object.freeze({at,kind,detail})));
 export function shotAt(t){return SHOTS.findLast(s=>t>=s.at)||SHOTS[0];}
 function sight(world,cam,p){const e=eyeOf(cam),d=sub(e,p),L=norm(d);return L>.006&&!world.ray(add(p,mul(d,.002/L)),mul(d,1/L),L-.005);}
@@ -40,8 +41,9 @@ export function createFilmOptics(){
   const planned=shotAt(t),board=rider.board(),p=board.gimbal,vis=rider.visual(),air=!!rider.airborne,boost=!!rider.m.overdrive.boost;
   let kind=planned.kind;
   // Preserve real action: no macro cut in the middle of a transfer or release.
-  if(t>=93)kind='ride';
-  else if(air||locking)kind=planned.kind==='ant'?'ant':'action';
+  if(t>=57)kind='ride';
+  else if(air)kind='ant';
+  else if(locking)kind='action';
   else if(boost)kind='action';
   if(territory!==T){territory=T;region=extent(T);current=null;}
   const key=planned.at+':'+kind;
