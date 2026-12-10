@@ -6,7 +6,7 @@ const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
 export const MARK_START=36,MARK_END=45;
 export function story(t){
  return {birth:t<8,mark:t>=MARK_START&&t<MARK_END,
-  darkness:t<8?.94*(1-smooth((t-.4)/5.8)):0,
+  darkness:t<5?.56*(1-smooth((t-.2)/4.4)):0,
   title:t>=8&&t<11.8?"You've lived here your entire life.":t>=41&&t<44.5?'Every movement leaves a mark.':t>=55&&t<58?'Now explore it.':'',
   imprintLabel:t>=37.2&&t<39.2?'IMPRINT':'',
   opacity:t>=8&&t<11.8?smooth((t-8)/.6)*(1-smooth((t-11.2)/.6)):t>=41&&t<44.5?smooth((t-41)/.5)*(1-smooth((t-44)/.5)):t>=55&&t<58?smooth((t-55)/.5)*(1-smooth((t-57.5)/.5)):1};
