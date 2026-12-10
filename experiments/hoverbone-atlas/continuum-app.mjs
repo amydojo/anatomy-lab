@@ -66,6 +66,7 @@ import {viewLighting,installation,lightingProfile,cinematicGrade} from './overtu
 const continuityGrade=new URLSearchParams(location.search).get('grade')!=='006';
 let canonLighting=false;
 let porcelainEnabled=({original:0,porcelain:1,night:2,exposure:3,spectral:4,eclipse:5})[new URLSearchParams(location.search).get('light')]??5;
+const filmArrivalLight=porcelainEnabled;
 let spectralReveal=new URLSearchParams(location.search).get('composition')==='reveal',revealMix=0;
 let presentedLighting=null;
 const thresholdTrailer=fullTrailer&&new URLSearchParams(location.search).get('ending')!=='003';
@@ -530,7 +531,7 @@ async function boot() {
 // All source worlds are admitted before playback; only one renderer is used.
 function paintFilmChapter(c){
  setColorway(c.world,false);setBoardColorway(c.board,false);porcelainEnabled=c.light;renderer.setPorcelain(c.light);syncChroma();syncBoard();syncLight();
- filmChapter=c;filmEvidence.chapters.push({at:c.at,territory:T.id,world:c.world,board:c.board,spawn:spawn.name});
+ filmChapter=c;filmEvidence.chapters.push({at:c.at,territory:T.id,world:c.world,board:c.board,light:c.light,spawn:spawn.name});
 }
 async function prepareChromaticFilm(){
  document.body.classList.add('overture','chromatic-film');
@@ -612,7 +613,7 @@ function qualifyChromaticExit(real){
  filmExitAge+=real;
  const g=cameraGuard.last,valid=!rider.airborne&&rider.regions().every(x=>x.supported)&&rider.intrusion()<=0;
  filmClear=valid&&g&&!g.blocked&&!g.sweepBlocked&&g.framed&&g.turn<.035?filmClear+1:0;
- if(filmClear>=10){recorder.end(rider,'film performance');resetDrawing();clearResonance();padInput.reset();for(const k in keys)keys[k]=false;for(const t of thumbs){t.id=null;t.active=false;t.u=0;}filmPrepared.clear();filmAdmissions.clear();renderer.releaseBonesExcept(T.id+':FULL');chromaticFilm=false;document.body.classList.remove('overture','chromatic-film');$('chromaticCaption')?.remove();$('chromaticSkip')?.remove();filmBirthVeil?.remove();filmMark=false;$('introSound').style.display='none';acc=0;flash('FIND YOUR RHYTHM');return;}
+ if(filmClear>=10){recorder.end(rider,'film performance');resetDrawing();clearResonance();padInput.reset();for(const k in keys)keys[k]=false;for(const t of thumbs){t.id=null;t.active=false;t.u=0;}filmPrepared.clear();filmAdmissions.clear();renderer.releaseBonesExcept(T.id+':FULL');porcelainEnabled=filmArrivalLight;renderer.setPorcelain(filmArrivalLight);syncLight();chromaticFilm=false;document.body.classList.remove('overture','chromatic-film');$('chromaticCaption')?.remove();$('chromaticSkip')?.remove();filmBirthVeil?.remove();filmMark=false;$('introSound').style.display='none';acc=0;flash('FIND YOUR RHYTHM');return;}
  if(filmExitAge>1.8&&!rider.airborne){
   filmTried.add(spawn.id+':'+spawn.point.join(','));
   const alt=spawns.find(s=>{const k=s.spawn.id+':'+s.spawn.point.join(',');if(filmTried.has(k))return false;filmTried.add(k);const q=trial(T,s.spawn);return q.supported&&q.maxIntrusion<=0;});
