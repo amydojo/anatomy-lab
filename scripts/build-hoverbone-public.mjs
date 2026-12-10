@@ -18,12 +18,12 @@ function moduleClosure(file){
  const deps=new Set([...code.matchAll(/\b(?:import|export)\s+(?:[^'";]*?\s+from\s+)?['"](\.{1,2}\/[^'"]+)['"]/g),...code.matchAll(/\bimport\s*\(\s*['"](\.{1,2}\/[^'"]+)['"]\s*\)/g)].map(m=>m[1]));
  for(const dep of deps)moduleClosure(path.posix.normalize(path.posix.join(path.posix.dirname(file),dep)));
 }
-if(process.env.VERCEL_GIT_COMMIT_REF&&process.env.VERCEL_GIT_COMMIT_REF!=='release/hoverbone-public-origin-022'&&!(process.env.VERCEL_ENV==='preview'&&['experiment/hoverbone-public-first-contact-002','experiment/hoverbone-public-initiation-003'].includes(process.env.VERCEL_GIT_COMMIT_REF)))fail('Public origin is restricted to its release branch or authorized FIRST CONTACT preview');
+if(process.env.VERCEL_GIT_COMMIT_REF&&process.env.VERCEL_GIT_COMMIT_REF!=='release/hoverbone-public-origin-022'&&!(process.env.VERCEL_ENV==='preview'&&['experiment/hoverbone-public-first-contact-002','experiment/hoverbone-public-initiation-003','experiment/hoverbone-public-screening-004'].includes(process.env.VERCEL_GIT_COMMIT_REF)))fail('Public origin is restricted to its release branch or authorized FIRST CONTACT preview');
 rmSync(OUT,{recursive:true,force:true});mkdirSync(OUT);
 copy('public-origin/index.html','index.html');
 copy('public-origin/first-contact.mjs','first-contact.mjs');
-for(const name of ['continuum.html','world-tour.html','icon.svg','icon-180.png','icon-192.png','icon-512.png'])copy(ATLAS+name);
-for(const name of ['continuum-app.mjs','world-tour-page.mjs'])moduleClosure(ATLAS+name);
+for(const name of ['public-film.html','qualification.json','continuum.html','world-tour.html','icon.svg','icon-180.png','icon-192.png','icon-512.png'])copy(ATLAS+name);
+for(const name of ['public-film-app.mjs','continuum-app.mjs','world-tour-page.mjs'])moduleClosure(ATLAS+name);
 for(const name of ['vhf-source.js','marrow-ride.js','marrow-surface.js','marrow.js'])copy('assets/atlas/'+name);
 const axisBytes=readFileSync(VHF+'axis/v1/manifest.json'),unityBytes=readFileSync(VHF+'unity/v1/manifest.json');
 if(sha(unityBytes)!=='e8c22674b3f29c3db3671632cb4ba0ccfcf7168a319dc9f77fb3c3773f09273f')fail('Unity manifest hash mismatch');
@@ -40,9 +40,14 @@ for(const s of unity.structures){
  copy(src);bytes+=b.length;triangles+=s.triangles;
 }
 if(bytes!==109371976||triangles!==6070400)fail('Inventory totals');
+// The original film separately uses the Denver left-bone source, not a fused playable anatomy.
+const filmRoot=VHF+'world/',filmManifest=filmRoot+'lower-body-manifest.json',filmMesh=filmRoot+'vhf-left-bone.glb';
+const fm=readFileSync(filmManifest),fb=readFileSync(filmMesh);
+if(sha(fm)!=='b4403e606faac7fca9525692f51a4d83db8d6a44622ab78a3b2bd07bf3e545c0'||fb.length!==8245308||sha(fb)!=='9899825389e52d26d7b7938ad4c8691cb66aad156f304f10e2231b9ee8b2c565')fail('Film source integrity');
+copy(filmManifest);copy(filmMesh);
 const manifest={name:'HOVER BONE',short_name:'HOVER BONE',id:'/',start_url:'/',scope:'/',display:'standalone',background_color:'#141310',theme_color:'#141310',icons:[192,512].map(n=>({src:'/'+ATLAS+'icon-'+n+'.png',sizes:n+'x'+n,type:'image/png'}))};
 writeFileSync(OUT+'/manifest.webmanifest',JSON.stringify(manifest));copied.add('manifest.webmanifest');
-const report={release:'PUBLIC ORIGIN / INITIATION 003',sourceCommit:process.env.VERCEL_GIT_COMMIT_SHA||null,sourceStructures:143,sourceBytes:bytes,triangles,files:[...copied].sort(),soundtrackIncluded:false};
+const report={release:'PUBLIC ORIGIN / SCREENING 004',sourceCommit:process.env.VERCEL_GIT_COMMIT_SHA||null,sourceStructures:143,sourceBytes:bytes,triangles,files:[...copied].sort(),filmSourceBytes:8245308,filmSoundtrackIncluded:false,soundtrackIncluded:false};
 if(report.files.some(p=>/\.(mp3|wav|m4a|ogg|aac|mp4)$/i.test(p)||p.includes('/evidence/')||p.startsWith('docs/')||p.startsWith('tests/')))fail('Unapproved output');
 writeFileSync(OUT+'/release.json',JSON.stringify(report,null,2));
 console.log('PUBLIC ORIGIN verified:',copied.size,'allowlisted files,',bytes,'geometry bytes, 143 source structures. No soundtrack or lab documents.');
