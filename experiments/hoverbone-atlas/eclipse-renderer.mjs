@@ -24,7 +24,7 @@ let colorway=COLORWAYS[0];
 try { const q=new URLSearchParams(globalThis.location?.search??'').get('chroma'); colorway=COLORWAYS.find(p=>p.id===q)||COLORWAYS.find(p=>p.id===localStorage.getItem('hoverbone.chromatic003'))||COLORWAYS[0]; } catch {}
 const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
 export const getColorway=()=>colorway.id;
-export function setColorway(id){const p=COLORWAYS.find(p=>p.id===id);if(!p)return false;colorway=p;try{localStorage.setItem('hoverbone.chromatic003',id)}catch{}return true;}
+export function setColorway(id,persist=true){const p=COLORWAYS.find(p=>p.id===id);if(!p)return false;colorway=p;try{if(persist)localStorage.setItem('hoverbone.chromatic003',id)}catch{}return true;}
 // CHROMATIC 004 / board editions. Separate state and storage from the world palette.
 // Ordered by the named AFTERBURN material roles, never geometry indices.
 const boardRoles=['Petrol','Obsidian','Titanium','Ignition','Orchid','Dark machined alloy','Tread'];
@@ -45,7 +45,7 @@ const boardMaps=Object.fromEntries(BOARD_COLORWAYS.map(p=>[p.id,Object.fromEntri
 let boardEdition=BOARD_COLORWAYS[0];
 try{const q=new URLSearchParams(globalThis.location?.search??'').get('board');boardEdition=BOARD_COLORWAYS.find(p=>p.id===q)||BOARD_COLORWAYS.find(p=>p.id===localStorage.getItem('hoverbone.board004'))||BOARD_COLORWAYS[0];}catch{}
 export const getBoardColorway=()=>boardEdition.id;
-export function setBoardColorway(id){const p=BOARD_COLORWAYS.find(p=>p.id===id);if(!p)return false;boardEdition=p;try{localStorage.setItem('hoverbone.board004',id)}catch{}return true;}
+export function setBoardColorway(id,persist=true){const p=BOARD_COLORWAYS.find(p=>p.id===id);if(!p)return false;boardEdition=p;try{if(persist)localStorage.setItem('hoverbone.board004',id)}catch{}return true;}
 export function boardMaterialColor(material){return boardEdition.id==='afterburn'?material.color:(boardMaps[boardEdition.id][material.name]||material.color);}
 // The signature pairing is independent of the optional board override.
 // Curated as compositions, not matching paint chips: field, structure, counterpoint, accent.
