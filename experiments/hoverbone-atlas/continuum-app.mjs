@@ -52,6 +52,8 @@ import {createKineticDirector as createFullTrailer,DURATION as FULL_TRAILER_DURA
 import {createKineticDirector as createThresholdTrailer} from './threshold-trailer.mjs';
 const launchParams=new URLSearchParams(location.search);
 import {DURATION as CHROMATIC_DURATION,CHAPTERS as CHROMATIC_CHAPTERS,cue as chromaticCue,intent as chromaticIntent,action as chromaticAction,lens as chromaticLens,chapterTitle as chromaticTitle} from './chromatic-performance.mjs';
+import {createFilmOptics} from './chromatic-cinematography.mjs';
+const filmOptics=createFilmOptics();let filmShot=null;
 let chromaticFilm=launchParams.get('film')==='chromatic',filmStarted=false,filmSound=false,filmTime=0,filmChapter=null,filmSwitch=false,filmExit=false,filmClear=0,filmExitAge=0,filmLastAttempt=-10,filmActionChapter='',filmAttemptCount=0;
 const filmPrepared=new Map(),filmTried=new Set(),filmEvidence={chapters:[],magnetRequests:0,magnetLaunches:0,landings:0,boosts:0,issues:[]};
 const filmTerritory=k=>k==='hand'?HAND_PARK:k==='leg'?LEG_PARK:PILOT;
@@ -585,6 +587,7 @@ function qualifyChromaticExit(real){
  }
  if(filmExitAge>10)location.replace('./continuum.html?territory=leg-park&intro=off&selection=off');
 }
+Object.defineProperty(filmEvidence,'cinematography',{get:()=>filmOptics.counts});
 window.__chromaticPerformance=filmEvidence;
 
 // ---------------- loop ----------------
@@ -748,7 +751,11 @@ function frame(now) {
   }else cameraGuard.suspend();
   const baselineCam=copyCamera(cam);
   if(quietRide&&!chromaticFilm)Object.assign(cam,ant.frame(cam,T,bd.gimbal,real,{airborne:rider.airborne,path:antPath}));
-  if(chromaticFilm&&!filmExit){cam.zoom=chromaticLens(filmTime,!!rider.airborne,!!rider.m.overdrive.boost,magnet.state.state==='locking');cam.anchorY=H>W?.49:.5;const a=filmTime-(filmChapter?.at??0);if(filmChapter?.at>=10&&a<2.2&&!rider.airborne&&!rider.m.overdrive.boost){const {center,radius}=boundsOf(T);cam.target={x:center[0],y:center[1],z:center[2]};cam.marrowDistance=Math.max(.34,radius*3.7);cam.zoom=1.22/radius;cam.anchorY=.43;}}
+  filmShot=null;
+  if(chromaticFilm&&!filmExit){
+    filmShot=filmOptics.frame(baselineCam,T,rider,filmTime,{locking:magnet.state.state==='locking',path:antPath});
+    Object.assign(cam,filmShot.camera);
+  }
   if(chromaticFilm&&filmExit)qualifyChromaticExit(real);
   const d0 = performance.now(); draw(now); const drawMs = performance.now() - d0;
   if(liveCam&&!arrivalChanged)Object.assign(cam,liveCam);
@@ -848,15 +855,15 @@ function draw(now) {
   faceHalo=faceVisual&&faceVisual.halo>0&&embodiedPose?buttonTarget(cam,embodiedPose,W,H,SCALE,project,renderT.world):null;
   faceTarget=faceAllowed()&&embodiedPose?(faceHalo||buttonTarget(cam,embodiedPose,W,H,SCALE,project,renderT.world)):null;
   renderer.frame(cam, { width: W, height: H }, {
-    clipRange:!performing&&screen==='ride'?ant.clip(cam,b.gimbal):null,
-    ...(!performing&&screen==='ride'&&ant.state.active?{fog:1-.85*ant.state.amount}:{}),
+    clipRange:filmShot?.clip??(!performing&&screen==='ride'?ant.clip(cam,b.gimbal):null),
+    ...(filmShot?.kind==='ant'?{fog:.15}:!performing&&screen==='ride'&&ant.state.active?{fog:1-.85*ant.state.amount}:{}),
     models: afterburn ? null : vehicleModels(b), afterburnPose: embodiedPose, ignition:faceVisual,
     ghostPose, tension, glowColorRuns: runs, trails, trailStyle:performing?'classic':getTrailStyle(), trailExpression:performing?'original':getTrailExpression(), boneModel: boneModel(renderT.scale),
     lighting:presentedLighting?{...viewLighting(renderT,cam,b,presentedLighting.mix,presentedLighting.ride),grade:performing&&directorFrame?.mode==='overture'?cinematicGrade(director?.elapsed,presentedLighting.ride,continuityGrade):[0,0,0,0]}:null,
     typography:thresholdTrailer&&!spatialType&&directorFrame?.copy?{text:directorFrame.copy,opacity:directorFrame.opacity??1,y:directorFrame.invite?-.62:-.60,behind:directorFrame.copy.startsWith("You've")}:null,
     worldTypography:spatialType&&directorFrame?.mode==='overture'?spatialTitles.frame(director.elapsed,cam,renderT.world,{arrivalCamera:directorFrame.arrivalCamera}):null,
     boneAlpha:1,
-    cut: performing?(directorFrame.cut?{point:actor.visual().p,strength:.9,style:'ghost'}:null):cameraGuard.last?(cameraGuard.ghost>0&&ant.state.amount<.05?{point:b.gimbal,strength:cameraGuard.ghost,style:'ghost',radius:.095}:null):(cutaway > 0||airCamera.state.blocked) && (!directorFrame||directorFrame.invite||directorFrame.mode==='handoff') ? { point: rider.visual().p, strength: Math.max(cutaway,airCamera.state.blocked?.85:0), style: shotMode === 'B'||airCamera.state.blocked ? 'ghost' : 'hole' } : null,
+    cut: filmShot?.kind==='ant'||filmShot?.kind==='hero'?null:performing?(directorFrame.cut?{point:actor.visual().p,strength:.9,style:'ghost'}:null):cameraGuard.last?(cameraGuard.ghost>0&&ant.state.amount<.05?{point:b.gimbal,strength:cameraGuard.ghost,style:'ghost',radius:.095}:null):(cutaway > 0||airCamera.state.blocked) && (!directorFrame||directorFrame.invite||directorFrame.mode==='handoff') ? { point: rider.visual().p, strength: Math.max(cutaway,airCamera.state.blocked?.85:0), style: shotMode === 'B'||airCamera.state.blocked ? 'ghost' : 'hole' } : null,
     ...(performing?{background:[.026+.029*(directorFrame.threshold||0),.031+.029*(directorFrame.threshold||0),.039+.031*(directorFrame.threshold||0)],fog:directorFrame.threshold||0}:directorFrame&&!directorFrame.invite?{background:[.026,.031,.039],fog:.65}:{}),
   });
   drawThumbs(); drawScope();
@@ -870,6 +877,7 @@ function drawThumbs() {
   if (overlay.width !== Math.round(W * dpr)) { overlay.width = Math.round(W * dpr); overlay.height = Math.round(H * dpr); }
   og.setTransform(dpr, 0, 0, dpr, 0, 0); og.clearRect(0, 0, W, H);
   if (screen !== 'ride') return;
+  if(filmShot?.kind==='ant'){drawAntMarker(og,filmShot.marker);return;}
   if(ant.state.active){const b=rider.board();drawAntMarker(og,ant.marker(cam,b.gimbal,b.heading));}
   if(ant.state.explore)return;
   if(faceHalo&&faceVisual){const {x,y,radius}=faceHalo,r=Math.max(14,Math.min(90,radius*2.9));const g=og.createRadialGradient(x,y,Math.max(1,radius*.35),x,y,r);g.addColorStop(0,'rgba(255,172,75,'+faceVisual.halo+')');g.addColorStop(1,'rgba(255,96,12,0)');og.fillStyle=g;og.fillRect(x-r,y-r,2*r,2*r);}
