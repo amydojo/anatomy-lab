@@ -3,10 +3,10 @@ export const DURATION=60;
 export const SCORE_SOURCE_DURATION=96.026;
 export const SCORE_OFFSET=SCORE_SOURCE_DURATION-DURATION;
 export const CHAPTERS=Object.freeze([
- {at:0,territory:'hand',world:'ink',board:'vermilion',light:1,title:'',label:'BIRTH'},
- {at:8,territory:'hand',world:'celadon',board:'vermilion',light:1,title:'',label:'DISCOVERY'},
- {at:17,territory:'hand',world:'lilac',board:'ochre',light:1,title:'',label:'PERFORMANCE'},
- {at:45,territory:'leg',world:'terracotta',board:'celadon',light:1,title:'',label:'EMBODIMENT'}
+ {at:0,territory:'hand',world:'ink',board:'vermilion',light:4,title:'',label:'BIRTH'},
+ {at:8,territory:'hand',world:'celadon',board:'vermilion',light:4,title:'',label:'DISCOVERY'},
+ {at:17,territory:'hand',world:'lilac',board:'ochre',light:4,title:'',label:'PERFORMANCE'},
+ {at:45,territory:'leg',world:'terracotta',board:'celadon',light:4,title:'',label:'EMBODIMENT'}
 ].map(Object.freeze));
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
