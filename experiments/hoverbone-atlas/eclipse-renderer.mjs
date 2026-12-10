@@ -502,13 +502,13 @@ export function createRenderer(canvas, { profileGpu = false } = {}) {
   function mesh(positions, normals, indices, uv = null) {
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
     const buf = (data, loc, size) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0); return b; };
-    buf(positions, 0, 3); buf(normals, 1, 3);
-    if (uv) buf(uv, 2, 2); else { gl.disableVertexAttribArray(2); gl.vertexAttrib2f(2, 0, 0); }
+    const buffers=[buf(positions, 0, 3),buf(normals, 1, 3)];
+    if (uv) buffers.push(buf(uv, 2, 2)); else { gl.disableVertexAttribArray(2); gl.vertexAttrib2f(2, 0, 0); }
     const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
     const idx = indices instanceof Uint32Array || indices instanceof Uint16Array ? indices : new Uint32Array(indices);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
     gl.bindVertexArray(null);
-    return { vao, count: idx.length, type: idx instanceof Uint16Array ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT };
+    return { vao, count: idx.length, type: idx instanceof Uint16Array ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT, dispose(){gl.deleteVertexArray(vao);for(const b of [...buffers,ib])gl.deleteBuffer(b);} };
   }
 
   // Dynamic triangle soup (positions + normals), rebuilt per frame.
@@ -576,7 +576,9 @@ export function createRenderer(canvas, { profileGpu = false } = {}) {
     get boneSet() { return boneKey; },
     hasBones(key) { return boneSets.has(key) && boneSets.get(key).length > 0; },
     showBones(key) { if (!boneSets.has(key)) boneSets.set(key, []); boneKey = key; bones = boneSets.get(key); },
-    clearBones() { for (const set of boneSets.values()) for (const b of set) gl.deleteVertexArray(b.m.vao); boneSets.clear(); boneKey = 'default'; bones = []; boneSets.set(boneKey, bones); },
+    clearBones() { for (const set of boneSets.values()) for (const b of set) b.m.dispose(); boneSets.clear(); boneKey = 'default'; bones = []; boneSets.set(boneKey, bones); },
+    releaseBonesExcept(key){for(const [k,set] of boneSets){if(k===key)continue;for(const b of set)b.m.dispose();boneSets.delete(k);}if(boneKey!==key){bones=boneSets.get(key)||[];boneKey=key;boneSets.set(key,bones);}},
+    get contextLost(){return gl.isContextLost();},
     trailChunk(p, n) { return staticSoup(p, n); },
     trailPage(capacity) { return trailPage(capacity); },
     // Read back the frame just drawn (call right after frame()).
