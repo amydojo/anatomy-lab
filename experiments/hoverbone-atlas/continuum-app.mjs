@@ -108,6 +108,8 @@ import {createPadInput} from './jump-intent.mjs';
 const padInput=createPadInput();let padState={connected:false,nose:0,tail:0,jump:false};
 import {createAirborneCamera,TIMING} from './airborne-pursuit.mjs';
 import {createAntRuntime,drawAntMarker,CAMERA_CANON} from './ant-runtime.mjs';
+import {createCameraGuard} from './camera-hardening.mjs';
+const cameraQA=new URLSearchParams(location.search).get('cameraqa')==='1',cameraGuard=createCameraGuard({trace:cameraQA});
 import {createTourCapture,validTourScale} from './world-tour.mjs';
 import {inventoryFor} from './continuum-play-territory.mjs';
 const antRuntime=createAntRuntime(),ant=antRuntime.camera;let antPath=[];
@@ -345,6 +347,7 @@ function syncWhere() {
 }
 
 function reset() {
+  cameraGuard.suspend();
   antRuntime.reset();antPath=[];airCamera.reset();field.reset();magnet.cancel('reset');selectedTarget=null;selectedFrom=null;padInput.reset();landingFx=null;
   if(arrivalTrails){arrivalTrails.forEach(x=>x.clear());arrivalTrails=null;}
   clearResonance();
@@ -636,6 +639,12 @@ function frame(now) {
   if(!director?.active&&Number.isFinite(cam.zoom))cam.zoom*=1-.42*revealMix;
   if(airCamEnabled&&!director?.active&&screen==='ride')Object.assign(cam,airCamera.frame(cam,ant.state.explore?0:real,T.world,shot.p,[bd.gimbal,...bd.decks.flatMap(d=>[d.hinge,d.pod])]));
   if(!director?.active&&screen==='ride')Object.assign(cam,ant.frame(cam,T,rider.board().gimbal,real,{airborne:rider.airborne,path:antPath}));
+  // Last authority before draw: test the rendered camera, after pursuit/ANT composition.
+  // Direct ANT manipulation and authored cinematics retain their own presentation contracts.
+  if(screen==='ride'&&!director?.active&&!ant.state.active&&!ant.state.explore){
+    const marks=[bd.gimbal,...bd.decks.map(d=>d.pod)];
+    Object.assign(cam,cameraGuard.frame(cam,{world:T.world,p:shot.p,n:shot.n,marks,dt:real,meta:{territory:T.id,scale:T.scale,bone:rider.currentBone(),airborne:!!rider.airborne,phase:airCamera.state.phase,speed:rider.speed(),held:rider.stats.held,rejected:rider.stats.rejected,support:rider.regions().filter(x=>x.supported).length,frameMs:realMs,physicsMs:cost}}));
+  }else cameraGuard.suspend();
   const d0 = performance.now(); draw(now); const drawMs = performance.now() - d0;
   if(liveCam&&!arrivalChanged)Object.assign(cam,liveCam);
   arrivalChanged=false;
@@ -741,7 +750,7 @@ function draw(now) {
     lighting:presentedLighting?{...viewLighting(renderT,cam,b,presentedLighting.mix,presentedLighting.ride),grade:performing&&directorFrame?.mode==='overture'?cinematicGrade(director?.elapsed,presentedLighting.ride,continuityGrade):[0,0,0,0]}:null,
     typography:thresholdTrailer&&!spatialType&&directorFrame?.copy?{text:directorFrame.copy,opacity:directorFrame.opacity??1,y:directorFrame.invite?-.62:-.60,behind:directorFrame.copy.startsWith("You've")}:null,
     worldTypography:spatialType&&directorFrame?.mode==='overture'?spatialTitles.frame(director.elapsed,cam,renderT.world,{arrivalCamera:directorFrame.arrivalCamera}):null,
-    cut: performing?(directorFrame.cut?{point:actor.visual().p,strength:.9,style:'ghost'}:null):(cutaway > 0||airCamera.state.blocked) && (!directorFrame||directorFrame.invite||directorFrame.mode==='handoff') ? { point: rider.visual().p, strength: Math.max(cutaway,airCamera.state.blocked?.85:0), style: shotMode === 'B'||airCamera.state.blocked ? 'ghost' : 'hole' } : null,
+    cut: performing?(directorFrame.cut?{point:actor.visual().p,strength:.9,style:'ghost'}:null):cameraGuard.last?(cameraGuard.ghost>0?{point:b.gimbal,strength:cameraGuard.ghost,style:'ghost'}:null):(cutaway > 0||airCamera.state.blocked) && (!directorFrame||directorFrame.invite||directorFrame.mode==='handoff') ? { point: rider.visual().p, strength: Math.max(cutaway,airCamera.state.blocked?.85:0), style: shotMode === 'B'||airCamera.state.blocked ? 'ghost' : 'hole' } : null,
     ...(performing?{background:[.026+.029*(directorFrame.threshold||0),.031+.029*(directorFrame.threshold||0),.039+.031*(directorFrame.threshold||0)],fog:directorFrame.threshold||0}:directorFrame&&!directorFrame.invite?{background:[.026,.031,.039],fog:.65}:{}),
   });
   drawThumbs(); drawScope();
@@ -1123,5 +1132,6 @@ const app = {
   },
 };
 window.__dentitionEvidence=evidence;
-window.__atlas = {get worldTour(){return tour.current;},get cameraCanon(){return CAMERA_CANON;},get ant(){return ant.state;},get airborneCamera(){return airCamera.state;},get field(){return field.state;},get collection(){return {storage:evidence.storage,asset:evidence.asset,territory:T?.id,teeth:T?.bones?.map(t=>t.id)};},get district(){return {attempts:schoolAttempts,entry:schoolReport,magnet:magnet.state,selectedTarget,magneticTransfers:rider?.m.overdrive.magneticTransfers||0,pad:padState};},get transfer(){return rider?.transferState;},get porcelain(){return porcelainEnabled===1;},get nightCircuit(){return porcelainEnabled===2;},get lightingMode(){return ['original','porcelain','night','exposure','spectral','eclipse'][porcelainEnabled];}, get faceValue(){return {enabled:faceEnabled,mode:ignitionMode,target:faceTarget,visual:faceVisual,pending:ignition.pending,eligible:faceAllowed()};}, get photometric(){const t=directorFrame?.scene?.T||T;return {enabled:canonLighting,active:!!presentedLighting,profile:presentedLighting,territory:t?.id,scale:t?.scale,stations:[],shot:directorFrame?.shot,elapsed:director?.elapsed};}, get typography(){return spatialTitles.diagnostics;}, get audio(){return localScore.diagnostics;}, get phaseAlignment(){return aligned?{arm:phaseArm,phase:resonance.phase,receptive:resonance.receptive,returning:resonance.returning,connected:resonance.connected}:null;}, get invitation(){return departureEvidence;}, get director(){return director;}, get loop() { return { acc, last, physMs, screen }; }, get rider() { return rider; }, get T() { return T; }, get screen() { return screen; }, get ghost() { return ghost; }, get drawing() { return drawing; }, recorder, storeReady, thumbs, readInput, app, get imprint() { return imprint; }, get continuity() { return continuity; }, get cam() { return cam; }, get wedge() { return wedge; }, perfLog, get anatomy() { return { quality: anatomyQuality, picked: anatomyPick, note: anatomyNote, triangles: renderer.boneTriangles }; } };
+window.__atlas = {get cameraHardening(){return cameraGuard.report();},get cameraHardeningFrame(){return cameraGuard.last;},get worldTour(){return tour.current;},get cameraCanon(){return CAMERA_CANON;},get ant(){return ant.state;},get airborneCamera(){return airCamera.state;},get field(){return field.state;},get collection(){return {storage:evidence.storage,asset:evidence.asset,territory:T?.id,teeth:T?.bones?.map(t=>t.id)};},get district(){return {attempts:schoolAttempts,entry:schoolReport,magnet:magnet.state,selectedTarget,magneticTransfers:rider?.m.overdrive.magneticTransfers||0,pad:padState};},get transfer(){return rider?.transferState;},get porcelain(){return porcelainEnabled===1;},get nightCircuit(){return porcelainEnabled===2;},get lightingMode(){return ['original','porcelain','night','exposure','spectral','eclipse'][porcelainEnabled];}, get faceValue(){return {enabled:faceEnabled,mode:ignitionMode,target:faceTarget,visual:faceVisual,pending:ignition.pending,eligible:faceAllowed()};}, get photometric(){const t=directorFrame?.scene?.T||T;return {enabled:canonLighting,active:!!presentedLighting,profile:presentedLighting,territory:t?.id,scale:t?.scale,stations:[],shot:directorFrame?.shot,elapsed:director?.elapsed};}, get typography(){return spatialTitles.diagnostics;}, get audio(){return localScore.diagnostics;}, get phaseAlignment(){return aligned?{arm:phaseArm,phase:resonance.phase,receptive:resonance.receptive,returning:resonance.returning,connected:resonance.connected}:null;}, get invitation(){return departureEvidence;}, get director(){return director;}, get loop() { return { acc, last, physMs, screen }; }, get rider() { return rider; }, get T() { return T; }, get screen() { return screen; }, get ghost() { return ghost; }, get drawing() { return drawing; }, recorder, storeReady, thumbs, readInput, app, get imprint() { return imprint; }, get continuity() { return continuity; }, get cam() { return cam; }, get wedge() { return wedge; }, perfLog, get anatomy() { return { quality: anatomyQuality, picked: anatomyPick, note: anatomyNote, triangles: renderer.boneTriangles }; } };
+if(cameraQA){const b=document.getElementById('cameraQAExport');b.hidden=false;b.onclick=()=>{const blob=new Blob([JSON.stringify(cameraGuard.report(),null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='hoverbone-camera-005-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);};}
 boot();
