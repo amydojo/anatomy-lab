@@ -414,7 +414,7 @@ export function createRider({ world, surface, spawn, params = null }) {
   function groundStep(input,dt,splitAllowed,strictSweep=false){
       const { dirs, regions } = contactDirections();
       lastRegions = regions;
-      const pre = snap(), impactPre = stats.impact, before=board(P,N,E1);
+      const pre = snap(), impactPre = stats.impact, before=lastBoard||board(P,N,E1);
       const admit=(r)=>r.ok&&(!strictSweep||sweepClear(before,r.board));
       surfaceStep(m,input,dt,dirs);
       let r=null;
@@ -439,6 +439,17 @@ export function createRider({ world, surface, spawn, params = null }) {
       // Candidate from the same integrated state, with the gimbal fixed.
       // No relocation, no new velocity, no invented escape energy.
       const integrated=snap(),integratedImpact=stats.impact;
+      // Preserve any admissible tangential component of the plant's attempted
+      // motion rather than freezing both translation axes immediately.
+      const obstacle=r?.mhat;
+      if(obstacle&&obstacle.every(Number.isFinite)){
+        restore(integrated);stats.impact=integratedImpact;
+        stats.impact+=generalizedImpulse(m,[obstacle[0],obstacle[1],0,0,0],true);
+        for(let k=0;k<5;k++)m.q[k]=pre.q[k]+dt*m.v[k];
+        const slide=lay();
+        if(slide.ok&&Math.hypot(m.q[0],m.q[1])>1e-8&&sweepClear(before,slide.board)){commit(slide);stats.resolved++;liberation.partialCommits++;return true;}
+        note(slide,'tangent-projection');
+      }
       for(const frozen of [[0,1,2],[0,1,2,3],[0,1,2,4]]){
         restore(integrated);stats.impact=integratedImpact;
         // Coupled angular coordinates need a simultaneous constraint; repeated
@@ -461,11 +472,13 @@ export function createRider({ world, surface, spawn, params = null }) {
     step(input, dt = STEP) {
       if(flight){stepFlight(dt);return;}
       stats.steps++;
-      const moved=groundStep(input,dt,liberation.consecutiveHeld>=2);
-      liberation.consecutiveHeld=moved?0:liberation.consecutiveHeld+1;
+      const origin=P.slice(),rejected=stats.rejected;
+      const moved=groundStep(input,dt,liberation.consecutiveHeld>=2&&stats.steps%4===0);
+      const stalled=stats.rejected>rejected&&len(sub(P,origin))<1e-6;
+      liberation.consecutiveHeld=stalled?liberation.consecutiveHeld+1:0;
       if(!moved)liberation.heldTicks++;
       // Refresh committed support observations, not the pre-step contact.
-      lastRegions=contactDirections(false).regions;
+      if(stats.rejected!==rejected)lastRegions=contactDirections(false).regions;
     },
     // ---------- read-only views for the renderer and the camera ----------
     pose: () => ({ P: P.slice(), N: N.slice(), E1: E1.slice(), E2: e2Of(N, E1), id }),
