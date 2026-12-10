@@ -121,6 +121,10 @@ const tourParams=new URLSearchParams(location.search),tourMode=tourParams.get('t
 let tourStorage;try{tourStorage=localStorage;}catch{}
 const tour=createTourCapture({enabled:tourMode,storage:tourStorage,device:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio,cameraCanon:CAMERA_CANON}});
 let territoryBusy=false,territoryReady=false;
+const filmStage=launchParams.get('embodiment')==='1'&&window.parent!==window;
+let filmStageActive=!filmStage,filmStageReady=false,filmStageFrames=0,filmStageAge=0,filmStageSize='',filmStageFailed=false,filmStageTried=new Set();
+const filmSignal=(type,detail={})=>window.parent.postMessage({type:'hoverbone:embodiment:'+type,...detail},location.origin);
+if(filmStage)addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==window.parent||e.data?.type!=='hoverbone:embodiment:activate'||!filmStageReady||filmStageActive||filmStageFailed)return;filmStageActive=true;acc=0;last=performance.now();padInput.reset();flash('FIND YOUR RHYTHM');filmSignal('active');});
 const previousBuild = aligned?'HOVER BONE / RESONANCE 004 / '+phaseArm:visualChoice==='classic'?'HOVER BONE / RESONANCE 001':visualChoice==='regulation'?'HOVER BONE / RESONANCE 002':'HOVER BONE / RESONANCE 003';
 const $ = (id) => document.getElementById(id);
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -505,7 +509,7 @@ async function boot() {
       document.body.classList.add('overture');$('initiationSkip').hidden=false;last=performance.now();
     }catch(e){console.warn('Initiation unavailable; entering ride',e);publicInitiation=false;director=null;clearDemo();clearIntro();$('initiationSkip').hidden=true;}
     requestAnimationFrame(frame);
-  } catch (e) { document.body.classList.remove('cinematic-load'); status('Unavailable · ' + e.message); console.error(e); }
+  } catch (e) { document.body.classList.remove('cinematic-load'); status('Unavailable · ' + e.message); console.error(e); if(filmStage&&!filmStageActive){filmStageFailed=true;filmSignal('failed',{reason:'entry unavailable'});} }
 }
 // ---------------- loop ----------------
 let metroAt = 0, trailItemsMs = 0, trailDrawCount = 0;
@@ -548,12 +552,41 @@ function syncAnatomyChip() {
   b.title = anatomyNote || (only ? 'Rendering derivatives exist for the cranium only' : `${renderer.boneTriangles.toLocaleString()} triangles drawn · contact, collision and recording use the full 829,568-triangle mesh`);
 }
 let last = performance.now(), acc = 0, lastRejected = 0, flashUntil = 0, physMs = 0, spin = [0, 0], shade = null;
+// Warm the actual production rider and final camera without running player input or recording a ride.
+function stageEmbodiment(now,real){
+ if(filmStageFailed)return;
+ const size=W+'x'+H;
+ if(size!==filmStageSize){filmStageSize=size;filmStageFrames=0;filmStageAge=0;if(filmStageReady)filmSignal('invalidated');filmStageReady=false;cameraGuard.suspend();}
+ if(filmStageReady)return;
+ filmStageAge+=real;cam.width=W;cam.height=H;
+ const shot=rider.visual(),bd=rider.board(),marks=[bd.gimbal,...bd.decks.map(d=>d.pod)];
+ const cut=rig.step(shot,camInput,Math.max(real,1/240),null,cam);continuity.apply(cam,cut,shot,Math.max(real,1/240),marks);
+ if(H>W)cam.anchorY-=PORTRAIT_LIFT;
+ const baseline=copyCamera(cam);
+ if(airCamEnabled)Object.assign(cam,airCamera.frame(cam,real,T.world,shot.p,[bd.gimbal,...bd.decks.flatMap(d=>[d.hinge,d.pod])]));
+ Object.assign(cam,ant.frame(cam,T,bd.gimbal,real,{airborne:false,path:[]}));
+ Object.assign(cam,cameraGuard.frame(cam,{world:T.world,p:shot.p,n:shot.n,marks,dt:Math.max(real,1/240),meta:{territory:T.id,scale:T.scale,airborne:false}}));
+ const g=cameraGuard.last;
+ const contact=!rider.airborne&&rider.regions().every(x=>x.supported)&&rider.intrusion()<=0;
+ const clear=contact&&g&&!g.blocked&&!g.sweepBlocked&&g.framed&&g.visible===g.marks&&g.turn<.035&&!g.held;
+ filmStageFrames=clear?filmStageFrames+1:0;
+ draw(now);hud(now);Object.assign(cam,baseline);
+ if(filmStageFrames>=10){filmStageReady=true;filmSignal('ready',{territory:T.id,spawn:spawn.name,frames:filmStageFrames});return;}
+ if(filmStageAge>1.8){
+  filmStageTried.add(spawn.id+':'+spawn.point.join(','));
+  const alternate=spawns.find(s=>{const k=s.spawn.id+':'+s.spawn.point.join(',');if(filmStageTried.has(k))return false;filmStageTried.add(k);const q=trial(T,s.spawn);return q.supported&&q.maxIntrusion<=0;});
+  if(alternate){spawn={...alternate.spawn,name:alternate.name};reset();filmStageFrames=0;filmStageAge=0;}
+  else{filmStageFailed=true;filmSignal('failed',{reason:'no clear camera and contact candidate'});}
+ }
+}
+if(filmStage)canvas.addEventListener('webglcontextlost',()=>{if(!filmStageActive){filmStageReady=false;filmStageFailed=true;filmSignal('failed',{reason:'context lost'});}});
 function frame(now) {
   // rAF timestamps can predate performance.now() taken after a long task (territory loads):
   // a negative frame delta is clamped to zero so the fixed-step accumulator never stalls.
   const realMs = Math.max(0, now - last), real = Math.min(0.05, realMs / 1000);
   last = now;
   if(territoryBusy||!territoryReady){acc=0;tour.pause();requestAnimationFrame(frame);return;}
+  if(filmStage&&!filmStageActive){acc=0;try{stageEmbodiment(now,real);}catch(e){console.error('Embodiment admission failed',e);filmStageFailed=true;filmSignal('failed',{reason:'camera preparation failed'});}requestAnimationFrame(frame);return;}
   // Do not run the rig, solver, or director with dt=0 while waiting for audio.
   if(launchSelectionActive){if(launchSelectionDirty||launchSelectionSize!==W+'x'+H){launchSelectionDirty=false;launchSelectionSize=W+'x'+H;cam.width=W;cam.height=H;try{draw(now);}catch(e){console.warn('Selection preview unavailable',e);}}requestAnimationFrame(frame);return;}
   if(scoreGate){requestAnimationFrame(frame);return;}
