@@ -51,7 +51,7 @@ import {createKineticDirector as createAuthoredTrailer} from './authored-trailer
 import {createKineticDirector as createFullTrailer,DURATION as FULL_TRAILER_DURATION} from './full-trailer.mjs';
 import {createKineticDirector as createThresholdTrailer} from './threshold-trailer.mjs';
 const launchParams=new URLSearchParams(location.search);
-import {DURATION as CHROMATIC_DURATION,CHAPTERS as CHROMATIC_CHAPTERS,cue as chromaticCue,intent as chromaticIntent,action as chromaticAction,lens as chromaticLens,chapterTitle as chromaticTitle} from './chromatic-performance.mjs';
+import {DURATION as CHROMATIC_DURATION,SCORE_OFFSET as CHROMATIC_OFFSET,CHAPTERS as CHROMATIC_CHAPTERS,cue as chromaticCue,intent as chromaticIntent,action as chromaticAction,lens as chromaticLens,chapterTitle as chromaticTitle} from './chromatic-performance.mjs';
 import {createFilmOptics} from './chromatic-cinematography.mjs';
 import {story as genesisStory,createTraceExtent,imprintView} from './genesis.mjs';
 const filmOptics=createFilmOptics(),filmTrace=createTraceExtent();let filmShot=null,filmMark=false,filmMarkDecided=false,filmBirthVeil=null;
@@ -92,7 +92,7 @@ const takeBanks={};
 const trialYield=()=>new Promise(r=>setTimeout(r,0));
 async function prepareTakes(world,candidates,at,arrival=false){return rehearseTakes({candidates,make:s=>createResonantRider({world:world.world,surface:world.surface,spawn:s}),input:takeInput,at,arrival,yieldWork:trialYield,limit:arrival?2:3});}
 const kineticIntro=new URLSearchParams(location.search).get('intro')!=='overture';
-const score=createScore(),localScore=createLocalScore(chromaticFilm?CHROMATIC_DURATION:fullTrailer?FULL_TRAILER_DURATION:trailerMode?TRAILER_DURATION:34,document.getElementById('scoreAudio'),chromaticFilm||fullTrailer?'./THE_FLOOR_IS_BREATHING_TRAILER_96S.mp3':null);let scoreGate=false,scoreBusy=false;let demoSpin=[0,0],demoDrawing=null,demoLast=[null,null],demoSeg=[0,0];
+const score=createScore(),localScore=createLocalScore(chromaticFilm?CHROMATIC_DURATION:fullTrailer?FULL_TRAILER_DURATION:trailerMode?TRAILER_DURATION:34,document.getElementById('scoreAudio'),chromaticFilm||fullTrailer?'./THE_FLOOR_IS_BREATHING_TRAILER_96S.mp3':null,chromaticFilm?CHROMATIC_OFFSET:0);let scoreGate=false,scoreBusy=false;let demoSpin=[0,0],demoDrawing=null,demoLast=[null,null],demoSeg=[0,0];
 function clearDemo(adopted=false){if(adopted&&thresholdTrailer){arrivalTrails=demoDrawing;arrivalAge=0;}else if(demoDrawing)demoDrawing.forEach(x=>x.clear());demoDrawing=null;for(const scene of Object.values(fullScenes))scene.layers.forEach(x=>x.clear());fullScenes={};if(fullTrailer&&T)renderer.showBones(T.id+':'+anatomyQuality);score.silence();localScore.silence();}
 function clearIntro(){spatialTitles.reset();document.body.classList.remove('overture');$('introCopy').style.opacity='0';$('introVeil').style.opacity='0';$('introPrompt').style.opacity='0';$('introSound').style.display='none';$('trailerTitle').style.opacity='0';directorFrame=null;score.silence();localScore.silence();scoreGate=false;$('scoreGate').hidden=true;}
 import {KEY as INITIATION_KEY,shouldInitiate,shortDirector} from './public-initiation.mjs';
@@ -200,7 +200,7 @@ addEventListener('keydown', (e) => { if (e.target.closest && e.target.closest('i
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 addEventListener('blur', () => {magnet.cancel('blur');padInput.reset();interruptRelease('blur'); for (const k in keys) keys[k] = false; for (const t of thumbs) { t.id = null; t.active = false; } });
 function readInput() {
-  if(chromaticFilm)return filmExit?chromaticIntent(96,false,false,false):chromaticIntent(filmTime,!!rider?.airborne,!!rider?.m.overdrive.boost,magnet.state.state==='locking');
+  if(chromaticFilm)return filmExit?chromaticIntent(CHROMATIC_DURATION,false,false,false):chromaticIntent(filmTime,!!rider?.airborne,!!rider?.m.overdrive.boost,magnet.state.state==='locking');
   if (screen !== 'ride'||ant.state.explore) return [{ engaged: false, u: 0 }, { engaged: false, u: 0 }];
   const kn = (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0), kt = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
   const n = thumbs[0], t = thumbs[1],pn=kn||padState.nose,pt=kt||padState.tail;
@@ -558,7 +558,7 @@ async function prepareChromaticFilm(){
  filmBirthVeil=document.createElement('div');filmBirthVeil.id='genesisBirthVeil';filmBirthVeil.setAttribute('aria-hidden','true');document.body.append(filmBirthVeil);
  const skip=document.createElement('button');skip.id='chromaticSkip';skip.textContent='SKIP FILM';skip.onclick=()=>{filmStarted=true;scoreGate=false;$('scoreGate').hidden=true;beginFilmExit();};document.body.append(skip);
  veil.classList.add('done');veil.classList.remove('veil');
- scoreGate=true;$('scoreGate').hidden=false;$('scoreGate').querySelector('h1').textContent='HOVER BONE';$('scoreGate').querySelector('small').textContent='MAPO DOFU™ INDUSTRIES / GENESIS';$('scoreStatus').textContent='Preparing original score…';$('scoreStart').textContent='PLAY FILM';$('scoreSilent').textContent='WATCH SILENTLY';$('scoreFile').hidden=true;$('scoreAlternate').hidden=true;
+ scoreGate=true;$('scoreGate').hidden=false;$('scoreGate').querySelector('h1').textContent='HOVER BONE';$('scoreGate').querySelector('small').textContent='MAPO DOFU™ INDUSTRIES / GENESIS · 60';$('scoreStatus').textContent='Preparing original score…';$('scoreStart').textContent='PLAY FILM';$('scoreSilent').textContent='WATCH SILENTLY';$('scoreFile').hidden=true;$('scoreAlternate').hidden=true;
  await localScore.restore();const audio=$('scoreAudio');for(const event of ['waiting','stalled','pause','playing','error','ended'])audio.addEventListener(event,()=>{if(chromaticFilm&&filmStarted)filmEvidence.audioEvents.push({event,time:audio.currentTime,readyState:audio.readyState});});$('scoreStart').disabled=!localScore.ready;$('scoreStatus').textContent=localScore.ready?'THE FLOOR IS BREATHING · V046':'Original score unavailable';if(!localScore.ready){$('scoreFile').hidden=false;$('scoreAlternate').hidden=false;}
 }
 function cutFilmChapter(c){
@@ -581,15 +581,15 @@ function cutFilmChapter(c){
  paintFilmChapter(c);acc=0;filmEvidence.cuts.push({at:c.at,territory:T.id,ms:performance.now()-started});
 }
 function beginFilmExit(){
- if(filmExit)return;filmMark=false;filmBirthVeil?.remove();filmExit=true;filmTime=96;filmExitAge=0;filmClear=0;localScore.silence();magnet.cancel('film exit');acc=0;
+ if(filmExit)return;filmMark=false;filmBirthVeil?.remove();filmExit=true;filmTime=CHROMATIC_DURATION;filmExitAge=0;filmClear=0;localScore.silence();magnet.cancel('film exit');acc=0;
 }
 function updateChromaticFilm(real,now){
  if(!filmStarted||filmSwitch)return false;
  if(filmExit)return true;
  const audio=$('scoreAudio');
- if(filmSound){if(audio.ended)filmTime=96;else if(!audio.paused)filmTime=Math.max(filmTime,audio.currentTime);else return false;}
+ if(filmSound){if(audio.ended)filmTime=CHROMATIC_DURATION;else if(!audio.paused)filmTime=Math.max(filmTime,audio.currentTime-CHROMATIC_OFFSET);else return false;}
  else filmTime+=real;
- if(filmTime>=96){beginFilmExit();return true;}
+ if(filmTime>=CHROMATIC_DURATION){beginFilmExit();return true;}
  const c=chromaticCue(filmTime);if(c!==filmChapter)cutFilmChapter(c);
  const action=chromaticAction(filmTime),key=c.at+':'+action;
  if(key!==filmActionChapter){filmActionChapter=key;filmAttemptCount=0;filmLastAttempt=-10;}
