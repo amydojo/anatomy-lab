@@ -1,34 +1,26 @@
-// 010 / CHROMATIC PERFORMANCE — real ride, score-led editorial plan.
-export const DURATION=96;
+// 014 — 60-second opening film. Native-speed score coda, no mechanical changes.
+export const DURATION=60;
+export const SCORE_SOURCE_DURATION=96.026;
+export const SCORE_OFFSET=SCORE_SOURCE_DURATION-DURATION;
 export const CHAPTERS=Object.freeze([
- {at:0,territory:'hand',world:'ink',board:'vermilion',light:1,title:'AFTERBURN',label:'THE INSTRUMENT'},
- {at:10,territory:'hand',world:'celadon',board:'terracotta',light:1,title:'FIND YOUR RHYTHM',label:'HAND PARK'},
- {at:32,territory:'leg',world:'vermilion',board:'ivory',light:1,title:'MAKE A LINE',label:'LEG PARK'},
- {at:56,territory:'rib',world:'lilac',board:'ochre',light:1,title:'BETWEEN WORLDS',label:'RIB PARK'},
- {at:80,territory:'leg',world:'terracotta',board:'celadon',light:1,title:'NOW EXPLORE IT',label:'LEG PARK'}
+ {at:0,territory:'hand',world:'ink',board:'vermilion',light:1,title:'',label:'BIRTH'},
+ {at:8,territory:'hand',world:'celadon',board:'vermilion',light:1,title:'',label:'DISCOVERY'},
+ {at:17,territory:'hand',world:'lilac',board:'ochre',light:1,title:'',label:'PERFORMANCE'},
+ {at:45,territory:'leg',world:'terracotta',board:'celadon',light:1,title:'',label:'EMBODIMENT'}
 ].map(Object.freeze));
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
 export function cue(t){return CHAPTERS.findLast(c=>t>=c.at)||CHAPTERS[0];}
 export function intent(t,air,boost,locking){
- if(air||boost||locking||t>=95)return [{engaged:false,u:0},{engaged:false,u:0}];
- const amp=t<3?.42:t<10?.8:t<80?.94:.84*(1-smooth((t-92)/3));
+ if(air||boost||locking||t>=59)return [{engaged:false,u:0},{engaged:false,u:0}];
+ const amp=t<2?.28:t<8?.28+.62*smooth((t-2)/6):t<17?.83:t<36?.96:t<45?.7:.88*(1-smooth((t-56)/3));
  const p=4*Math.PI*t,b=.13*Math.sin(Math.PI*t/2);
  return [{engaged:true,u:clamp(amp*Math.sin(p)+b,-1,1)},{engaged:true,u:clamp(amp*Math.sin(p+2*Math.PI/3)+b,-1,1)}];
 }
 export function action(t){
- if((t>=18&&t<29)||(t>=59&&t<73))return 'magnet';
- if((t>=12&&t<16)||(t>=39&&t<53)||(t>=83&&t<92))return 'boost';
+ if((t>=17&&t<27)||(t>=29&&t<35)||(t>=47&&t<52))return 'magnet';
+ if((t>=12&&t<16)||(t>=27&&t<29)||(t>=52&&t<57))return 'boost';
  return 'ride';
 }
-export function lens(t,air,boost,locking){
- if(t>=92)return 14;
- if(air||locking)return 9;
- if(boost)return 13;
- if(t<3)return 35;
- if(t<6)return 25;
- if(t<10)return 12;
- if((t>=10&&t<12)||(t>=32&&t<35)||(t>=56&&t<59)||(t>=80&&t<83))return 7;
- return Math.floor(t/2)%4===0?24:Math.floor(t/2)%4===2?10:16;
-}
-export function chapterTitle(t){const c=cue(t);return t-c.at<2.4?c.title:'';}
+export function lens(t,air,boost,locking){return t>=57?14:air||locking?9:boost?13:14;}
+export function chapterTitle(){return '';}
