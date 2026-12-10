@@ -7,10 +7,10 @@ const norm=a=>Math.hypot(...a),unit=(a,f=[0,1,0])=>norm(a)>1e-8?mul(a,1/norm(a))
 const lerp=(a,b,t)=>a+(b-a)*t;
 const finite=a=>Array.isArray(a)&&a.length===3&&a.every(Number.isFinite);
 export const SHOTS=Object.freeze([
- [0,'hero','silhouette'],[3,'hero','articulation'],[6,'ant','orbit'],
+ [0,'hero','silhouette'],[3,'hero','articulation'],[6,'hero','ignition'],
  [10,'ant','reveal'],[14,'hero','ignition'],[17,'action','pursuit'],[23,'ant','transfer'],[28,'hero','profile'],
  [32,'ant','reveal'],[36,'hero','profile'],[40,'action','release'],[45,'hero','articulation'],[49,'ant','ribbons'],[53,'hero','ignition'],
- [56,'ant','reveal'],[60,'action','transfer'],[65,'ant','transfer'],[70,'hero','profile'],[74,'ant','ribbons'],[78,'hero','silhouette'],
+ [56,'ant','reveal'],[60,'action','transfer'],[65,'ant','transfer'],[70,'hero','profile'],[74,'ant','ribbons'],[78,'ant','ribbons'],
  [80,'ant','reveal'],[84,'hero','ignition'],[87,'action','release'],[90,'hero','articulation'],[93,'ride','embodiment']
 ].map(([at,kind,detail])=>Object.freeze({at,kind,detail})));
 export function shotAt(t){return SHOTS.findLast(s=>t>=s.at)||SHOTS[0];}
