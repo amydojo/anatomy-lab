@@ -108,8 +108,8 @@ import {createPadInput} from './jump-intent.mjs';
 const padInput=createPadInput();let padState={connected:false,nose:0,tail:0,jump:false};
 import {createAirborneCamera,TIMING} from './airborne-pursuit.mjs';
 import {createAntRuntime,drawAntMarker,CAMERA_CANON} from './ant-runtime.mjs';
-import {createCameraGuard} from './camera-hardening.mjs';
-const cameraQA=new URLSearchParams(location.search).get('cameraqa')==='1',cameraGuard=createCameraGuard({trace:cameraQA});
+import {createQuietCamera} from './quiet-camera.mjs';
+const cameraQA=new URLSearchParams(location.search).get('cameraqa')==='1',cameraGuard=createQuietCamera({trace:cameraQA});
 import {createTourCapture,validTourScale} from './world-tour.mjs';
 import {inventoryFor} from './continuum-play-territory.mjs';
 const antRuntime=createAntRuntime(),ant=antRuntime.camera;let antPath=[];
@@ -218,7 +218,7 @@ let schoolAttempts=0,selectedTarget=null,selectedFrom=null,lockStarted=0;
 function beginMagneticFlight(result){
  antPath=result.path||[];
  if(fieldEnabled)field.begin(result,magnet.preview,performance.now());
- if(airCamEnabled&&cam.target&&cam.marrowBasis)airCamera.begin(result.path,result.duration,cam,T.world,rider.visual().p);
+ if(false&&airCamEnabled&&cam.target&&cam.marrowBasis)airCamera.begin(result.path,result.duration,cam,T.world,rider.visual().p);
  clearResonance();ignition.reset();faceTarget=null;
  recorder.begin(rider,readInput(),{dt:STEP,cam,camMode:cameraIndex,spin,body});
  recorder.event('transfer-launch',{from:result.from,to:result.to,duration:result.duration,magnetic:true,practice:true});
@@ -252,7 +252,7 @@ const cam = { width: W, height: H, frameSpan: 3.25 };
 const camInput = { anchor: 'contact', contactTracking: 'optical', lookahead: true, footprintRest: false, field: false, sync: false, calm: false, fieldManual: false, steering: false, x: 0, y: 0 };
 const CAMERAS = [{ label: 'CINEMA', mode: 'STEADY', anchor: 'contact' }, { label: 'CHASE', mode: 'CHASE', anchor: 'contact' }, { label: 'IMMERSIVE', mode: 'IMMERSIVE', anchor: '' }];
 let cameraIndex = 0;
-function applyCamera() { const c = CAMERAS[cameraIndex]; camInput.anchor = c.anchor; rig.setMode(c.mode); $('camBtn').textContent = c.label; }
+function applyCamera() { const c = CAMERAS[cameraIndex]; camInput.anchor = c.anchor; rig.setMode(c.mode); $('camBtn').textContent = 'RIDE · STEADY'; }
 const PORTRAIT_LIFT = 0.085;
 // ?shot=a | ?shot=b chooses the presentation for a comparison; otherwise the last choice, B by default.
 let shotMode = (() => { const q = new URLSearchParams(location.search).get('shot'); if (q && /^[ab]$/i.test(q)) return q.toUpperCase(); const st = store('continuum003.shot'); return st === 'A' ? 'A' : 'B'; })();
@@ -601,13 +601,14 @@ function frame(now) {
   cam.width = W; cam.height = H;
   camInput.steering = inp[0].engaged || inp[1].engaged;
   const shot = rider.visual();
-  const cut = rig.step(shot, camInput, real, null, cam);   // presentation only
+  const quietRide=screen==='ride'&&!director?.active;
   const bd = rider.board();
-  const swing = continuity.apply(cam, cut, shot, real, [bd.gimbal, ...bd.decks.map((d) => d.pod)]);   // presentation only: rotation-bounded view
+  const cut = quietRide?null:rig.step(shot,camInput,real,null,cam);
+  const swing = quietRide?null:continuity.apply(cam,cut,shot,real,[bd.gimbal,...bd.decks.map(d=>d.pod)]);
   // Sightline treatment while bone covers the board. A (HOLE, as 33096b8): opens in 80 ms, closes over
   // 250 ms. B (GHOST): a softer veil, opens in 120 ms, closes over 350 ms.
   const [open, close] = shotMode === 'B' ? [0.12, 0.35] : [0.08, 0.25];
-  cutaway = continuity.blocked ? Math.min(1, cutaway + real / open) : Math.max(0, cutaway - real / close);
+  cutaway = !quietRide&&continuity.blocked ? Math.min(1, cutaway + real / open) : Math.max(0, cutaway - real / close);
   rigCut = !!(cut && cut.safetyCut);
   if (swing && swing.started) recorder.event('camera-swing', { deg: +(swing.started * 180 / Math.PI).toFixed(1), mode: CAMERAS[cameraIndex].label });
   if (screen === 'ride'&&!ant.state.explore) {   // read-only: notices a wedged board from the rider's own counters
@@ -615,7 +616,7 @@ function frame(now) {
     if (w && w.wedged) { tour.event('wedge');document.body.classList.add('wedged'); recorder.event('wedged', { after: +w.after.toFixed(2), territory: T.id, scale: T.scale }); }
     if (w && w.cleared) document.body.classList.remove('wedged');
   }
-  if (H > W) cam.anchorY -= ghost ? 0.035 : PORTRAIT_LIFT;   // the ghost bar takes the upper band in portrait
+  if (!quietRide&&H > W) cam.anchorY -= ghost ? 0.035 : PORTRAIT_LIFT;   // the ghost bar takes the upper band in portrait
   const camMs = performance.now() - c0;
   if(!watching&&!ant.state.explore)recorder.frame(realMs, cost, n, capped);
   if(resonanceEnabled&&screen==='ride'&&!ant.state.explore)advanceResonance(resonance,rider.m,thumbs,recoil,releaseSnapshot,real);
@@ -633,18 +634,14 @@ function frame(now) {
     if(wasInitiation||reviewAt!==null){$('introSound').style.display='none';}else if(invitationIntro){localScore.frame(directorFrame,director.elapsed);if(directorFrame.mode==='overture'){const a=localScore.diagnostics;$('introSound').textContent=localScore.playing?(a.state==='waiting'||a.state==='stalled'?'BUFFERING':'SOUND ON · '+Math.floor(a.time)+'s'):'SOUND';}}else score.frame(directorFrame);
     if(!director.active)clearIntro();
   }
-  // Optional optical widening only: no new camera position, collision or control mapping.
-  revealMix+=(Number(spectralReveal&&screen==='ride'&&!director?.active)-revealMix)*(1-Math.exp(-Math.min(real,.1)*5));
-  const baselineCam=copyCamera(cam);
-  if(!director?.active&&Number.isFinite(cam.zoom))cam.zoom*=1-.42*revealMix;
-  if(airCamEnabled&&!director?.active&&screen==='ride')Object.assign(cam,airCamera.frame(cam,ant.state.explore?0:real,T.world,shot.p,[bd.gimbal,...bd.decks.flatMap(d=>[d.hinge,d.pod])]));
-  if(!director?.active&&screen==='ride')Object.assign(cam,ant.frame(cam,T,rider.board().gimbal,real,{airborne:rider.airborne,path:antPath}));
-  // Last authority before draw: test the rendered camera, after pursuit/ANT composition.
-  // Direct ANT manipulation and authored cinematics retain their own presentation contracts.
-  if(screen==='ride'&&!director?.active&&!ant.state.active&&!ant.state.explore){
+  // The steady ride camera is the sole automatic view authority. ANT is an
+  // explicitly selected overview composed on top of the same steady baseline.
+  if(quietRide){
     const marks=[bd.gimbal,...bd.decks.map(d=>d.pod)];
-    Object.assign(cam,cameraGuard.frame(cam,{world:T.world,p:shot.p,n:shot.n,marks,dt:real,meta:{territory:T.id,scale:T.scale,bone:shot.id??null,airborne:!!rider.airborne,phase:airCamera.state.phase,speed:rider.speed(),mechanicalHeldTicks:rider.stats.held,rejected:rider.stats.rejected,support:rider.regions().filter(x=>x.supported).length,frameMs:realMs,physicsMs:cost,contact:cameraQA?rider.contactLiberation:null}}));
+    Object.assign(cam,cameraGuard.frame(cam,{world:T.world,p:shot.p,n:shot.n,f:shot.f,marks,dt:real,meta:{territory:T.id,scale:T.scale,bone:shot.id??null,airborne:!!rider.airborne,phase:rider.airborne?'flight':'track',speed:rider.speed(),mechanicalHeldTicks:rider.stats.held,rejected:rider.stats.rejected,support:rider.regions().filter(x=>x.supported).length,frameMs:realMs,physicsMs:cost,contact:cameraQA?rider.contactLiberation:null}}));
   }else cameraGuard.suspend();
+  const baselineCam=copyCamera(cam);
+  if(quietRide)Object.assign(cam,ant.frame(cam,T,bd.gimbal,real,{airborne:rider.airborne,path:antPath}));
   const d0 = performance.now(); draw(now); const drawMs = performance.now() - d0;
   if(liveCam&&!arrivalChanged)Object.assign(cam,liveCam);
   arrivalChanged=false;
@@ -751,7 +748,7 @@ function draw(now) {
     typography:thresholdTrailer&&!spatialType&&directorFrame?.copy?{text:directorFrame.copy,opacity:directorFrame.opacity??1,y:directorFrame.invite?-.62:-.60,behind:directorFrame.copy.startsWith("You've")}:null,
     worldTypography:spatialType&&directorFrame?.mode==='overture'?spatialTitles.frame(director.elapsed,cam,renderT.world,{arrivalCamera:directorFrame.arrivalCamera}):null,
     boneAlpha:1,
-    cut: performing?(directorFrame.cut?{point:actor.visual().p,strength:.9,style:'ghost'}:null):cameraGuard.last?(cameraGuard.ghost>0?{point:b.gimbal,strength:cameraGuard.ghost,style:'ghost',radius:.095}:null):(cutaway > 0||airCamera.state.blocked) && (!directorFrame||directorFrame.invite||directorFrame.mode==='handoff') ? { point: rider.visual().p, strength: Math.max(cutaway,airCamera.state.blocked?.85:0), style: shotMode === 'B'||airCamera.state.blocked ? 'ghost' : 'hole' } : null,
+    cut: performing?(directorFrame.cut?{point:actor.visual().p,strength:.9,style:'ghost'}:null):cameraGuard.last?(cameraGuard.ghost>0&&ant.state.amount<.05?{point:b.gimbal,strength:cameraGuard.ghost,style:'ghost',radius:.095}:null):(cutaway > 0||airCamera.state.blocked) && (!directorFrame||directorFrame.invite||directorFrame.mode==='handoff') ? { point: rider.visual().p, strength: Math.max(cutaway,airCamera.state.blocked?.85:0), style: shotMode === 'B'||airCamera.state.blocked ? 'ghost' : 'hole' } : null,
     ...(performing?{background:[.026+.029*(directorFrame.threshold||0),.031+.029*(directorFrame.threshold||0),.039+.031*(directorFrame.threshold||0)],fog:directorFrame.threshold||0}:directorFrame&&!directorFrame.invite?{background:[.026,.031,.039],fog:.65}:{}),
   });
   drawThumbs(); drawScope();
@@ -1055,7 +1052,7 @@ addEventListener('blur',()=>{stopAntPress(true);antRuntime.clear();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){stopAntPress(true);antRuntime.clear();}});
 addEventListener('keydown',e=>{if(e.code==='KeyV'&&!e.repeat&&!e.target.closest?.('input,textarea,button,select')){e.preventDefault();toggleAnt();}});
 syncAnt();
-$('camBtn').onclick = () => { cameraIndex = (cameraIndex + 1) % CAMERAS.length; applyCamera(); recorder.event('camera', { mode: CAMERAS[cameraIndex].label }); };
+$('camBtn').textContent='RIDE · STEADY';$('camBtn').disabled=true;$('camBtn').onclick=null;
 $('resetBtn').onclick = () => { if(territoryBusy||!rider)return;tour.event('respawn');recorder.end(rider,'reset'); reset(); };
 document.addEventListener('visibilitychange', () => { tour.pause();last = performance.now(); acc = 0; if (document.visibilityState === 'hidden' && rider) {if(publicInitiation)director?.touch();magnet.cancel('hidden');padInput.reset();score.silence();localScore.silence();if(invitationIntro)$('introSound').textContent='SOUND';interruptRelease('hidden');for(const t of thumbs){t.id=null;t.active=false;t.u=0;}recorder.checkpoint(rider);} });
 addEventListener('pagehide', () => { if (rider) {interruptRelease('pagehide');recorder.checkpoint(rider);}if(tourMode){tour.event('archive',{pending:archivePending,error:archiveError,lastSaved:archiveLastSaved});tour.close('pagehide');} });
@@ -1140,7 +1137,7 @@ function contactReport(){
  // A nearest-point lookup is evidence, not a claim that an ambiguous edge has one triangle.
  const last=contact?.last,idx=T?.physical?.index;
  if(last?.at&&last.obstacle&&idx){try{const h=idx.locate(last.obstacle,last.at.map(v=>v/T.scale),4e-6);if(h)contact.last={...last,sourceTriangle:h.tri,triangleMatch:'nearest surface at exported hit'};}catch(e){contact.last={...last,triangleMatch:'unavailable'};}}
- return {...report,schema:'hoverbone.contact-liberation.007',contact};
+ return {...report,schema:'hoverbone.quiet-camera.008',contact};
 }
-if(cameraQA){const b=document.getElementById('cameraQAExport');b.hidden=false;b.onclick=()=>{const blob=new Blob([JSON.stringify(contactReport(),null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='hoverbone-contact-007-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);};}
+if(cameraQA){const b=document.getElementById('cameraQAExport');b.hidden=false;b.onclick=()=>{const blob=new Blob([JSON.stringify(contactReport(),null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='hoverbone-quiet-008-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);};}
 boot();
