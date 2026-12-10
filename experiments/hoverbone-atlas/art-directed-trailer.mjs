@@ -33,7 +33,7 @@ function camera(eye,target,up,zoom,live,anchorY=.5){
  return {...live,target:{x:target[0],y:target[1],z:target[2]},marrowBasis:[...right,...vertical,...back],marrowDistance:Math.max(.015,len(sub(eye,target))),zoom,anchorX:.5,anchorY};
 }
 function clear(world,p,e){const d=sub(e,p),L=len(d);return L>.004&&!world.ray(p,mul(d,1/L),Math.max(0,L-.002));}
-export function createKineticDirector({T,actor,ride,onStep=()=>{},onDispose=()=>{},onArrival=()=>null,getTrail=()=>[],scenes={},getLiveCamera=()=>ride,onAdopt=()=>{},spatialType=false,noseRescue=false,noseBank=[],onTake=()=>{}}){
+export function createKineticDirector({T,actor,ride,onStep=()=>{},onDispose=()=>{},onArrival=()=>null,getTrail=()=>[],scenes={},getLiveCamera=()=>ride,onAdopt=()=>{},spatialType=false,noseRescue=false,noseBank=[],onTake=()=>{},incarnation=false}){
  const primary={id:'cranium',T,actor,getTrail,onStep},sceneFor=t=>scenes[sceneId(t)]||primary;
  const sceneVertices=new Map();let reveal=null,revealSize='',arrival=null,shownScene=null,portal=null,portalWait=0,adopted=false,settle=0;
  const noseGate=createTakeGate(),noseCuts=[];let noseInsertUntil=-1;
@@ -57,7 +57,7 @@ export function createKineticDirector({T,actor,ride,onStep=()=>{},onDispose=()=>
   // downbeats, hold the recognition, then accelerate the edit in the drop.
   const cover=monitor(scene).stalled&&t<88&&!(t>=10&&t<18)&&!(t>=80&&t<82);
   const rescueInsert=noseRescue&&t<noseInsertUntil;
-  const wide=!hero&&!rescueInsert&&(cover||(t>=10&&t<16)||(t>=28&&t<30)||(t>=36&&t<44)||(t>=48&&t<50)||(t>=60&&t<64)||(t>=68&&t<70)||(t>=74&&t<78)||(t>=90&&t<94));
+  const wide=!(incarnation&&t>=88)&&!hero&&!rescueInsert&&(cover||(t>=10&&t<16)||(t>=28&&t<30)||(t>=36&&t<44)||(t>=48&&t<50)||(t>=60&&t<64)||(t>=68&&t<70)||(t>=74&&t<78)||(t>=90&&t<94));
   if(wide){
    shot=cover?'trace-recovery':t<16?'anatomical-reveal':t<30?'imprint':t<44?'cranial-scale':t<50?'runway-reveal':t<64?'runway-scale':t<70?'bowl-reveal':t<78?'bowl-scale':'final-imprint';
    const size=scene.id+':'+live.width+'x'+live.height+':'+shot;
@@ -74,7 +74,8 @@ export function createKineticDirector({T,actor,ride,onStep=()=>{},onDispose=()=>
    return {camera:accepted?candidate:c,shot,cut:false,actor,scene,wide:true};
   }
   if(t>=78&&t<80)return {camera:copyCamera(shown),shot:'title',cut:false,actor,scene,wide:true};
-  if(hero==='ready'||hero==='press'){shot='face-value-hero';desired={n:1.55,f:-.12,s:.34,d:.085,zoom:68,look:0};}
+  if(incarnation&&t>=88){const u=smooth((t-88)/7);shot='incarnation-approach';desired={n:1.15-.40*u,f:-.60-.23*u,s:.30-.18*u,d:.38-.10*u,zoom:15+4*u,look:.018+.032*u};}
+  else if(hero==='ready'||hero==='press'){shot='face-value-hero';desired={n:1.55,f:-.12,s:.34,d:.085,zoom:68,look:0};}
   else if(hero==='consequence'){shot='face-value-consequence';desired={n:.72,f:-.88,s:.25,d:.30,zoom:19,look:.035};}
   else if(rescueInsert){shot='nose-recovery-insert';desired={n:1.2,f:-.45,s:.35,d:.31,zoom:16,look:-.018};}
   else if((t>=16&&t<18)||(t>=80&&t<82)){shot='release-'+Math.floor(t/16);desired={n:.55,f:-.88,s:.17,d:.34,zoom:17,look:.05};}
@@ -152,7 +153,8 @@ export function createKineticDirector({T,actor,ride,onStep=()=>{},onDispose=()=>
     for(const beat of [16,80])if(!attempted.has(beat)&&steps>=Math.round(beat/STEP)){
       attempted.add(beat);if(od.stored>=400&&a.speed()>.8&&a.launch({fraction:1,powerScale:1})){launches.push({t,scene:scene.id,speed:a.speed()});launched=true;launchTime=t;launchSpeed=a.speed();}
     }
-    const input=noseRescue?noseInput(t,od.boost):scoreInput(t,od.boost);
+    let input=noseRescue?noseInput(t,od.boost):scoreInput(t,od.boost);
+    if(incarnation&&t>=88.5&&!od.boost){const amp=.72*(1-smooth((t-91)/4.6)),phase=4*Math.PI*t;input=amp>.005?[{engaged:true,u:amp*Math.sin(phase)},{engaged:true,u:amp*Math.sin(phase+2*Math.PI/3)}]:idle;}
     a.step(monitor(scene).input(t,a,input),STEP);
     if(noseRescue&&scene===primary&&t>=37.5&&t<43.5)noseGate.observe(t,a,input.some(x=>x.engaged));
     steps++;sceneSteps[scene.id]=(sceneSteps[scene.id]||0)+1;
@@ -160,7 +162,7 @@ export function createKineticDirector({T,actor,ride,onStep=()=>{},onDispose=()=>
     scene.onStep(a,STEP,steps);
    }
    const lag=Math.max(0,elapsed-steps*STEP);maxLag=Math.max(maxLag,lag);if(lag>.05)lateFrames++;
-   if(elapsed>=88){
+   if(elapsed>=88&&!incarnation){
     const close=getLiveCamera(actor,dt,live);
     if(!portal)portal=createThreshold(T,shown,close,actor,getTrail());
     const p=portal.frame(elapsed,close);
@@ -177,10 +179,10 @@ export function createKineticDirector({T,actor,ride,onStep=()=>{},onDispose=()=>
    // Edits occur at intentional shot changes. Within a shot use a modest
    // camera blend only if the interpolated eye preserves the subject sightline.
    const changed=f.shot!==lastShot;
-   if(changed){shown=f.camera;lastShot=f.shot;}
+   if(changed){if(incarnation&&elapsed>=88){const c=blendCamera(shown,f.camera,1-Math.exp(-dt*5));shown=clear(f.scene.T.world,f.actor.board().gimbal,eyeOf(c))?c:f.camera;}else shown=f.camera;lastShot=f.shot;}
    else if(f.wide||f.shot==='face-value-hero')shown=f.camera;
    else{
-    const c=blendCamera(shown,f.camera,1-Math.exp(-dt*17));
+    const c=blendCamera(shown,f.camera,1-Math.exp(-dt*(incarnation&&elapsed>=88?5:17)));
     shown=clear(f.scene.T.world,f.actor.board().gimbal,eyeOf(c))?c:f.camera;
    }
    const copy=elapsed>=10.5&&elapsed<15.5?"You've lived here your entire life.":elapsed>=90.5&&elapsed<94?'Now explore it.':'';
