@@ -438,10 +438,34 @@ function syncAnatomyChip() {
   b.title = anatomyNote || (only ? 'Rendering derivatives exist for the cranium only' : `${renderer.boneTriangles.toLocaleString()} triangles drawn · contact, collision and recording use the full 829,568-triangle mesh`);
 }
 let last = performance.now(), acc = 0, lastRejected = 0, flashUntil = 0, physMs = 0, spin = [0, 0], shade = null;
-function showFilmEnd(){score.silence();localScore.silence();document.body.classList.remove('screening-playing');$('filmEnd').hidden=false;$('filmStatus').textContent='';}
+// The authored specimen is not registered to CONTINUUM. Never transplant its pose or camera.
+const rideURL=new URL('./continuum.html?territory=cranial-park&intro=off&selection=off',location.href);
+const fallbackURL=new URL('./continuum.html?territory=leg-park&intro=off&selection=off',location.href);
+let arrivalFrame=null,arrivalReady=false,filmFinished=false,arrivalActive=false,arrivalTimeout=null,arrivalAttempt=0;
+function stageRide(territory='cranial-park'){
+ if(arrivalFrame)return;
+ arrivalAttempt++;arrivalReady=false;
+ const url=new URL(rideURL);url.searchParams.set('territory',territory);url.searchParams.set('embodiment','1');
+ const f=document.createElement('iframe');f.id='embodiedRide';f.title='HOVER BONE riding experience';f.inert=true;f.tabIndex=-1;f.setAttribute('allow','gamepad; fullscreen');arrivalFrame=f;f.src=url.href;document.body.append(f);
+}
+function fallbackRide(){if(arrivalActive)return;location.replace(fallbackURL.href);}
+function activateArrival(){if(!filmFinished||!arrivalReady||arrivalActive||!arrivalFrame)return;arrivalFrame.contentWindow.postMessage({type:'hoverbone:embodiment:activate'},location.origin);}
+addEventListener('message',e=>{
+ if(e.origin!==location.origin||!arrivalFrame||e.source!==arrivalFrame.contentWindow||arrivalActive)return;
+ if(e.data?.type==='hoverbone:embodiment:ready'){arrivalReady=true;activateArrival();}
+ if(e.data?.type==='hoverbone:embodiment:invalidated')arrivalReady=false;
+ if(e.data?.type==='hoverbone:embodiment:failed'){arrivalFrame.remove();arrivalFrame=null;arrivalReady=false;if(arrivalAttempt<2)stageRide('leg-park');else if(filmFinished)fallbackRide();}
+ if(e.data?.type==='hoverbone:embodiment:active'&&filmFinished){arrivalActive=true;clearTimeout(arrivalTimeout);document.body.classList.add('embodiment-active');arrivalFrame.inert=false;arrivalFrame.tabIndex=0;arrivalFrame.focus();setTimeout(()=>{try{canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();}catch{}canvas.hidden=true;},500);}
+});
+function showFilmEnd(){
+ if(filmFinished)return;filmFinished=true;score.silence();localScore.silence();document.body.classList.remove('screening-playing');document.body.classList.add('embodiment-ending');$('filmStatus').textContent='';
+ if(!arrivalFrame){if(arrivalAttempt>=2){fallbackRide();return;}stageRide(arrivalAttempt?'leg-park':'cranial-park');}
+ activateArrival();arrivalTimeout=setTimeout(fallbackRide,12000);
+}
 function frame(now) {
   if(document.hidden){last=now;requestAnimationFrame(frame);return;}
   if(!director?.active){showFilmEnd();return;}
+  if(director.elapsed>=72&&!arrivalFrame&&arrivalAttempt<2)stageRide(arrivalAttempt?'leg-park':'cranial-park');
   // rAF timestamps can predate performance.now() taken after a long task (territory loads):
   // a negative frame delta is clamped to zero so the fixed-step accumulator never stalls.
   const realMs = Math.max(0, now - last), real = Math.min(0.05, realMs / 1000);
