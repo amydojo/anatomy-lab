@@ -1039,7 +1039,7 @@ function buildTerritorySheet() {
   }
   const select=$('toothSelect');select.replaceChildren(new Option('Choose individual tooth',''));for(const [id,def] of Object.entries(TERRITORIES))if(id.startsWith('tooth-'))select.add(new Option(def.feature+' · '+def.name,id));select.onchange=()=>{if(!select.value)return;pick.id=select.value;pick.scale=PRESETS.PARK;pick.spawn=null;syncTerritorySheet();};
   $('scaleSlider').oninput = (e) => { const q = qualification.territories[pick.id]; pick.scale = fromSlider(q, +e.target.value); syncTerritorySheet(false); };
-  $('territoryGo').onclick = async () => { const button=$('territoryGo'); if(button.disabled)return; const target={...pick}; button.disabled=true; $('territoryStatus').textContent = 'Checking '+TERRITORIES[target.id].name+'…'; try { await enterTerritory(target.id, target.scale, target.spawn); pick={id:T.id,scale:T.scale,spawn:spawn.name}; go('ride'); syncTerritorySheet(); } catch (e) { $('territoryStatus').textContent = 'Could not enter '+TERRITORIES[target.id].name+': '+e.message+'. Your current ride is preserved.'; } finally{button.disabled=false;} };
+  $('territoryGo').onclick = async () => { const button=$('territoryGo'); if(button.disabled)return; const target={...pick}; button.disabled=true; $('territoryStatus').textContent = 'Checking '+TERRITORIES[target.id].name+'…'; try { await enterTerritory(target.id, target.scale, target.spawn); pick={id:T.id,scale:T.scale,spawn:spawn.name}; go('ride'); syncTerritorySheet(); } catch (e) { $('territoryStatus').textContent = 'Could not enter '+TERRITORIES[target.id].name+': '+e.message+'. Try another scale or park.'; } finally{button.disabled=false;} };
   syncTerritorySheet();
 }
 function syncTerritorySheet(moveSlider = true) {
