@@ -18,7 +18,7 @@ function moduleClosure(file){
  const deps=new Set([...code.matchAll(/\b(?:import|export)\s+(?:[^'";]*?\s+from\s+)?['"](\.{1,2}\/[^'"]+)['"]/g),...code.matchAll(/\bimport\s*\(\s*['"](\.{1,2}\/[^'"]+)['"]\s*\)/g)].map(m=>m[1]));
  for(const dep of deps)moduleClosure(path.posix.normalize(path.posix.join(path.posix.dirname(file),dep)));
 }
-if(process.env.VERCEL_GIT_COMMIT_REF&&process.env.VERCEL_GIT_COMMIT_REF!=='release/hoverbone-public-origin-022'&&!(process.env.VERCEL_ENV==='preview'&&['experiment/hoverbone-public-first-contact-002','experiment/hoverbone-public-initiation-003','experiment/hoverbone-public-screening-004','experiment/hoverbone-camera-hardening-005','experiment/hoverbone-camera-clearance-006','experiment/hoverbone-contact-liberation-007'].includes(process.env.VERCEL_GIT_COMMIT_REF)))fail('Public origin is restricted to its release branch or authorized FIRST CONTACT preview');
+if(process.env.VERCEL_GIT_COMMIT_REF&&process.env.VERCEL_GIT_COMMIT_REF!=='release/hoverbone-public-origin-022'&&!(process.env.VERCEL_ENV==='preview'&&['experiment/hoverbone-public-first-contact-002','experiment/hoverbone-public-initiation-003','experiment/hoverbone-public-screening-004','experiment/hoverbone-camera-hardening-005','experiment/hoverbone-camera-clearance-006','experiment/hoverbone-contact-liberation-007','experiment/hoverbone-quiet-camera-008'].includes(process.env.VERCEL_GIT_COMMIT_REF)))fail('Public origin is restricted to its release branch or authorized FIRST CONTACT preview');
 rmSync(OUT,{recursive:true,force:true});mkdirSync(OUT);
 copy('public-origin/index.html','index.html');
 copy('public-origin/first-contact.mjs','first-contact.mjs');
@@ -47,7 +47,7 @@ if(sha(fm)!=='b4403e606faac7fca9525692f51a4d83db8d6a44622ab78a3b2bd07bf3e545c0'|
 copy(filmManifest);copy(filmMesh);
 const manifest={name:'HOVER BONE',short_name:'HOVER BONE',id:'/',start_url:'/',scope:'/',display:'standalone',background_color:'#141310',theme_color:'#141310',icons:[192,512].map(n=>({src:'/'+ATLAS+'icon-'+n+'.png',sizes:n+'x'+n,type:'image/png'}))};
 writeFileSync(OUT+'/manifest.webmanifest',JSON.stringify(manifest));copied.add('manifest.webmanifest');
-const report={release:'PUBLIC ORIGIN / CONTACT LIBERATION 007',sourceCommit:process.env.VERCEL_GIT_COMMIT_SHA||null,sourceStructures:143,sourceBytes:bytes,triangles,files:[...copied].sort(),filmSourceBytes:8245308,filmSoundtrackIncluded:false,soundtrackIncluded:false};
+const report={release:'PUBLIC ORIGIN / QUIET CAMERA 008',sourceCommit:process.env.VERCEL_GIT_COMMIT_SHA||null,sourceStructures:143,sourceBytes:bytes,triangles,files:[...copied].sort(),filmSourceBytes:8245308,filmSoundtrackIncluded:false,soundtrackIncluded:false};
 if(report.files.some(p=>/\.(mp3|wav|m4a|ogg|aac|mp4)$/i.test(p)||p.includes('/evidence/')||p.startsWith('docs/')||p.startsWith('tests/')))fail('Unapproved output');
 writeFileSync(OUT+'/release.json',JSON.stringify(report,null,2));
 console.log('PUBLIC ORIGIN verified:',copied.size,'allowlisted files,',bytes,'geometry bytes, 143 source structures. No soundtrack or lab documents.');
