@@ -88,7 +88,10 @@ const kineticIntro=new URLSearchParams(location.search).get('intro')!=='overture
 const score=createScore(),localScore=createLocalScore(fullTrailer?FULL_TRAILER_DURATION:trailerMode?TRAILER_DURATION:34,document.getElementById('scoreAudio'),fullTrailer?'./THE_FLOOR_IS_BREATHING_TRAILER_96S.mp3':null);let scoreGate=false,scoreBusy=false;let demoSpin=[0,0],demoDrawing=null,demoLast=[null,null],demoSeg=[0,0];
 function clearDemo(adopted=false){if(adopted&&thresholdTrailer){arrivalTrails=demoDrawing;arrivalAge=0;}else if(demoDrawing)demoDrawing.forEach(x=>x.clear());demoDrawing=null;for(const scene of Object.values(fullScenes))scene.layers.forEach(x=>x.clear());fullScenes={};if(fullTrailer&&T)renderer.showBones(T.id+':'+anatomyQuality);score.silence();localScore.silence();}
 function clearIntro(){spatialTitles.reset();document.body.classList.remove('overture');$('introCopy').style.opacity='0';$('introVeil').style.opacity='0';$('introPrompt').style.opacity='0';$('introSound').style.display='none';$('trailerTitle').style.opacity='0';directorFrame=null;score.silence();localScore.silence();scoreGate=false;$('scoreGate').hidden=true;}
-const introRequested=false;
+import {KEY as INITIATION_KEY,shouldInitiate,shortDirector} from './public-initiation.mjs';
+const introRequested=false; // Legacy multi-territory trailer stays disabled.
+let publicInitiation=false;
+const initiationRequested=()=>shouldInitiate({request:launchParams.get('intro'),seen:store(INITIATION_KEY),reduced:reducedMotion.matches,tour:tourMode});
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let director=null,directorFrame=null,introLoading=introRequested&&!reducedMotion;
 import { createWedgeWatch } from './wedge.mjs';
@@ -484,7 +487,20 @@ async function boot() {
     $('loader').classList.add('done');
     document.body.classList.remove('cinematic-load');
     last=performance.now();
-    // No trailer or world-selection gate in FIRST CONTACT.
+    // The first visit starts only after the actual ride's spawn has passed admission.
+    if(initiationRequested())try{
+      cam.width=W;cam.height=H;const shot=rider.visual();rig.step(shot,camInput,1/60,null,cam);continuity.apply(cam,null,shot,1/60,[rider.board().gimbal]);if(H>W)cam.anchorY-=PORTRAIT_LIFT;
+      const actor=createRide(T,spawn,{enabled:resonanceEnabled});
+      demoSpin=[0,0];demoLast=[null,null];demoSeg=[0,0];demoTrace=[];
+      demoDrawing=[createTrailLayer(renderer,{color:ORANGE,alpha:.78,width:.0014,lift:trailLift()}),createTrailLayer(renderer,{color:ORCHID,alpha:.78,width:.0014,lift:trailLift()})];
+      const performer=createInvitationDirector({T,actor,ride:copyCamera(cam),onDispose:clearDemo,getTrail:()=>demoTrace,onStep:(a,dt,k)=>{
+        advanceSpin(demoSpin,a.m,dt);if(k%6!==0)return;
+        a.regions().forEach((g,i)=>{if(!g.supported){if(demoLast[i])demoSeg[i]++;demoLast[i]=null;return;}if(demoLast[i]){const d=Math.hypot(...sub(g.point,demoLast[i]));if(d<SPACING)return;if(d>BREAK*SPACING)demoSeg[i]++;}demoDrawing[i].add(g.point,g.normal,k/240,demoSeg[i]);demoLast[i]=g.point;});
+      }});
+      publicInitiation=true;
+      director=shortDirector(performer,{finish:()=>{store(INITIATION_KEY,'1');publicInitiation=false;clearIntro();$('initiationSkip').hidden=true;acc=0;last=performance.now();}});
+      document.body.classList.add('overture');$('initiationSkip').hidden=false;last=performance.now();
+    }catch(e){console.warn('Initiation unavailable; entering ride',e);publicInitiation=false;director=null;clearDemo();clearIntro();$('initiationSkip').hidden=true;}
     requestAnimationFrame(frame);
   } catch (e) { document.body.classList.remove('cinematic-load'); status('Unavailable · ' + e.message); console.error(e); }
 }
@@ -540,11 +556,12 @@ function frame(now) {
   if(scoreGate){requestAnimationFrame(frame);return;}
   if (screen === 'imprint') { tour.pause();imprint.frame(real); requestAnimationFrame(frame); return; }
   if(director&&!director.active&&document.body.classList.contains('overture'))clearIntro();
-  const watching=director&&(director.mode==='overture'||director.mode==='invitation');
+  let watching=director&&(director.mode==='overture'||director.mode==='invitation'||(publicInitiation&&director.active));
   if(screen==='ride'&&!watching&&!ant.state.explore&&magnet.state.state!=='locking')acc+=real;
   else acc=0;
   if(arrivalTrails&&!watching){arrivalAge+=real;if(arrivalAge>=12){arrivalTrails.forEach(x=>x.clear());arrivalTrails=null;}}
   try{padState=padInput.read(navigator.getGamepads?.()||[]);}catch{padState={connected:false,nose:0,tail:0,jump:false};}
+  if(publicInitiation&&(Math.abs(padState.nose)>.15||Math.abs(padState.tail)>.15||padState.jump)){director?.touch();watching=false;}
   if(padState.jump)queueJump('R1');
   if(magnet.state.state==='locking')acc=0;
   const inp = readInput();
@@ -597,19 +614,20 @@ function frame(now) {
   }
   if (H > W) cam.anchorY -= ghost ? 0.035 : PORTRAIT_LIFT;   // the ghost bar takes the upper band in portrait
   const camMs = performance.now() - c0;
-  if(!ant.state.explore)recorder.frame(realMs, cost, n, capped);
+  if(!watching&&!ant.state.explore)recorder.frame(realMs, cost, n, capped);
   if(resonanceEnabled&&screen==='ride'&&!ant.state.explore)advanceResonance(resonance,rider.m,thumbs,recoil,releaseSnapshot,real);
   // Keep the original rig and continuity camera private; DIRECTOR supplies a
   // presentation camera only. Restore before diagnostics and next rig update.
   const liveCam=director?.active?copyCamera(cam):null;
   if(director?.active){
+    const wasInitiation=publicInitiation;
     directorFrame=director.frame(real,cam,reviewAt!==null?Math.min(reviewAt,director.elapsed+.16):authoredTrailer?localScore.clock:null);Object.assign(cam,directorFrame.camera);
     $('introCopy').textContent=directorFrame.copy;$('introCopy').style.opacity=String(thresholdTrailer?0:directorFrame.opacity??0);
     $('introVeil').style.opacity=String(directorFrame.veil||0);
     $('introPrompt').style.opacity=directorFrame.invite?'1':'0';
     $('trailerTitle').style.opacity=String(spatialType&&!horizonType?0:directorFrame.titleOpacity||0);
     if(horizonType){const u=Math.max(0,Math.min(1,(director.elapsed-78)/2));$('trailerTitle').classList.add('horizon-identity');if(artDirected)$('trailerTitle').classList.add('art-identity');$('trailerTitle').style.setProperty('--identity-scale',String(1.12-.22*u));}
-    if(reviewAt!==null){$('introSound').style.display='none';}else if(invitationIntro){localScore.frame(directorFrame,director.elapsed);if(directorFrame.mode==='overture'){const a=localScore.diagnostics;$('introSound').textContent=localScore.playing?(a.state==='waiting'||a.state==='stalled'?'BUFFERING':'SOUND ON · '+Math.floor(a.time)+'s'):'SOUND';}}else score.frame(directorFrame);
+    if(wasInitiation||reviewAt!==null){$('introSound').style.display='none';}else if(invitationIntro){localScore.frame(directorFrame,director.elapsed);if(directorFrame.mode==='overture'){const a=localScore.diagnostics;$('introSound').textContent=localScore.playing?(a.state==='waiting'||a.state==='stalled'?'BUFFERING':'SOUND ON · '+Math.floor(a.time)+'s'):'SOUND';}}else score.frame(directorFrame);
     if(!director.active)clearIntro();
   }
   // Optional optical widening only: no new camera position, collision or control mapping.
@@ -626,7 +644,7 @@ function frame(now) {
   // Sustained-performance probes: the CPU metronome every few seconds (device speed, independent of the app).
   let metro = NaN;
   if (now - metroAt > METRONOME_EVERY * 1000) { metroAt = now; metro = metronome(); }
-  if (screen === 'ride'&&!ant.state.explore) recorder.camera({ frameMs: realMs, shot: shotMode, camMode: cameraIndex, cam, last: continuity.last, rigCut, cutaway, W, H,
+  if (screen === 'ride'&&!watching&&!ant.state.explore) recorder.camera({ frameMs: realMs, shot: shotMode, camMode: cameraIndex, cam, last: continuity.last, rigCut, cutaway, W, H,
     points: [bd.gimbal, ...bd.decks.flatMap((d) => [d.hinge, d.pod])],   // diagnostics: what was presented, as presented
     resonance:aligned&&resonanceEnabled?{arm:phaseArm,phase:resonance.phase,receptive:resonance.receptive,returning:resonance.returning,connected:resonance.connected,opening:resonance.opening,catchAge:resonance.catchAge,releaseAge:resonance.release?.age,mask:(thumbs[0].active?1:0)|(thumbs[1].active?2:0),launches:rider.m.overdrive.launches,boost:rider.m.overdrive.boost,output:rider.m.overdrive.output,remaining:rider.m.overdrive.remaining,stored:rider.m.overdrive.stored,delivered:rider.m.overdrive.delivered,contactStops:rider.m.overdrive.contactStops||0,speed:rider.speed(),forward:rider.forwardSpeed(),label:$('chargeBtn').textContent}:null,
     perf: { physMs: cost - trailFeed, trailFeedMs: trailFeed, steps: n, camMs, trailItemsMs, drawMs: drawMs - trailItemsMs, hudMs,
@@ -829,6 +847,8 @@ function go(next) {
   $('navTerritory').classList.toggle('on', next === 'territory'); if(next!=='imprint'){$('navImprint').classList.remove('on');$('navStudio').classList.remove('on');}
   last = performance.now(); acc = 0;
 }
+$('initiationSkip').onclick=()=>{if(publicInitiation)director?.touch();};
+addEventListener('keydown',e=>{if(e.code==='Escape'&&publicInitiation)director?.touch();});
 function startCinema(){scoreGate=false;$('scoreGate').hidden=true;last=performance.now();$('introSound').style.display='block';$('introSound').textContent=localScore.playing?'SOUND ON':'SOUND';}
 $('scoreFile').onchange=e=>{const f=e.target.files?.[0];if(!f)return;try{localScore.select(f);$('scoreStatus').textContent=localScore.name+' · ready to preview';$('scoreAudio').hidden=false;$('scoreStart').disabled=false;localScore.save();}catch(e){$('scoreStatus').textContent=e.message;}};
 $('scoreStart').onclick=async()=>{if(scoreBusy)return;scoreBusy=true;$('scoreStatus').textContent='Starting audio…';$('scoreStart').disabled=true;let timer;try{const started=await Promise.race([localScore.start(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Audio did not start within 8 seconds')),8000);})]);if(started&&scoreGate)startCinema();}catch(e){localScore.silence();if(scoreGate)$('scoreStatus').textContent=(e.message||'Playback unavailable')+' · Try again or enter silently.';}finally{clearTimeout(timer);scoreBusy=false;$('scoreStart').disabled=!localScore.ready;}};
@@ -1027,7 +1047,7 @@ addEventListener('keydown',e=>{if(e.code==='KeyV'&&!e.repeat&&!e.target.closest?
 syncAnt();
 $('camBtn').onclick = () => { cameraIndex = (cameraIndex + 1) % CAMERAS.length; applyCamera(); recorder.event('camera', { mode: CAMERAS[cameraIndex].label }); };
 $('resetBtn').onclick = () => { if(territoryBusy||!rider)return;tour.event('respawn');recorder.end(rider,'reset'); reset(); };
-document.addEventListener('visibilitychange', () => { tour.pause();last = performance.now(); acc = 0; if (document.visibilityState === 'hidden' && rider) {magnet.cancel('hidden');padInput.reset();score.silence();localScore.silence();if(invitationIntro)$('introSound').textContent='SOUND';interruptRelease('hidden');for(const t of thumbs){t.id=null;t.active=false;t.u=0;}recorder.checkpoint(rider);} });
+document.addEventListener('visibilitychange', () => { tour.pause();last = performance.now(); acc = 0; if (document.visibilityState === 'hidden' && rider) {if(publicInitiation)director?.touch();magnet.cancel('hidden');padInput.reset();score.silence();localScore.silence();if(invitationIntro)$('introSound').textContent='SOUND';interruptRelease('hidden');for(const t of thumbs){t.id=null;t.active=false;t.u=0;}recorder.checkpoint(rider);} });
 addEventListener('pagehide', () => { if (rider) {interruptRelease('pagehide');recorder.checkpoint(rider);}if(tourMode){tour.event('archive',{pending:archivePending,error:archiveError,lastSaved:archiveLastSaved});tour.close('pagehide');} });
 if(tourMode){
  canvas.addEventListener('webglcontextlost',()=>tour.event('context-lost'));
