@@ -340,7 +340,21 @@ body.orbit-explore #orbitDock{bottom:calc(env(safe-area-inset-bottom) + 22px)}bo
 body.orbit-explore #orbitHint{display:block}body.orbit-explore #jumpDock{visibility:hidden}body.orbit-explore #hint,body.orbit-explore #scope{visibility:hidden}
 body.interface-panel #orbitDock,body.imprint #orbitDock,body.overture #orbitDock{display:none!important}
 @media(max-width:350px){#orbitTools{gap:3px}#orbitTools button{padding:8px 8px}}
-</style><style>#antBtn{position:fixed;z-index:9;left:calc(50% + 89px);bottom:calc(env(safe-area-inset-bottom) + 38px)}body.interface-panel #antBtn,body.imprint #antBtn,body.overture #antBtn{display:none!important}body.orbit-explore #antBtn{bottom:calc(env(safe-area-inset-bottom) + 100px)}body.single-tooth #antBtn{left:calc(50% - 26px)}body.single-tooth #orbitDock{bottom:calc(env(safe-area-inset-bottom) + 118px)}body.single-tooth.orbit-explore #orbitDock{bottom:calc(env(safe-area-inset-bottom) + 22px)}</style></head>
+</style><style>#antBtn{position:fixed;z-index:9;left:calc(50% + 89px);bottom:calc(env(safe-area-inset-bottom) + 38px)}body.interface-panel #antBtn,body.imprint #antBtn,body.overture #antBtn{display:none!important}body.orbit-explore #antBtn{bottom:calc(env(safe-area-inset-bottom) + 100px)}body.single-tooth #antBtn{left:calc(50% - 26px)}body.single-tooth #orbitDock{bottom:calc(env(safe-area-inset-bottom) + 118px)}body.single-tooth.orbit-explore #orbitDock{bottom:calc(env(safe-area-inset-bottom) + 22px)}</style><style>
+/* WAYFINDING: closed panels are not hit targets; archive retains its own orbit surface. */
+#territory:not(.open),body:not(.imprint) #imprint{pointer-events:none;visibility:hidden}
+#territory.open{pointer-events:auto;visibility:visible;z-index:13;touch-action:pan-y}
+body[data-input-owner="territory"] #arena{pointer-events:none!important}
+#territory.open button,#territory.open select{pointer-events:auto;touch-action:manipulation}
+#territory .territory-actions{position:sticky;bottom:0;z-index:2;background:var(--panel);border-top:1px solid var(--rule);padding:10px 0;display:flex;flex-direction:column;align-items:stretch;gap:6px}
+#territory .territory-actions button{min-height:48px;width:100%;flex:none}
+#territory .territory-actions .io{margin:0;align-self:stretch;white-space:normal;overflow-wrap:anywhere;min-height:16px}
+#territory .card[aria-pressed=true]{outline:2px solid var(--paper);outline-offset:-2px}
+.wayfinding-links{display:flex;gap:8px;flex-wrap:wrap;flex-basis:100%;padding:6px 0 10px}
+.wayfinding-links a,.wayfinding-recovery{color:var(--paper);text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:6px 10px;border:1px solid var(--rule);border-radius:8px;font:500 12px var(--sans);touch-action:manipulation}
+.wayfinding-links a:focus-visible,.wayfinding-recovery:focus-visible{outline:2px solid var(--paper)}
+#loader.done .wayfinding-recovery{visibility:hidden;pointer-events:none}
+</style></head>
 <body>
 <canvas id="arena" aria-label="HOVER BONE / ATLAS. Ride anatomy with both thumbs: left half drives the tail deck, right half the nose deck."></canvas>
 <canvas id="overlay" aria-hidden="true"></canvas>
