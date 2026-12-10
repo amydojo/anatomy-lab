@@ -1,3 +1,4 @@
+import {createWayfinding,mountWayfinding,decorateSelection,addRecovery,rememberWorld,initialView} from './wayfinding.mjs';
 import {createSpatialTitles} from './spatial-titles.mjs';
 import {createHorizonTitles} from './horizon-titles.mjs';
 import {createComposedTitles} from './composed-titles.mjs';
@@ -126,6 +127,8 @@ const fmtScale = (s) => `${s < 1 ? s.toFixed(2) : s.toFixed(s % 1 ? 2 : 1)}×`;
 
 // ---------------- thumbs: the accepted CASTER controls, unchanged ----------------
 const canvas = $('arena');
+const navigation=createWayfinding({canvas,territory:$('territory'),archive:$('imprint'),nav:$('navTerritory'),document});
+const recovery=addRecovery($('loader'),href=>{if(!rider||confirm('Leave the current loading session?'))location.href=href;});
 const faceEnabled=new URLSearchParams(location.search).get('face')!=='off';
 const ignition=createIgnition();let faceTarget=null,faceVisual=null,faceHalo=null;
 let ignitionMode=faceEnabled&&(launchParams.get('ignition')==='manual'||(installedDefault&&!launchParams.has('ignition')))?'manual':'resonance';
@@ -173,7 +176,7 @@ document.addEventListener('touchmove', (e) => { if (!e.target.closest('.sheet, #
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 canvas.addEventListener('wheel',e=>{if(ant.state.explore){e.preventDefault();ant.zoomBy(Math.exp(-e.deltaY*.002),e.clientX/W,e.clientY/H);}},{passive:false});
 canvas.addEventListener('contextmenu',e=>{if(ant.state.explore)e.preventDefault();});
-addEventListener('keydown', (e) => { if (e.target.closest && e.target.closest('input')) return; if(scoreGate||launchSelectionActive)return; keys[e.code] = true; if (['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(e.code)) { director?.touch(); e.preventDefault(); firstTouch(); } });
+addEventListener('keydown', (e) => { if (e.target.closest && e.target.closest('input')) return; if(screen!=='ride'||scoreGate||launchSelectionActive)return; keys[e.code] = true; if (['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(e.code)) { director?.touch(); e.preventDefault(); firstTouch(); } });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 addEventListener('blur', () => {magnet.cancel('blur');padInput.reset();interruptRelease('blur'); for (const k in keys) keys[k] = false; for (const t of thumbs) { t.id = null; t.active = false; } });
 function readInput() {
@@ -459,7 +462,7 @@ async function boot() {
       document.body.classList.add('overture','director-enabled');
       document.body.classList.add('experience');
       introLoading=false;
-    }else {try{await enterTerritory(ok?saved.id:selected,ok?saved.scale:8,ok?saved.spawn:null);}catch(e){if(ok&&saved.id!=='full')await enterTerritory('full',8);else throw e;}}
+    }else {const requested=new URLSearchParams(location.search).get('park');if(requested&&qualification.territories[requested]?.admitted){await enterTerritory(requested,PRESETS.PARK);}else{try{await enterTerritory(ok?saved.id:selected,ok?saved.scale:8,ok?saved.spawn:null);}catch(e){if(ok&&saved.id!=='full')await enterTerritory('full',8);else throw e;}}}
     $('loader').classList.remove('done');$('loader').classList.add('veil');
     status('DISTRICT · QUALIFYING ENTRY ROUTE');
     // Standard entry contact is already validated; no repeated flight school scan.
@@ -467,6 +470,8 @@ async function boot() {
     $('loader').classList.remove('veil');
     imprint = createImprint({ app, renderer, storeReady });
     buildTerritorySheet();
+    {try{rememberWorld('dental',localStorage);}catch{}const view=initialView(location.search);if(view){go('imprint');imprint.setWorkspace(view);}}
+    
     $('loader').classList.add('done');
     document.body.classList.remove('cinematic-load');
     last=performance.now();
@@ -529,7 +534,7 @@ function frame(now) {
   if(screen==='ride'&&!watching&&!ant.state.explore&&magnet.state.state!=='locking')acc+=real;
   else acc=0;
   if(arrivalTrails&&!watching){arrivalAge+=real;if(arrivalAge>=12){arrivalTrails.forEach(x=>x.clear());arrivalTrails=null;}}
-  try{padState=padInput.read(navigator.getGamepads?.()||[]);}catch{padState={connected:false,nose:0,tail:0,jump:false};}
+  try{padState=navigation.pad(padInput.read(navigator.getGamepads?.()||[]));}catch{padState={connected:false,nose:0,tail:0,jump:false};}
   if(padState.jump)queueJump('R1');
   if(magnet.state.state==='locking')acc=0;
   const inp = readInput();
@@ -796,16 +801,28 @@ function hud(now) {
 
 // ---------------- destinations ----------------
 let workspaceFadeTimer=0;
+
+let leavingWayfinding=false;
+async function leaveWayfinding(href){
+ if(leavingWayfinding)return;leavingWayfinding=true;
+ try{if(rider){interruptRelease('wayfinding');if(recorder.active)recorder.end(rider,'wayfinding');}
+ const deadline=Date.now()+4000;while(archivePending&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,50));
+ if((archivePending||archiveError)&&!confirm('Ride save not confirmed. Leave anyway?'))return;
+ location.href=href;
+ }finally{leavingWayfinding=false;}
+}
 function go(next) {
   if (next === screen || imprint?.restoring) return;
   setExplore(false);ant.setHeld(false);magnet.cancel('navigation');selectedTarget=null;selectedFrom=null;
   if(next==='imprint'||screen==='imprint'){document.body.classList.remove('workspace-shift');requestAnimationFrame(()=>{document.body.classList.add('workspace-shift');clearTimeout(workspaceFadeTimer);workspaceFadeTimer=setTimeout(()=>document.body.classList.remove('workspace-shift'),260);});}
   if(director?.active){director.close?.();director=null;clearDemo();clearIntro();}
-  if (screen === 'ride' && next !== 'ride') { interruptRelease('navigation'); for (const t of thumbs) { t.id = null; t.active = false; } }
+  if (screen === 'ride' && next !== 'ride') { interruptRelease('navigation'); for (const t of thumbs) { t.id = null; t.active = false;t.u=0; } for(const k in keys)keys[k]=false;padInput.reset(); }
+  navigation.release();
   if (next === 'imprint') { recorder.end(rider, 'imprint'); document.body.classList.add('imprint'); og.setTransform(1, 0, 0, 1, 0, 0); og.clearRect(0, 0, overlay.width, overlay.height); showFullAnatomy(); imprint.open(); }
   else { document.body.classList.remove('imprint'); if (screen === 'imprint') { imprint.close(); renderer.showBones(`${T.id}:${anatomyQuality}`); } }
   $('territory').classList.toggle('open', next === 'territory');
   screen = next;
+  navigation.apply(next);
   document.body.classList.toggle('interface-panel',next!=='ride');
   if(next==='territory'){syncChroma();syncBoard();syncTrail();syncExpression();}
   $('navRide').style.display = next === 'ride' ? 'none' : '';
@@ -889,7 +906,8 @@ expressionPanel.append(expressionGrid);trailPanel.after(expressionPanel);syncExp
  const camRow=document.createElement('div');camRow.className='toggles';const cameraHeading=document.createElement('h3');cameraHeading.textContent='CAMERA & ANATOMY';const cameraButton=$('camBtn');cameraButton.classList.remove('ridehud');const compose=document.createElement('button');const syncCompose=()=>{compose.textContent=spectralReveal?'FRAME · REVEAL':'FRAME · TRACK';compose.setAttribute('aria-pressed',String(spectralReveal));};compose.onclick=()=>{spectralReveal=!spectralReveal;syncCompose();};syncCompose();const antAuto=document.createElement('button');antAuto.id='antAuto';antAuto.onclick=()=>{ant.setAuto(!ant.state.auto);store('continuum004.antAuto',ant.state.auto?'1':'0');syncAnt();};camRow.append(cameraButton,$('shotBtn'),$('anatomyBtn'),compose,antAuto);
  const details=document.createElement('details');const summary=document.createElement('summary');summary.textContent='Anatomy details';details.append(summary,$('scaleInfo'),$('sourceNote'));
  add('territory','Teeth',[$('cards'),$('toothSelect').previousElementSibling,$('toothSelect'),scale,$('presets'),$('scaleSlider').parentElement,spawn,$('spawns'),$('territoryGo').parentElement,details]);
- $('territoryGo').classList.add('workspace-primary');
+ $('territoryGo').classList.add('workspace-primary');$('territoryGo').parentElement.classList.add('territory-actions');
+ mountWayfinding({territory:sheet,world:'dental',onLeave:leaveWayfinding});
  add('world','World',[chromaPanel]);
  add('board','Board',[boardPanel]);
  add('trail','Trail',[trailPanel,expressionPanel]);
@@ -1023,19 +1041,19 @@ function buildTerritorySheet() {
   for (const [id, def] of Object.entries(TERRITORIES)) {
     if(!qualification.territories[id]||id.startsWith('tooth-'))continue;
     const q = qualification.territories[id], b = document.createElement('button');
-    b.className = 'card'; b.dataset.id = id; b.disabled = !q?.admitted;
+    b.className = 'card'; b.type='button';b.dataset.id = id; b.disabled = !q?.admitted;
     b.innerHTML = `<b>${def.name} <i>/ ${def.feature}</i></b><span>${def.blurb}</span><span>${q?.admitted ? `${fmtScale(q.min)} – ${fmtScale(q.max)}` : 'Unavailable'}</span>`;
     b.onclick = () => { pick.id = id; pick.scale = q.presets[q.default]; pick.spawn = null; syncTerritorySheet(); };
     cards.append(b);
   }
   const select=$('toothSelect');select.replaceChildren(new Option('Choose individual tooth',''));for(const [id,def] of Object.entries(TERRITORIES))if(id.startsWith('tooth-'))select.add(new Option(def.feature+' · '+def.name,id));select.onchange=()=>{if(!select.value)return;pick.id=select.value;pick.scale=PRESETS.PARK;pick.spawn=null;syncTerritorySheet();};
   $('scaleSlider').oninput = (e) => { const q = qualification.territories[pick.id]; pick.scale = fromSlider(q, +e.target.value); syncTerritorySheet(false); };
-  $('territoryGo').onclick = async () => { $('territoryStatus').textContent = ''; try { await enterTerritory(pick.id, pick.scale, pick.spawn); go('ride'); syncTerritorySheet(); } catch (e) { $('territoryStatus').textContent = e.message; } };
+  $('territoryGo').onclick = async () => { const button=$('territoryGo');if(button.disabled)return;const target={...pick};button.disabled=true;$('territoryStatus').textContent='Checking '+TERRITORIES[target.id].name+'…';try{await enterTerritory(target.id,target.scale,target.spawn);pick={id:T.id,scale:T.scale,spawn:spawn.name};go('ride');syncTerritorySheet();}catch(e){$('territoryStatus').textContent='Could not enter '+TERRITORIES[target.id].name+': '+e.message+'. Try another scale or park.';}finally{button.disabled=false;} };
   syncTerritorySheet();
 }
 function syncTerritorySheet(moveSlider = true) {
   const q = qualification.territories[pick.id], def = TERRITORIES[pick.id];
-  for (const c of $('cards').children) c.classList.toggle('on', c.dataset.id === pick.id);
+  decorateSelection({cards:$('cards'),button:$('territoryGo'),status:$('territoryStatus'),id:pick.id,name:def.name,scale:fmtScale(pick.scale)});
   $('toothSelect').value=pick.id.startsWith('tooth-')?pick.id:'';
   const pr = $('presets'); pr.innerHTML = '';
   for (const [name, s] of Object.entries(q.presets)) { const b = document.createElement('button'); b.textContent = `${name} ${fmtScale(s)}`; b.classList.toggle('on', Math.abs(s - pick.scale) < 1e-9); b.onclick = () => { pick.scale = s; syncTerritorySheet(); }; pr.append(b); }
