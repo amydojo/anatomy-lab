@@ -32,14 +32,13 @@ function download(name, data, type) {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
 }
 
-export function createImprint({ app, renderer, storeReady }) {
+export function createImprint({ app, renderer, storeReady, projectKey='hoverbone.studio004' }) {
   let sel = null;            // { kind, rec|line, sp, title, legacy }
   let full = null, part = null, legacyLayer = null, t = 0, playing = false, tIn = 0, tOut = 0, duration = 0;
   let show = [true, true], anatomy = 'VISIBLE', vehicle = true, style = 'DUAL TRACE', rangeTimer = 0;
   let studio=false, pinned=[], includeActive=true, backdrop='world', busy=false;
   let page='library',syncWorkspace=()=>{};
   let focus=false,focusMix=0,restoring=false,saveTimer=0,projectLoaded=false,viewTransition=null;
-  const projectKey='hoverbone.studio004';
   const view = { yaw: 0.7, pitch: 0.55, zoom: 1, target: [0, 0, 0], radius: 0.3 };
   const io = (text, bad = false) => { const el = $('ioStatus'); el.textContent = text; el.classList.toggle('bad', bad); clearTimeout(io.t); io.t = setTimeout(() => { el.textContent = ''; }, 4200); };
 
