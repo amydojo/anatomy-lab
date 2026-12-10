@@ -142,6 +142,7 @@ uniform float uChroma; uniform vec3 uPigment,uAtmosphere,uAccent;
 in highp vec3 vTrailWorld; in highp vec2 vTrailData; in highp float vTrailTime;
 uniform highp vec4 uTrailExpression;
 uniform vec4 uTrailLook;
+uniform float uCutRadius;
 uniform int uCutPass;      // 0 off · 1 HOLE (hard cutaway) · 2 GHOST opaque pass · 3 GHOST translucent pass
 out vec4 outColor;
 const float PI = 3.14159265;
@@ -330,7 +331,7 @@ void main(){
       } else {
         // GHOST: bone in a soft capsule from the board to the eye turns translucent; the anatomy
         // stays legible and the board shows through. Pass 2 keeps the rest opaque, pass 3 veils.
-        highp float r = mix(.05, .03, t);
+        highp float r = mix(max(.05,uCutRadius), max(.03,uCutRadius*.75), t);
         veil = uCut.w * (1. - smoothstep(r * .45, r, q)) * smoothstep(.004, .016, along);
         if (uCutPass == 2 && veil > .002) discard;
         if (uCutPass == 3 && veil <= .002) discard;
@@ -367,7 +368,7 @@ void main(){
     // GHOST veil: glass-like, as the replay GHOST: faces turned to the eye clear to ~14%, contours
     // (grazing angles) stay lit and nearly opaque, so the anatomy keeps its shape around the board.
     float a = uAlpha;
-    if (uCutPass == 3) { a *= mix(1., .14 + .7 * rim * rim, veil); color = mix(color, vec3(.94, .89, .80) * (.62 + .38 * rim), veil * .45); }
+    if (uCutPass == 3) { a *= mix(1., uCutRadius>.05 ? .055+.15*rim*rim : .14+.7*rim*rim, veil); color = mix(color, vec3(.94, .89, .80) * (.62 + .38 * rim), veil * .45); }
     // Color-only remap after the original illumination; retain the original shading structure.
     if(uChroma>.5){
       float Y=dot(color,vec3(.2126,.7152,.0722));
@@ -496,7 +497,7 @@ export function createRenderer(canvas, { profileGpu = false } = {}) {
   gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(prog));
   const U = {};
-  for (const n of ['uCircuitScale', 'uPorcelain', 'uViewport', 'uAnchorX', 'uAnchorY', 'uZoom', 'uFrameSpan', 'uDistance', 'uClipRange', 'uBasis', 'uTarget', 'uModel', 'uMode', 'uColor', 'uAlpha', 'uBase', 'uORM', 'uNormalMap', 'uEmission', 'uBaseFactor', 'uEmissionFactor', 'uFactors', 'uUp', 'uFog', 'uChroma', 'uPigment', 'uAtmosphere', 'uAccent', 'uCut', 'uCutPass', 'uLightMix','uRideLight','uCinemaGrade','uIgnition','uLampPos[0]','uLampTarget[0]','uShadowBody[0]','uFixedKey','uTrailShape','uTrailLook','uTrailExpression']) U[n] = gl.getUniformLocation(prog, n);
+  for (const n of ['uCircuitScale', 'uPorcelain', 'uViewport', 'uAnchorX', 'uAnchorY', 'uZoom', 'uFrameSpan', 'uDistance', 'uClipRange', 'uBasis', 'uTarget', 'uModel', 'uMode', 'uColor', 'uAlpha', 'uBase', 'uORM', 'uNormalMap', 'uEmission', 'uBaseFactor', 'uEmissionFactor', 'uFactors', 'uUp', 'uFog', 'uChroma', 'uPigment', 'uAtmosphere', 'uAccent', 'uCut', 'uCutRadius', 'uCutPass', 'uLightMix','uRideLight','uCinemaGrade','uIgnition','uLampPos[0]','uLampTarget[0]','uShadowBody[0]','uFixedKey','uTrailShape','uTrailLook','uTrailExpression']) U[n] = gl.getUniformLocation(prog, n);
 
   function mesh(positions, normals, indices, uv = null) {
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
@@ -617,6 +618,7 @@ export function createRenderer(canvas, { profileGpu = false } = {}) {
         const B = cam.marrowBasis, q = [cut.point[0] - cam.target.x, cut.point[1] - cam.target.y, cut.point[2] - cam.target.z];
         gl.uniform4f(U.uCut, q[0] * B[0] + q[1] * B[1] + q[2] * B[2], q[0] * B[3] + q[1] * B[4] + q[2] * B[5], q[0] * B[6] + q[1] * B[7] + q[2] * B[8], Math.min(1, cut.strength));
       } else gl.uniform4f(U.uCut, 0, 0, 0, 0);
+      gl.uniform1f(U.uCutRadius,Math.max(0,Number(cut?.radius)||0));
       const ghostCut = !!(cut && cut.strength > 0 && cut.style === 'ghost');
       gl.uniform1i(U.uCutPass, cut && cut.strength > 0 ? (ghostCut ? 2 : 1) : 0);
       // anatomy (opaque), through the territory's scale matrix

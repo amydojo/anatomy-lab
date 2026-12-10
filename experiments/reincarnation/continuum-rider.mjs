@@ -64,6 +64,7 @@ export function createRider({ world, surface, spawn, params = null }) {
   let id = spawn.id;
   const stats = { steps: 0, rejected: 0, resolved: 0, pinned: 0, held: 0, edge: 0, wall: 0, depth: 0, impact: 0, ridden: 0, unsupported: 0, transfers: 0, hoverError: 0, hoverSamples: 0 };
   let lastRegions = [], lastBlocked = null, lastBoard = null;
+  const liberation={splitAttempts:0,partialCommits:0,pinnedCommits:0,heldTicks:0,consecutiveHeld:0,failures:{edge:0,wall:0,depth:0},last:null};
 
   const e2Of = (Nn, A) => cross(Nn, A);
   const chartAt = (c, P0, A, Nn) => add(P0, mul(add(mul(A, c[0]), mul(e2Of(Nn, A), c[1])), SCALE));
@@ -143,11 +144,12 @@ export function createRider({ world, surface, spawn, params = null }) {
   let clearance = null;   // intrusion metrics at the committed pose
 
   // Lay the chart displacement onto the bone. Returns a candidate pose or a block.
-  function lay() {
+  function lay(fixed = false) {
     const d = [m.q[0], m.q[1]], th = m.q[2];
     const T = chartAt(d, P, E1, N);
     const fw = unit(add(mul(E1, Math.cos(th)), mul(e2Of(N, E1), Math.sin(th))));
-    let hit = surface.contact(world, T, N, fw, id, null);
+    let hit = fixed ? support(P,N) : surface.contact(world, T, N, fw, id, null);
+    if(fixed&&(!hit||hit.id!==id||Math.hypot(...sub(add(hit.point,mul(N,HOVER)),P))>.012))return {ok:false,kind:'edge',mhat:null,sample:{local:[0,0],deck:null}};
     if (!hit) {
       const h = support(T, N);
       if (h && len(sub(add(h.point, mul(h.normal, HOVER)), T)) < 0.03) hit = { ...h, q: add(h.point, mul(unit(h.normal), HOVER)) };
@@ -159,13 +161,13 @@ export function createRider({ world, surface, spawn, params = null }) {
     // The legacy qualified contact confirms support. The gimbal sits on the bone directly
     // beneath its chart position, so zero motion is zero displacement even where the
     // qualified fan would choose a neighbouring point on strongly curved bone.
-    const below = support(T, N);
+    const below = fixed ? hit : support(T, N);
     const base = below && below.id === hit.id ? below : hit;
     // Support normal, low-passed over travel distance so single facets cannot jitter the frame.
     const nc = unit(base.normal), travel = len(sub(T, P));
-    const N2 = unit(add(N, mul(sub(nc, N), 1 - Math.exp(-travel / 0.006))));
-    const P2 = add(base.point, mul(N2, HOVER));
-    const E1t = unit(plane((surface.transport || transport)(E1, N, N2), N2), unit(plane(E1, N2)));
+    const N2 = fixed ? N.slice() : unit(add(N, mul(sub(nc, N), 1 - Math.exp(-travel / 0.006))));
+    const P2 = fixed ? P.slice() : add(base.point, mul(N2, HOVER));
+    const E1t = fixed ? E1.slice() : unit(plane((surface.transport || transport)(E1, N, N2), N2), unit(plane(E1, N2)));
     const b = board(P2, N2, E1t);
     const now = intrusions(b, P2);
     // A move is rejected only if it drives some body point further into bone than it
@@ -190,7 +192,7 @@ export function createRider({ world, surface, spawn, params = null }) {
     if (bad.kind === 'wall' && ml > 0.3) mh = [mh[0] / ml, mh[1] / ml];
     else mh = null;
     if ((!mh || mh[0] * vs[0] + mh[1] * vs[1] > -1e-9) && vl > 1e-6) mh = [-vs[0] / vl, -vs[1] / vl];
-    return { ok: false, kind: bad.kind, mhat: mh, sample, at: bad.hit ? bad.hit.point : null, excess: worst };
+    return { ok: false, kind: bad.kind, mhat: mh, sample, at: bad.hit ? bad.hit.point : null, excess: worst, obstacle:bad.hit?.id??null, normal:bad.hit?.normal?.slice()??null, depth:bad.value };
   }
 
   function commit(c) {
@@ -394,51 +396,89 @@ export function createRider({ world, surface, spawn, params = null }) {
     flight=null;
   }
 
+  // Recover only from the original plant proposal. Every accepted pose must pass
+  // the same lay/intrusion predicate AND a conservative sampled body sweep.
+  // Fixed-gimbal articulation avoids reprojection of a stationary pivot across a seam.
+  function bodySamples(b){
+    return [b.gimbal,...b.decks.flatMap(d=>[d.hinge,d.pod,...[-1,1].map(s=>add(add(add(d.hinge,mul(d.axis,VECTOR_DECK.length)),mul(d.lateral,s*VECTOR_DECK.halfWidth)),mul(d.normal,-VECTOR_DECK.underside)))])];
+  }
+  function sweepClear(before,after){
+    const a=bodySamples(before),b=bodySamples(after);
+    return a.every((p,i)=>{const d=sub(b[i],p),l=len(d);return l<=1e-6||!world.ray(p,mul(d,1/l),l);});
+  }
+  function note(r,stage){
+    if(!r||r.ok)return;
+    liberation.failures[r.kind]=(liberation.failures[r.kind]||0)+1;
+    liberation.last={kind:r.kind,stage,at:r.at??null,obstacle:r.obstacle??null,normal:r.normal??null,depth:r.depth??null,excess:r.excess??null,sample:r.sample??null,pose:{P:P.slice(),N:N.slice(),E1:E1.slice(),id},proposal:m.q.slice(),velocity:m.v.slice(),time:m.time};
+  }
+  function groundStep(input,dt,splitAllowed,strictSweep=false){
+      const { dirs, regions } = contactDirections();
+      lastRegions = regions;
+      const pre = snap(), impactPre = stats.impact, before=lastBoard||board(P,N,E1);
+      const admit=(r)=>r.ok&&(!strictSweep||sweepClear(before,r.board));
+      surfaceStep(m,input,dt,dirs);
+      let r=null;
+      for(let iter=0;iter<6;iter++){
+        r=lay();
+        if(admit(r)){commit(r);if(iter)stats.resolved++;return true;}
+        if(r.ok)r={ok:false,kind:'wall',mhat:null,sample:{local:[0,0],deck:null}};
+        stats.rejected++;stats[r.kind]++;note(r,'projection');
+        lastBlocked={kind:r.kind,at:r.at||null,time:m.time,sample:r.sample};
+        if(iter<3)impulse(r);else stopPoint(r.sample);
+        for(let k=0;k<5;k++)m.q[k]=pre.q[k]+dt*m.v[k];
+      }
+      // Split the failed tick once, from the original state, not from a
+      // rejected pose. Both halves retain the original controls and ledger.
+      if(splitAllowed&&input?.some(x=>x?.engaged)){
+        restore(pre);stats.impact=impactPre;liberation.splitAttempts++;
+        const a=groundStep(input,dt/2,false,true),b=groundStep(input,dt/2,false,true);
+        liberation.partialCommits+=Number(a)+Number(b);
+        return a||b;
+      }
+      const freeze=k=>{const g=[0,0,0,0,0];g[k]=1;stats.impact+=generalizedImpulse(m,g);};
+      // Candidate from the same integrated state, with the gimbal fixed.
+      // No relocation, no new velocity, no invented escape energy.
+      const integrated=snap(),integratedImpact=stats.impact;
+      // Preserve any admissible tangential component of the plant's attempted
+      // motion rather than freezing both translation axes immediately.
+      const obstacle=r?.mhat;
+      if(obstacle&&obstacle.every(Number.isFinite)){
+        restore(integrated);stats.impact=integratedImpact;
+        stats.impact+=generalizedImpulse(m,[obstacle[0],obstacle[1],0,0,0],true);
+        for(let k=0;k<5;k++)m.q[k]=pre.q[k]+dt*m.v[k];
+        const slide=lay();
+        if(slide.ok&&Math.hypot(m.q[0],m.q[1])>1e-8&&sweepClear(before,slide.board)){commit(slide);stats.resolved++;liberation.partialCommits++;return true;}
+        note(slide,'tangent-projection');
+      }
+      for(const frozen of [[0,1,2],[0,1,2,3],[0,1,2,4]]){
+        restore(integrated);stats.impact=integratedImpact;
+        // Coupled angular coordinates need a simultaneous constraint; repeated
+        // projections converge, and residual motion is checked before admission.
+        for(let pass=0;pass<6;pass++)for(const k of frozen)freeze(k);
+        if(frozen.some(k=>Math.abs(m.v[k])>1e-6))continue;
+        for(let k=0;k<5;k++)m.q[k]=frozen.includes(k)?pre.q[k]:pre.q[k]+dt*m.v[k];
+        r=lay(true);
+        if(r.ok&&sweepClear(before,r.board)){commit(r);stats.pinned++;liberation.pinnedCommits++;return true;}
+        note(r,'fixed-gimbal');
+      }
+      restore(pre);stats.impact=impactPre;
+      stopPoint(r?.sample||{local:[0,0],deck:null});stopPoint({local:[0,0],deck:null});
+      m.time+=dt;stats.held++;return false;
+  }
   return {
     m, stats, PRESET,
+    get contactLiberation(){return {...liberation,failures:{...liberation.failures},last:liberation.last};},
     magneticTransfer, currentBone(){return flight?null:support(P,N)?.id??null;}, get airborne(){return !!flight;}, get transferState(){return {...transferState};},
     step(input, dt = STEP) {
       if(flight){stepFlight(dt);return;}
       stats.steps++;
-      const { dirs, regions } = contactDirections();
-      lastRegions = regions;
-      const pre = snap(), impactPre = stats.impact;
-      surfaceStep(m, input, dt, dirs);
-      let r = null;
-      // Velocity-level contact projection: each body point that would be driven further
-      // into bone loses its approach velocity (inelastic impulse in the plant's own
-      // generalised coordinates, logged as impact); positions are rebuilt; retry.
-      for (let iter = 0; iter < 6; iter++) {
-        r = lay();
-        if (r.ok) { commit(r); if (iter) stats.resolved++; return; }
-        stats.rejected++; stats[r.kind]++;
-        lastBlocked = { kind: r.kind, at: r.at || null, time: m.time, sample: r.sample };
-        if (iter < 3) impulse(r); else stopPoint(r.sample);
-        for (let k = 0; k < 5; k++) m.q[k] = pre.q[k] + dt * m.v[k];
-      }
-      // Freeze only what is blocked. First the gimbal (the decks may still articulate, so
-      // the rider keeps pumping); then also the jammed deck (the other keeps pumping).
-      // Each freeze is an inelastic constraint impulse along that coordinate, logged as
-      // impact; frozen coordinates keep their pre-tick positions.
-      const freeze = (k) => { const g = [0, 0, 0, 0, 0]; g[k] = 1; stats.impact += generalizedImpulse(m, g); };
-      for (const k of [0, 1, 2]) freeze(k);
-      const rebuild = (frozen) => { for (let k = 0; k < 5; k++) m.q[k] = frozen.includes(k) ? pre.q[k] : pre.q[k] + dt * m.v[k]; };
-      rebuild([0, 1, 2]);
-      r = lay();
-      if (r.ok) { commit(r); stats.pinned++; return; }
-      if (r.sample && r.sample.deck !== null) {
-        const k = 3 + r.sample.deck;
-        freeze(k); rebuild([0, 1, 2, k]);
-        r = lay();
-        if (r.ok) { commit(r); stats.pinned++; return; }
-      }
-      // Nothing can move: discard the tick's motion (ledger exact), stop the blocked point.
-      restore(pre);
-      stats.impact = impactPre;
-      stopPoint(r.sample);
-      stopPoint({ local: [0, 0], deck: null });
-      m.time += dt;
-      stats.held++;
+      const origin=P.slice(),rejected=stats.rejected;
+      const moved=groundStep(input,dt,liberation.consecutiveHeld>=2&&stats.steps%4===0);
+      const stalled=stats.rejected>rejected&&len(sub(P,origin))<1e-6;
+      liberation.consecutiveHeld=stalled?liberation.consecutiveHeld+1:0;
+      if(!moved)liberation.heldTicks++;
+      // Refresh committed support observations, not the pre-step contact.
+      if(stats.rejected!==rejected)lastRegions=contactDirections(false).regions;
     },
     // ---------- read-only views for the renderer and the camera ----------
     pose: () => ({ P: P.slice(), N: N.slice(), E1: E1.slice(), E2: e2Of(N, E1), id }),
