@@ -51,6 +51,10 @@ import {createKineticDirector as createAuthoredTrailer} from './authored-trailer
 import {createKineticDirector as createFullTrailer,DURATION as FULL_TRAILER_DURATION} from './full-trailer.mjs';
 import {createKineticDirector as createThresholdTrailer} from './threshold-trailer.mjs';
 const launchParams=new URLSearchParams(location.search);
+import {DURATION as CHROMATIC_DURATION,CHAPTERS as CHROMATIC_CHAPTERS,cue as chromaticCue,intent as chromaticIntent,action as chromaticAction,lens as chromaticLens,chapterTitle as chromaticTitle} from './chromatic-performance.mjs';
+let chromaticFilm=launchParams.get('film')==='chromatic',filmStarted=false,filmTime=0,filmChapter=null,filmSwitch=false,filmExit=false,filmClear=0,filmExitAge=0,filmLastAttempt=-10,filmActionChapter='',filmAttemptCount=0;
+const filmPrepared=new Map(),filmTried=new Set(),filmEvidence={chapters:[],magnetRequests:0,magnetLaunches:0,landings:0,boosts:0,issues:[]};
+const filmTerritory=k=>k==='hand'?HAND_PARK:k==='leg'?LEG_PARK:PILOT;
 const installedApp=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const installedDefault=false;
 const trailerParam=null;
@@ -85,13 +89,13 @@ const takeBanks={};
 const trialYield=()=>new Promise(r=>setTimeout(r,0));
 async function prepareTakes(world,candidates,at,arrival=false){return rehearseTakes({candidates,make:s=>createResonantRider({world:world.world,surface:world.surface,spawn:s}),input:takeInput,at,arrival,yieldWork:trialYield,limit:arrival?2:3});}
 const kineticIntro=new URLSearchParams(location.search).get('intro')!=='overture';
-const score=createScore(),localScore=createLocalScore(fullTrailer?FULL_TRAILER_DURATION:trailerMode?TRAILER_DURATION:34,document.getElementById('scoreAudio'),fullTrailer?'./THE_FLOOR_IS_BREATHING_TRAILER_96S.mp3':null);let scoreGate=false,scoreBusy=false;let demoSpin=[0,0],demoDrawing=null,demoLast=[null,null],demoSeg=[0,0];
+const score=createScore(),localScore=createLocalScore(chromaticFilm?CHROMATIC_DURATION:fullTrailer?FULL_TRAILER_DURATION:trailerMode?TRAILER_DURATION:34,document.getElementById('scoreAudio'),chromaticFilm||fullTrailer?'./THE_FLOOR_IS_BREATHING_TRAILER_96S.mp3':null);let scoreGate=false,scoreBusy=false;let demoSpin=[0,0],demoDrawing=null,demoLast=[null,null],demoSeg=[0,0];
 function clearDemo(adopted=false){if(adopted&&thresholdTrailer){arrivalTrails=demoDrawing;arrivalAge=0;}else if(demoDrawing)demoDrawing.forEach(x=>x.clear());demoDrawing=null;for(const scene of Object.values(fullScenes))scene.layers.forEach(x=>x.clear());fullScenes={};if(fullTrailer&&T)renderer.showBones(T.id+':'+anatomyQuality);score.silence();localScore.silence();}
 function clearIntro(){spatialTitles.reset();document.body.classList.remove('overture');$('introCopy').style.opacity='0';$('introVeil').style.opacity='0';$('introPrompt').style.opacity='0';$('introSound').style.display='none';$('trailerTitle').style.opacity='0';directorFrame=null;score.silence();localScore.silence();scoreGate=false;$('scoreGate').hidden=true;}
 import {KEY as INITIATION_KEY,shouldInitiate,shortDirector} from './public-initiation.mjs';
 const introRequested=false; // Legacy multi-territory trailer stays disabled.
 let publicInitiation=false;
-const initiationRequested=()=>shouldInitiate({request:launchParams.get('intro'),seen:store(INITIATION_KEY),reduced:reducedMotion.matches,tour:tourMode});
+const initiationRequested=()=>!chromaticFilm&&shouldInitiate({request:launchParams.get('intro'),seen:store(INITIATION_KEY),reduced:reducedMotion.matches,tour:tourMode});
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let director=null,directorFrame=null,introLoading=introRequested&&!reducedMotion;
 import { createWedgeWatch } from './wedge.mjs';
@@ -108,8 +112,8 @@ import {createPadInput} from './jump-intent.mjs';
 const padInput=createPadInput();let padState={connected:false,nose:0,tail:0,jump:false};
 import {createAirborneCamera,TIMING} from './airborne-pursuit.mjs';
 import {createAntRuntime,drawAntMarker,CAMERA_CANON} from './ant-runtime.mjs';
-import {createCameraGuard} from './camera-hardening.mjs';
-const cameraQA=new URLSearchParams(location.search).get('cameraqa')==='1',cameraGuard=createCameraGuard({trace:cameraQA});
+import {createQuietCamera} from './quiet-camera.mjs';
+const cameraQA=new URLSearchParams(location.search).get('cameraqa')==='1',cameraGuard=createQuietCamera({trace:cameraQA});
 import {createTourCapture,validTourScale} from './world-tour.mjs';
 import {inventoryFor} from './continuum-play-territory.mjs';
 const antRuntime=createAntRuntime(),ant=antRuntime.camera;let antPath=[];
@@ -125,6 +129,7 @@ const filmStage=launchParams.get('embodiment')==='1'&&window.parent!==window;
 let filmStageActive=!filmStage,filmStageReady=false,filmStageFrames=0,filmStageAge=0,filmStageSize='',filmStageFailed=false,filmStageTried=new Set();
 const filmSignal=(type,detail={})=>window.parent.postMessage({type:'hoverbone:embodiment:'+type,...detail},location.origin);
 if(filmStage)addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==window.parent||e.data?.type!=='hoverbone:embodiment:activate'||!filmStageReady||filmStageActive||filmStageFailed)return;filmStageActive=true;acc=0;last=performance.now();padInput.reset();flash('FIND YOUR RHYTHM');filmSignal('active');});
+
 const previousBuild = aligned?'HOVER BONE / RESONANCE 004 / '+phaseArm:visualChoice==='classic'?'HOVER BONE / RESONANCE 001':visualChoice==='regulation'?'HOVER BONE / RESONANCE 002':'HOVER BONE / RESONANCE 003';
 const $ = (id) => document.getElementById(id);
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -135,11 +140,12 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const unit = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const status = (t) => { $('loadState').textContent = t; };
-const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
+const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); if(!chromaticFilm)localStorage.setItem(k, v); } catch { return null; } };
 const fmtScale = (s) => `${s < 1 ? s.toFixed(2) : s.toFixed(s % 1 ? 2 : 1)}×`;
 
 // ---------------- thumbs: the accepted CASTER controls, unchanged ----------------
 const canvas = $('arena');
+for(const type of ['pointerdown','pointermove','pointerup','keydown','keyup'])addEventListener(type,e=>{if(chromaticFilm&&!e.target.closest?.('#scoreGate,#chromaticSkip')){e.stopImmediatePropagation();e.preventDefault();}},{capture:true});
 const faceEnabled=new URLSearchParams(location.search).get('face')!=='off';
 const ignition=createIgnition();let faceTarget=null,faceVisual=null,faceHalo=null;
 let ignitionMode=faceEnabled&&(launchParams.get('ignition')==='manual'||(installedDefault&&!launchParams.has('ignition')))?'manual':'resonance';
@@ -191,6 +197,7 @@ addEventListener('keydown', (e) => { if (e.target.closest && e.target.closest('i
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 addEventListener('blur', () => {magnet.cancel('blur');padInput.reset();interruptRelease('blur'); for (const k in keys) keys[k] = false; for (const t of thumbs) { t.id = null; t.active = false; } });
 function readInput() {
+  if(chromaticFilm)return filmExit?chromaticIntent(96,false,false,false):chromaticIntent(filmTime,!!rider?.airborne,!!rider?.m.overdrive.boost,magnet.state.state==='locking');
   if (screen !== 'ride'||ant.state.explore) return [{ engaged: false, u: 0 }, { engaged: false, u: 0 }];
   const kn = (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0), kt = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
   const n = thumbs[0], t = thumbs[1],pn=kn||padState.nose,pt=kt||padState.tail;
@@ -220,9 +227,10 @@ $('chargeBtn').onclick=()=>requestLaunch('tap');
 // Transfer is a separate practice reservoir. Normal CASTER and its earned charge remain intact.
 let schoolAttempts=0,selectedTarget=null,selectedFrom=null,lockStarted=0;
 function beginMagneticFlight(result){
+ if(chromaticFilm)filmEvidence.magnetLaunches++;
  antPath=result.path||[];
  if(fieldEnabled)field.begin(result,magnet.preview,performance.now());
- if(airCamEnabled&&cam.target&&cam.marrowBasis)airCamera.begin(result.path,result.duration,cam,T.world,rider.visual().p);
+ if(false&&airCamEnabled&&cam.target&&cam.marrowBasis)airCamera.begin(result.path,result.duration,cam,T.world,rider.visual().p);
  clearResonance();ignition.reset();faceTarget=null;
  recorder.begin(rider,readInput(),{dt:STEP,cam,camMode:cameraIndex,spin,body});
  recorder.event('transfer-launch',{from:result.from,to:result.to,duration:result.duration,magnetic:true,practice:true});
@@ -256,7 +264,7 @@ const cam = { width: W, height: H, frameSpan: 3.25 };
 const camInput = { anchor: 'contact', contactTracking: 'optical', lookahead: true, footprintRest: false, field: false, sync: false, calm: false, fieldManual: false, steering: false, x: 0, y: 0 };
 const CAMERAS = [{ label: 'CINEMA', mode: 'STEADY', anchor: 'contact' }, { label: 'CHASE', mode: 'CHASE', anchor: 'contact' }, { label: 'IMMERSIVE', mode: 'IMMERSIVE', anchor: '' }];
 let cameraIndex = 0;
-function applyCamera() { const c = CAMERAS[cameraIndex]; camInput.anchor = c.anchor; rig.setMode(c.mode); $('camBtn').textContent = c.label; }
+function applyCamera() { const c = CAMERAS[cameraIndex]; camInput.anchor = c.anchor; rig.setMode(c.mode); $('camBtn').textContent = 'RIDE · STEADY'; }
 const PORTRAIT_LIFT = 0.085;
 // ?shot=a | ?shot=b chooses the presentation for a comparison; otherwise the last choice, B by default.
 let shotMode = (() => { const q = new URLSearchParams(location.search).get('shot'); if (q && /^[ab]$/i.test(q)) return q.toUpperCase(); const st = store('continuum003.shot'); return st === 'A' ? 'A' : 'B'; })();
@@ -265,6 +273,7 @@ const storeReady = createStore();
 let archivePending=0,archiveError='',archiveLastSaved=null;
 const archiveWrites=new Set();
 function persistRide(rec,final=false){
+  if(chromaticFilm)return Promise.resolve();
   archivePending++;
   const write=storeReady.then(st=>st.putRide(rec)).then(result=>{
     if(result?.stale)return;
@@ -314,7 +323,7 @@ async function enterTerritory(id, scale, spawnName = null, explicitSpawn = null)
   try {
     if(!qualification?.territories[id]?.admitted||!Number.isFinite(scale)||scale<4||scale>16)throw Error('Experimental scale outside 4–16');
     status('Loading specimen');
-    const candidate=at(await loadTerritory(id,{...env(),onProgress:status}),scale);
+    const candidate=chromaticFilm&&filmPrepared.has(id)&&filmPrepared.get(id).scale===scale?filmPrepared.get(id):at(await loadTerritory(id,{...env(),onProgress:status}),scale);
     status('Validating bone spawns');tour.stage('validating spawns');
     const nextSpawns=await prepareSpawns(candidate,status);
     if(!nextSpawns.length)throw Error('No validated bone spawn at '+fmtScale(scale));
@@ -483,7 +492,7 @@ async function boot() {
       document.body.classList.add('overture','director-enabled');
       document.body.classList.add('experience');
       introLoading=false;
-    }else {const id=ok?saved.id:selected;const order=[id,...(id===FOOT_GATE?[FOOT_PARK,HAND_PARK,LEG_GATE,KNEE_PARK,ARM_GATE,ARM_PARK,CRANIAL_GATE,CRANIAL_PARK,FEMUR_GATE,LEG_PARK,GATE,SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===FOOT_PARK?[KNEE_PARK,LEG_PARK,PELVIS,PILOT]:id===HAND_GATE?[HAND_PARK,LEG_GATE,KNEE_PARK,ARM_GATE,ARM_PARK,CRANIAL_GATE,CRANIAL_PARK,FEMUR_GATE,LEG_PARK,GATE,SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===HAND_PARK?[ARM_PARK,SHOULDER_PARK,THORAX,PILOT]:id===LEG_GATE?[KNEE_PARK,ARM_GATE,ARM_PARK,CRANIAL_GATE,CRANIAL_PARK,FEMUR_GATE,LEG_PARK,GATE,SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===KNEE_PARK?[LEG_PARK,PELVIS,PILOT]:id===ARM_GATE?[ARM_PARK,CRANIAL_GATE,CRANIAL_PARK,FEMUR_GATE,LEG_PARK,GATE,SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===ARM_PARK?[SHOULDER_PARK,THORAX,PILOT]:id===CRANIAL_GATE?[CRANIAL_PARK,FEMUR_GATE,LEG_PARK,GATE,SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===CRANIAL_PARK?[AXIS,THORAX,PILOT]:id===FEMUR_GATE?[LEG_PARK,GATE,SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===LEG_PARK?[PELVIS,PILOT]:id===GATE?[SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===SHOULDER_PARK?[THORAX,PILOT]:id===BASIN?[PELVIS,AXIS,THORAX,PILOT]:id===AXIS?[THORAX,PILOT]:id===THORAX?[PILOT]:id===PELVIS?[PILOT]:[])];let failure=null;for(const next of order){try{await enterTerritory(next,next===id?(tourMode?validTourScale(tourParams.get('scale')):ok?saved.scale:8):8,next===id&&ok?saved.spawn:null);failure=null;break;}catch(e){failure=e;evidence.fullFallback=e.message;console.warn('Territory unavailable',next,e);}}if(failure)throw failure;}
+    }else {const id=chromaticFilm?HAND_PARK:ok?saved.id:selected;const order=[id,...(id===FOOT_GATE?[FOOT_PARK,HAND_PARK,LEG_GATE,KNEE_PARK,ARM_GATE,ARM_PARK,CRANIAL_GATE,CRANIAL_PARK,FEMUR_GATE,LEG_PARK,GATE,SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===FOOT_PARK?[KNEE_PARK,LEG_PARK,PELVIS,PILOT]:id===HAND_GATE?[HAND_PARK,LEG_GATE,KNEE_PARK,ARM_GATE,ARM_PARK,CRANIAL_GATE,CRANIAL_PARK,FEMUR_GATE,LEG_PARK,GATE,SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===HAND_PARK?[ARM_PARK,SHOULDER_PARK,THORAX,PILOT]:id===LEG_GATE?[KNEE_PARK,ARM_GATE,ARM_PARK,CRANIAL_GATE,CRANIAL_PARK,FEMUR_GATE,LEG_PARK,GATE,SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===KNEE_PARK?[LEG_PARK,PELVIS,PILOT]:id===ARM_GATE?[ARM_PARK,CRANIAL_GATE,CRANIAL_PARK,FEMUR_GATE,LEG_PARK,GATE,SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===ARM_PARK?[SHOULDER_PARK,THORAX,PILOT]:id===CRANIAL_GATE?[CRANIAL_PARK,FEMUR_GATE,LEG_PARK,GATE,SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===CRANIAL_PARK?[AXIS,THORAX,PILOT]:id===FEMUR_GATE?[LEG_PARK,GATE,SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===LEG_PARK?[PELVIS,PILOT]:id===GATE?[SHOULDER_PARK,BASIN,AXIS,THORAX,PILOT]:id===SHOULDER_PARK?[THORAX,PILOT]:id===BASIN?[PELVIS,AXIS,THORAX,PILOT]:id===AXIS?[THORAX,PILOT]:id===THORAX?[PILOT]:id===PELVIS?[PILOT]:[])];let failure=null;for(const next of order){try{await enterTerritory(next,next===id?(tourMode?validTourScale(tourParams.get('scale')):ok?saved.scale:8):8,next===id&&ok?saved.spawn:null);failure=null;break;}catch(e){failure=e;evidence.fullFallback=e.message;console.warn('Territory unavailable',next,e);}}if(failure)throw failure;}
     $('loader').classList.remove('done');$('loader').classList.add('veil');
     status('DISTRICT · QUALIFYING ENTRY ROUTE');
     // Standard entry contact is already validated; no repeated flight school scan.
@@ -495,6 +504,7 @@ async function boot() {
     document.body.classList.remove('cinematic-load');
     last=performance.now();
     // The first visit starts only after the actual ride's spawn has passed admission.
+    if(chromaticFilm)await prepareChromaticFilm();
     if(initiationRequested())try{
       cam.width=W;cam.height=H;const shot=rider.visual();rig.step(shot,camInput,1/60,null,cam);continuity.apply(cam,null,shot,1/60,[rider.board().gimbal]);if(H>W)cam.anchorY-=PORTRAIT_LIFT;
       const actor=createRide(T,spawn,{enabled:resonanceEnabled});
@@ -509,8 +519,75 @@ async function boot() {
       document.body.classList.add('overture');$('initiationSkip').hidden=false;last=performance.now();
     }catch(e){console.warn('Initiation unavailable; entering ride',e);publicInitiation=false;director=null;clearDemo();clearIntro();$('initiationSkip').hidden=true;}
     requestAnimationFrame(frame);
-  } catch (e) { document.body.classList.remove('cinematic-load'); status('Unavailable · ' + e.message); console.error(e); if(filmStage&&!filmStageActive){filmStageFailed=true;filmSignal('failed',{reason:'entry unavailable'});} }
+  } catch (e) { document.body.classList.remove('cinematic-load'); status('Unavailable · ' + e.message); console.error(e);if(filmStage&&!filmStageActive){filmStageFailed=true;filmSignal('failed',{reason:'entry unavailable'});} }
 }
+
+// Film performer uses the same fixed-step rider, actual magnetic planner and earned overdrive.
+// All source worlds are admitted before playback; only one renderer is used.
+function paintFilmChapter(c){
+ setColorway(c.world,false);setBoardColorway(c.board,false);porcelainEnabled=c.light;renderer.setPorcelain(c.light);syncChroma();syncBoard();syncLight();
+ filmChapter=c;filmEvidence.chapters.push({at:c.at,territory:T.id,world:c.world,board:c.board,spawn:spawn.name});
+}
+async function prepareChromaticFilm(){
+ document.body.classList.add('overture','chromatic-film');
+ const veil=$('loader');veil.classList.remove('done');veil.classList.add('veil');
+ status('Preparing the performance');
+ filmPrepared.set(T.id,T);
+ for(const id of [...new Set(CHROMATIC_CHAPTERS.map(c=>filmTerritory(c.territory)))]){
+  if(filmPrepared.has(id))continue;
+  try{status('Preparing '+TERRITORIES[id].name);const candidate=at(await loadTerritory(id,{...env(),onProgress:status}),8);const starts=await prepareSpawns(candidate,status);if(starts.some(x=>{const q=trial(candidate,x.spawn);return q.supported&&q.maxIntrusion<=0;}))filmPrepared.set(id,candidate);else filmEvidence.issues.push('No admitted start: '+id);}
+  catch(e){filmEvidence.issues.push(id+': '+e.message);}
+ }
+ paintFilmChapter(CHROMATIC_CHAPTERS[0]);
+ const overlay=document.createElement('div');overlay.id='chromaticCaption';overlay.setAttribute('aria-hidden','true');overlay.innerHTML='<small></small><strong></strong><span></span>';document.body.append(overlay);
+ const skip=document.createElement('button');skip.id='chromaticSkip';skip.textContent='SKIP FILM';skip.onclick=()=>{filmStarted=true;scoreGate=false;$('scoreGate').hidden=true;beginFilmExit();};document.body.append(skip);
+ veil.classList.add('done');veil.classList.remove('veil');
+ scoreGate=true;$('scoreGate').hidden=false;$('scoreGate').querySelector('h1').textContent='HOVER BONE';$('scoreGate').querySelector('small').textContent='MAPO DOFU™ INDUSTRIES / CHROMATIC PERFORMANCE';$('scoreStatus').textContent='Preparing original score…';$('scoreStart').textContent='PLAY FILM';$('scoreSilent').textContent='WATCH SILENTLY';$('scoreFile').hidden=true;$('scoreAlternate').hidden=true;
+ await localScore.restore();$('scoreStart').disabled=!localScore.ready;$('scoreStatus').textContent=localScore.ready?'THE FLOOR IS BREATHING · V046':'Original score unavailable';if(!localScore.ready){$('scoreFile').hidden=false;$('scoreAlternate').hidden=false;}
+}
+async function cutFilmChapter(c){
+ filmSwitch=true;const audio=$('scoreAudio'),resume=!audio.paused&&!audio.ended;audio.pause();
+ try{const id=filmTerritory(c.territory);if(id!==T.id&&filmPrepared.has(id))await enterTerritory(id,8);else if(id!==T.id)filmEvidence.issues.push('Omitted territory '+id);paintFilmChapter(c);}
+ catch(e){filmEvidence.issues.push('Cut failed: '+e.message);if(!territoryReady){location.replace('./continuum.html?territory=leg-park&intro=off&selection=off');return;}paintFilmChapter(c);}
+ finally{filmSwitch=false;last=performance.now();acc=0;if(resume&&!filmExit)audio.play().catch(()=>{filmEvidence.issues.push('Audio resume requires gesture');const b=$('chromaticSkip');b.textContent='RESUME SOUND';b.onclick=()=>audio.play().then(()=>{b.textContent='SKIP FILM';b.onclick=beginFilmExit;}).catch(()=>{});});}
+}
+function beginFilmExit(){
+ if(filmExit)return;filmExit=true;filmTime=96;filmExitAge=0;filmClear=0;localScore.silence();magnet.cancel('film exit');acc=0;
+}
+function updateChromaticFilm(real,now){
+ if(!filmStarted||filmSwitch)return false;
+ if(filmExit)return true;
+ const audio=$('scoreAudio');
+ if(localScore.ready&&audio.src&&audio.currentTime>0&&!audio.ended){if(!audio.paused)filmTime=Math.max(filmTime,audio.currentTime);}
+ else if(audio.ended)filmTime=96;
+ else filmTime+=real;
+ if(filmTime>=96){beginFilmExit();return true;}
+ const c=chromaticCue(filmTime);if(c!==filmChapter){if(filmTerritory(c.territory)!==T.id){void cutFilmChapter(c);return false;}paintFilmChapter(c);}
+ const action=chromaticAction(filmTime),key=c.at+':'+action;
+ if(key!==filmActionChapter){filmActionChapter=key;filmAttemptCount=0;filmLastAttempt=-10;}
+ if(action==='magnet'&&!rider.airborne&&magnet.state.state!=='locking'&&filmAttemptCount<3&&filmTime-filmLastAttempt>2.7&&currentTargets().length){filmLastAttempt=filmTime;filmAttemptCount++;filmEvidence.magnetRequests++;queueJump('film');}
+ if(action==='boost'&&filmAttemptCount<1&&canRelease()){if(requestLaunch('film-actual-charge')){filmAttemptCount++;filmEvidence.boosts++;}}
+ const cap=$('chromaticCaption'),title=chromaticTitle(filmTime),od=rider.m.overdrive;
+ cap.children[0].textContent=T.def.name+' / '+getColorway().toUpperCase()+' / '+getBoardColorway().toUpperCase();
+ cap.children[1].textContent=title||(rider.airborne?'MAGNETIC TRANSFER':magnet.state.state==='locking'?'MAGNETIC LOCK':od.boost?'ELASTIC RELEASE':'');
+ cap.children[2].textContent=od.boost?Math.round(od.output)+' W':action==='boost'?Math.round(od.stored)+' J · STORED':rider.airborne?shortBone(rider.transferState.to):'';
+ return true;
+}
+function qualifyChromaticExit(real){
+ filmExitAge+=real;
+ const g=cameraGuard.last,valid=!rider.airborne&&rider.regions().every(x=>x.supported)&&rider.intrusion()<=0;
+ filmClear=valid&&g&&!g.blocked&&!g.sweepBlocked&&g.framed&&g.turn<.035?filmClear+1:0;
+ if(filmClear>=10){recorder.end(rider,'film performance');resetDrawing();clearResonance();padInput.reset();for(const k in keys)keys[k]=false;for(const t of thumbs){t.id=null;t.active=false;t.u=0;}filmPrepared.clear();chromaticFilm=false;document.body.classList.remove('overture','chromatic-film');$('chromaticCaption')?.remove();$('chromaticSkip')?.remove();$('introSound').style.display='none';acc=0;flash('FIND YOUR RHYTHM');return;}
+ if(filmExitAge>1.8&&!rider.airborne){
+  filmTried.add(spawn.id+':'+spawn.point.join(','));
+  const alt=spawns.find(s=>{const k=s.spawn.id+':'+s.spawn.point.join(',');if(filmTried.has(k))return false;filmTried.add(k);const q=trial(T,s.spawn);return q.supported&&q.maxIntrusion<=0;});
+  if(alt){recorder.end(rider,'film arrival retry');spawn={...alt.spawn,name:alt.name};reset();filmExitAge=0;filmClear=0;}
+  else{filmEvidence.issues.push('No fully clear film arrival');location.replace('./continuum.html?territory=leg-park&intro=off&selection=off');}
+ }
+ if(filmExitAge>10)location.replace('./continuum.html?territory=leg-park&intro=off&selection=off');
+}
+window.__chromaticPerformance=filmEvidence;
+
 // ---------------- loop ----------------
 let metroAt = 0, trailItemsMs = 0, trailDrawCount = 0;
 const perfLog = new URLSearchParams(location.search).has('perf') ? [] : null;   // ?perf: per-frame timings on window.__atlas.perfLog (automation)
@@ -560,12 +637,8 @@ function stageEmbodiment(now,real){
  if(filmStageReady)return;
  filmStageAge+=real;cam.width=W;cam.height=H;
  const shot=rider.visual(),bd=rider.board(),marks=[bd.gimbal,...bd.decks.map(d=>d.pod)];
- const cut=rig.step(shot,camInput,Math.max(real,1/240),null,cam);continuity.apply(cam,cut,shot,Math.max(real,1/240),marks);
- if(H>W)cam.anchorY-=PORTRAIT_LIFT;
+ Object.assign(cam,cameraGuard.frame(cam,{world:T.world,p:shot.p,n:shot.n,f:shot.f,marks,dt:Math.max(real,1/240),meta:{territory:T.id,scale:T.scale,airborne:false}}));
  const baseline=copyCamera(cam);
- if(airCamEnabled)Object.assign(cam,airCamera.frame(cam,real,T.world,shot.p,[bd.gimbal,...bd.decks.flatMap(d=>[d.hinge,d.pod])]));
- Object.assign(cam,ant.frame(cam,T,bd.gimbal,real,{airborne:false,path:[]}));
- Object.assign(cam,cameraGuard.frame(cam,{world:T.world,p:shot.p,n:shot.n,marks,dt:Math.max(real,1/240),meta:{territory:T.id,scale:T.scale,airborne:false}}));
  const g=cameraGuard.last;
  const contact=!rider.airborne&&rider.regions().every(x=>x.supported)&&rider.intrusion()<=0;
  const clear=contact&&g&&!g.blocked&&!g.sweepBlocked&&g.framed&&g.visible===g.marks&&g.turn<.035&&!g.held;
@@ -586,10 +659,11 @@ function frame(now) {
   const realMs = Math.max(0, now - last), real = Math.min(0.05, realMs / 1000);
   last = now;
   if(territoryBusy||!territoryReady){acc=0;tour.pause();requestAnimationFrame(frame);return;}
-  if(filmStage&&!filmStageActive){acc=0;try{stageEmbodiment(now,real);}catch(e){console.error('Embodiment admission failed',e);filmStageFailed=true;filmSignal('failed',{reason:'camera preparation failed'});}requestAnimationFrame(frame);return;}
+  if(filmStage&&!filmStageActive){acc=0;try{stageEmbodiment(now,real);}catch(e){filmStageFailed=true;filmSignal('failed',{reason:'camera preparation failed'});}requestAnimationFrame(frame);return;}
   // Do not run the rig, solver, or director with dt=0 while waiting for audio.
   if(launchSelectionActive){if(launchSelectionDirty||launchSelectionSize!==W+'x'+H){launchSelectionDirty=false;launchSelectionSize=W+'x'+H;cam.width=W;cam.height=H;try{draw(now);}catch(e){console.warn('Selection preview unavailable',e);}}requestAnimationFrame(frame);return;}
   if(scoreGate){requestAnimationFrame(frame);return;}
+  if(chromaticFilm&&!updateChromaticFilm(real,now)){acc=0;requestAnimationFrame(frame);return;}
   if (screen === 'imprint') { tour.pause();imprint.frame(real); requestAnimationFrame(frame); return; }
   if(director&&!director.active&&document.body.classList.contains('overture'))clearIntro();
   let watching=director&&(director.mode==='overture'||director.mode==='invitation'||(publicInitiation&&director.active));
@@ -598,7 +672,7 @@ function frame(now) {
   if(arrivalTrails&&!watching){arrivalAge+=real;if(arrivalAge>=12){arrivalTrails.forEach(x=>x.clear());arrivalTrails=null;}}
   try{padState=padInput.read(navigator.getGamepads?.()||[]);}catch{padState={connected:false,nose:0,tail:0,jump:false};}
   if(publicInitiation&&(Math.abs(padState.nose)>.15||Math.abs(padState.tail)>.15||padState.jump)){director?.touch();watching=false;}
-  if(padState.jump)queueJump('R1');
+  if(padState.jump&&!chromaticFilm)queueJump('R1');
   if(magnet.state.state==='locking')acc=0;
   const inp = readInput();
   if(autoRelease()&&screen==='ride'&&!ant.state.explore){
@@ -613,7 +687,7 @@ function frame(now) {
     const od=rider.m.overdrive,wasBoost=od.boost,stops=od.contactStops||0;
     const wasAir=rider.airborne;
     rider.step(inp, STEP);
-    if(wasAir&&!rider.airborne){const z=rider.transferState;airCamera.land();landingFx={at:now,regions:rider.regions().filter(g=>g.supported).map(g=>({point:g.point.slice(),normal:g.normal.slice()})),speed:rider.speed()};if(fieldEnabled)field.land(landingFx.regions,now);magnet.cancel('landed');selectedTarget=null;selectedFrom=null;recorder.event('transfer-land',{from:z.from,to:z.to,supported:rider.regions().every(g=>g.supported)});tour.event('land',rider.regions().every(g=>g.supported));flash('RECAPTURE · '+shortBone(z.to));}
+    if(wasAir&&!rider.airborne){if(chromaticFilm&&rider.regions().every(g=>g.supported))filmEvidence.landings++;const z=rider.transferState;airCamera.land();landingFx={at:now,regions:rider.regions().filter(g=>g.supported).map(g=>({point:g.point.slice(),normal:g.normal.slice()})),speed:rider.speed()};if(fieldEnabled)field.land(landingFx.regions,now);magnet.cancel('landed');selectedTarget=null;selectedFrom=null;recorder.event('transfer-land',{from:z.from,to:z.to,supported:rider.regions().every(g=>g.supported)});tour.event('land',rider.regions().every(g=>g.supported));flash('RECAPTURE · '+shortBone(z.to));}
     if(wasBoost&&!od.boost)recorder.event('overdrive-end',{stored:od.stored,delivered:od.delivered,speed:rider.speed(),reason:(od.contactStops||0)>stops?'contact':'complete'});
     advanceSpin(spin, rider.m, STEP);
     recorder.tick(rider, inp, view, before);
@@ -634,13 +708,14 @@ function frame(now) {
   cam.width = W; cam.height = H;
   camInput.steering = inp[0].engaged || inp[1].engaged;
   const shot = rider.visual();
-  const cut = rig.step(shot, camInput, real, null, cam);   // presentation only
+  const quietRide=screen==='ride'&&!director?.active;
   const bd = rider.board();
-  const swing = continuity.apply(cam, cut, shot, real, [bd.gimbal, ...bd.decks.map((d) => d.pod)]);   // presentation only: rotation-bounded view
+  const cut = quietRide?null:rig.step(shot,camInput,real,null,cam);
+  const swing = quietRide?null:continuity.apply(cam,cut,shot,real,[bd.gimbal,...bd.decks.map(d=>d.pod)]);
   // Sightline treatment while bone covers the board. A (HOLE, as 33096b8): opens in 80 ms, closes over
   // 250 ms. B (GHOST): a softer veil, opens in 120 ms, closes over 350 ms.
   const [open, close] = shotMode === 'B' ? [0.12, 0.35] : [0.08, 0.25];
-  cutaway = continuity.blocked ? Math.min(1, cutaway + real / open) : Math.max(0, cutaway - real / close);
+  cutaway = !quietRide&&continuity.blocked ? Math.min(1, cutaway + real / open) : Math.max(0, cutaway - real / close);
   rigCut = !!(cut && cut.safetyCut);
   if (swing && swing.started) recorder.event('camera-swing', { deg: +(swing.started * 180 / Math.PI).toFixed(1), mode: CAMERAS[cameraIndex].label });
   if (screen === 'ride'&&!ant.state.explore) {   // read-only: notices a wedged board from the rider's own counters
@@ -648,7 +723,7 @@ function frame(now) {
     if (w && w.wedged) { tour.event('wedge');document.body.classList.add('wedged'); recorder.event('wedged', { after: +w.after.toFixed(2), territory: T.id, scale: T.scale }); }
     if (w && w.cleared) document.body.classList.remove('wedged');
   }
-  if (H > W) cam.anchorY -= ghost ? 0.035 : PORTRAIT_LIFT;   // the ghost bar takes the upper band in portrait
+  if (!quietRide&&H > W) cam.anchorY -= ghost ? 0.035 : PORTRAIT_LIFT;   // the ghost bar takes the upper band in portrait
   const camMs = performance.now() - c0;
   if(!watching&&!ant.state.explore)recorder.frame(realMs, cost, n, capped);
   if(resonanceEnabled&&screen==='ride'&&!ant.state.explore)advanceResonance(resonance,rider.m,thumbs,recoil,releaseSnapshot,real);
@@ -666,18 +741,16 @@ function frame(now) {
     if(wasInitiation||reviewAt!==null){$('introSound').style.display='none';}else if(invitationIntro){localScore.frame(directorFrame,director.elapsed);if(directorFrame.mode==='overture'){const a=localScore.diagnostics;$('introSound').textContent=localScore.playing?(a.state==='waiting'||a.state==='stalled'?'BUFFERING':'SOUND ON · '+Math.floor(a.time)+'s'):'SOUND';}}else score.frame(directorFrame);
     if(!director.active)clearIntro();
   }
-  // Optional optical widening only: no new camera position, collision or control mapping.
-  revealMix+=(Number(spectralReveal&&screen==='ride'&&!director?.active)-revealMix)*(1-Math.exp(-Math.min(real,.1)*5));
-  const baselineCam=copyCamera(cam);
-  if(!director?.active&&Number.isFinite(cam.zoom))cam.zoom*=1-.42*revealMix;
-  if(airCamEnabled&&!director?.active&&screen==='ride')Object.assign(cam,airCamera.frame(cam,ant.state.explore?0:real,T.world,shot.p,[bd.gimbal,...bd.decks.flatMap(d=>[d.hinge,d.pod])]));
-  if(!director?.active&&screen==='ride')Object.assign(cam,ant.frame(cam,T,rider.board().gimbal,real,{airborne:rider.airborne,path:antPath}));
-  // Last authority before draw: test the rendered camera, after pursuit/ANT composition.
-  // Direct ANT manipulation and authored cinematics retain their own presentation contracts.
-  if(screen==='ride'&&!director?.active&&!ant.state.active&&!ant.state.explore){
+  // The steady ride camera is the sole automatic view authority. ANT is an
+  // explicitly selected overview composed on top of the same steady baseline.
+  if(quietRide){
     const marks=[bd.gimbal,...bd.decks.map(d=>d.pod)];
-    Object.assign(cam,cameraGuard.frame(cam,{world:T.world,p:shot.p,n:shot.n,marks,dt:real,meta:{territory:T.id,scale:T.scale,bone:shot.id??null,airborne:!!rider.airborne,phase:airCamera.state.phase,speed:rider.speed(),mechanicalHeldTicks:rider.stats.held,rejected:rider.stats.rejected,support:rider.regions().filter(x=>x.supported).length,frameMs:realMs,physicsMs:cost,contact:cameraQA?rider.contactLiberation:null}}));
+    Object.assign(cam,cameraGuard.frame(cam,{world:T.world,p:shot.p,n:shot.n,f:shot.f,marks,dt:real,meta:{territory:T.id,scale:T.scale,bone:shot.id??null,airborne:!!rider.airborne,phase:rider.airborne?'flight':'track',speed:rider.speed(),mechanicalHeldTicks:rider.stats.held,rejected:rider.stats.rejected,support:rider.regions().filter(x=>x.supported).length,frameMs:realMs,physicsMs:cost,contact:cameraQA?rider.contactLiberation:null}}));
   }else cameraGuard.suspend();
+  const baselineCam=copyCamera(cam);
+  if(quietRide&&!chromaticFilm)Object.assign(cam,ant.frame(cam,T,bd.gimbal,real,{airborne:rider.airborne,path:antPath}));
+  if(chromaticFilm&&!filmExit){cam.zoom=chromaticLens(filmTime,!!rider.airborne,!!rider.m.overdrive.boost,magnet.state.state==='locking');cam.anchorY=H>W?.49:.5;}
+  if(chromaticFilm&&filmExit)qualifyChromaticExit(real);
   const d0 = performance.now(); draw(now); const drawMs = performance.now() - d0;
   if(liveCam&&!arrivalChanged)Object.assign(cam,liveCam);
   arrivalChanged=false;
@@ -784,7 +857,7 @@ function draw(now) {
     typography:thresholdTrailer&&!spatialType&&directorFrame?.copy?{text:directorFrame.copy,opacity:directorFrame.opacity??1,y:directorFrame.invite?-.62:-.60,behind:directorFrame.copy.startsWith("You've")}:null,
     worldTypography:spatialType&&directorFrame?.mode==='overture'?spatialTitles.frame(director.elapsed,cam,renderT.world,{arrivalCamera:directorFrame.arrivalCamera}):null,
     boneAlpha:1,
-    cut: performing?(directorFrame.cut?{point:actor.visual().p,strength:.9,style:'ghost'}:null):cameraGuard.last?(cameraGuard.ghost>0?{point:b.gimbal,strength:cameraGuard.ghost,style:'ghost',radius:.095}:null):(cutaway > 0||airCamera.state.blocked) && (!directorFrame||directorFrame.invite||directorFrame.mode==='handoff') ? { point: rider.visual().p, strength: Math.max(cutaway,airCamera.state.blocked?.85:0), style: shotMode === 'B'||airCamera.state.blocked ? 'ghost' : 'hole' } : null,
+    cut: performing?(directorFrame.cut?{point:actor.visual().p,strength:.9,style:'ghost'}:null):cameraGuard.last?(cameraGuard.ghost>0&&ant.state.amount<.05?{point:b.gimbal,strength:cameraGuard.ghost,style:'ghost',radius:.095}:null):(cutaway > 0||airCamera.state.blocked) && (!directorFrame||directorFrame.invite||directorFrame.mode==='handoff') ? { point: rider.visual().p, strength: Math.max(cutaway,airCamera.state.blocked?.85:0), style: shotMode === 'B'||airCamera.state.blocked ? 'ghost' : 'hole' } : null,
     ...(performing?{background:[.026+.029*(directorFrame.threshold||0),.031+.029*(directorFrame.threshold||0),.039+.031*(directorFrame.threshold||0)],fog:directorFrame.threshold||0}:directorFrame&&!directorFrame.invite?{background:[.026,.031,.039],fog:.65}:{}),
   });
   drawThumbs(); drawScope();
@@ -892,7 +965,7 @@ function go(next) {
 }
 $('initiationSkip').onclick=()=>{if(publicInitiation)director?.touch();};
 addEventListener('keydown',e=>{if(e.code==='Escape'&&publicInitiation)director?.touch();});
-function startCinema(){scoreGate=false;$('scoreGate').hidden=true;last=performance.now();$('introSound').style.display='block';$('introSound').textContent=localScore.playing?'SOUND ON':'SOUND';}
+function startCinema(){if(chromaticFilm){filmStarted=true;filmTime=0;}scoreGate=false;$('scoreGate').hidden=true;last=performance.now();$('introSound').style.display='block';$('introSound').textContent=localScore.playing?'SOUND ON':'SOUND';}
 $('scoreFile').onchange=e=>{const f=e.target.files?.[0];if(!f)return;try{localScore.select(f);$('scoreStatus').textContent=localScore.name+' · ready to preview';$('scoreAudio').hidden=false;$('scoreStart').disabled=false;localScore.save();}catch(e){$('scoreStatus').textContent=e.message;}};
 $('scoreStart').onclick=async()=>{if(scoreBusy)return;scoreBusy=true;$('scoreStatus').textContent='Starting audio…';$('scoreStart').disabled=true;let timer;try{const started=await Promise.race([localScore.start(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Audio did not start within 8 seconds')),8000);})]);if(started&&scoreGate)startCinema();}catch(e){localScore.silence();if(scoreGate)$('scoreStatus').textContent=(e.message||'Playback unavailable')+' · Try again or enter silently.';}finally{clearTimeout(timer);scoreBusy=false;$('scoreStart').disabled=!localScore.ready;}};
 $('scoreSilent').onclick=()=>{localScore.silence();startCinema();};
@@ -1088,7 +1161,7 @@ addEventListener('blur',()=>{stopAntPress(true);antRuntime.clear();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){stopAntPress(true);antRuntime.clear();}});
 addEventListener('keydown',e=>{if(e.code==='KeyV'&&!e.repeat&&!e.target.closest?.('input,textarea,button,select')){e.preventDefault();toggleAnt();}});
 syncAnt();
-$('camBtn').onclick = () => { cameraIndex = (cameraIndex + 1) % CAMERAS.length; applyCamera(); recorder.event('camera', { mode: CAMERAS[cameraIndex].label }); };
+$('camBtn').textContent='RIDE · STEADY';$('camBtn').disabled=true;$('camBtn').onclick=null;
 $('resetBtn').onclick = () => { if(territoryBusy||!rider)return;tour.event('respawn');recorder.end(rider,'reset'); reset(); };
 document.addEventListener('visibilitychange', () => { tour.pause();last = performance.now(); acc = 0; if (document.visibilityState === 'hidden' && rider) {if(publicInitiation)director?.touch();magnet.cancel('hidden');padInput.reset();score.silence();localScore.silence();if(invitationIntro)$('introSound').textContent='SOUND';interruptRelease('hidden');for(const t of thumbs){t.id=null;t.active=false;t.u=0;}recorder.checkpoint(rider);} });
 addEventListener('pagehide', () => { if (rider) {interruptRelease('pagehide');recorder.checkpoint(rider);}if(tourMode){tour.event('archive',{pending:archivePending,error:archiveError,lastSaved:archiveLastSaved});tour.close('pagehide');} });
@@ -1173,7 +1246,7 @@ function contactReport(){
  // A nearest-point lookup is evidence, not a claim that an ambiguous edge has one triangle.
  const last=contact?.last,idx=T?.physical?.index;
  if(last?.at&&last.obstacle&&idx){try{const h=idx.locate(last.obstacle,last.at.map(v=>v/T.scale),4e-6);if(h)contact.last={...last,sourceTriangle:h.tri,triangleMatch:'nearest surface at exported hit'};}catch(e){contact.last={...last,triangleMatch:'unavailable'};}}
- return {...report,schema:'hoverbone.contact-liberation.007',contact};
+ return {...report,schema:'hoverbone.quiet-camera.008',contact};
 }
-if(cameraQA){const b=document.getElementById('cameraQAExport');b.hidden=false;b.onclick=()=>{const blob=new Blob([JSON.stringify(contactReport(),null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='hoverbone-contact-007-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);};}
+if(cameraQA){const b=document.getElementById('cameraQAExport');b.hidden=false;b.onclick=()=>{const blob=new Blob([JSON.stringify(contactReport(),null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='hoverbone-quiet-008-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);};}
 boot();
