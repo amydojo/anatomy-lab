@@ -306,7 +306,8 @@ const ORANGE = [0.98, 0.45, 0.11], ORCHID = [0.95, 0.12, 0.54], IVORY = [0.94, 0
 function resetDrawing() {
   if(chromaticFilm){filmTrace.reset();filmArtwork?.dispose();filmArtwork=null;filmMark=false;filmMarkDecided=false;}
   if (drawing) drawing.forEach((l) => l.clear());
-  drawing = [createTrailLayer(renderer, { color: ORANGE, alpha: 0.42, lift: trailLift() }), createTrailLayer(renderer, { color: ORCHID, alpha: 0.42, lift: trailLift() })];
+  const filmWidth=chromaticFilm&&!filmExit?.00135:.0006;
+  drawing = [createTrailLayer(renderer, { color: ORANGE, alpha: 0.42, width:filmWidth,lift: trailLift() }), createTrailLayer(renderer, { color: ORCHID, alpha: 0.42,width:filmWidth,lift: trailLift() })];
   drawState = [{ last: null, seg: 0 }, { last: null, seg: 0 }]; sessionTime = 0;
 }
 function feedDrawing() {
@@ -893,7 +894,7 @@ function draw(now) {
   const layers=performing?(scene?.layers||demoDrawing):drawing;
   const markView=filmShot?.kind==='imprint';
   const trails = markView?filmShot.items:layers?[...layers[0].items(Infinity,chromaticFilm?.82:undefined,performing?Infinity:sessionTime), ...layers[1].items(Infinity,chromaticFilm?.82:undefined,performing?Infinity:sessionTime)]:[];
-  if(!performing&&arrivalTrails){const alpha=.78*Math.max(0,1-arrivalAge/12);trails.push(...arrivalTrails[0].items(Infinity,alpha),...arrivalTrails[1].items(Infinity,alpha));}
+  if(!markView&&!performing&&arrivalTrails){const alpha=.78*Math.max(0,1-arrivalAge/12);trails.push(...arrivalTrails[0].items(Infinity,alpha),...arrivalTrails[1].items(Infinity,alpha));}
   trailItemsMs = performance.now() - i0; trailDrawCount = trails.length;
   let ghostPose = null;
   if (!markView && ghost && ghost.fid.remap) {
