@@ -16,17 +16,17 @@ export function createContactTrace(){
 // Six-sided optical tube: the cross-section stays legible even edge-on.
 // Source contact coordinates and discontinuities are unchanged.
 export function tubeGeometry(samples,radius,sides=6){
- const P=[],N=[],ends=[],times=[];
+ const capacity=Math.max(0,samples.length-1)*sides*18,P=new Float32Array(capacity),N=new Float32Array(capacity),ends=[],times=[];let offset=0;
  let prev=null;
  for(const b of samples){
   const a=prev;prev=b;if(!a||a.seg!==b.seg)continue;
   const delta=sub(b.p,a.p),d=len(delta);if(d<1e-7)continue;
   const f=unit(delta),axis=Math.abs(f[1])<.85?[0,1,0]:[1,0,0],x=unit(cross(f,axis)),y=unit(cross(f,x));
   const ring=(p,k)=>{const q=2*Math.PI*k/sides,n=add(mul(x,Math.cos(q)),mul(y,Math.sin(q)));return [add(p,mul(n,radius)),n];};
-  for(let k=0;k<sides;k++){const q=[ring(a.p,k),ring(a.p,k+1),ring(b.p,k+1),ring(b.p,k)];for(const j of [0,1,2,0,2,3]){P.push(...q[j][0]);N.push(...q[j][1]);}}
-  times.push(b.t);ends.push(P.length/3);
+  for(let k=0;k<sides;k++){const q=[ring(a.p,k),ring(a.p,k+1),ring(b.p,k+1),ring(b.p,k)];for(const j of [0,1,2,0,2,3]){P.set(q[j][0],offset);N.set(q[j][1],offset);offset+=3;}}
+  times.push(b.t);ends.push(offset/3);
  }
- return {P:new Float32Array(P),N:new Float32Array(N),times,ends};
+ return {P:P.subarray(0,offset),N:N.subarray(0,offset),times,ends};
 }
 const countAt=(times,ends,t)=>{let lo=0,hi=times.length;while(lo<hi){const m=(lo+hi)>>1;if(times[m]<=t)lo=m+1;else hi=m;}return lo?ends[lo-1]:0;};
 export function createTraceArtwork(renderer,trace){
