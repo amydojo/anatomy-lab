@@ -50,7 +50,7 @@ export function createTrailLayer(renderer, { color, alpha = 0.42, width = 0.0006
   }
   function relayAll() {
     for (const pg of pages) pg.gpu.dispose(); pages = [];
-    for (const s of strips) for (let i = 0; i + 1 < s.done; i += chunk) append(ribbonStrip(thin(s.pts.slice(i, Math.min(s.done, i + chunk + 1))), width, lift));
+    for (const s of strips) for (let i = 0; i < s.done; i += chunk) append(ribbonStrip(thin(s.pts.slice(i, Math.min(s.done + 1, i + chunk + 1))), width, lift));
   }
   const cut = (times, ends, count, tLimit) => {
     if (!times.length || tLimit >= times[times.length - 1]) return count;
