@@ -3,13 +3,21 @@ import {fitOverview,overviewClip,extent} from './ant-camera.mjs';
 import {copyCamera} from './director.mjs';
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
-export const MARK_START=36,MARK_END=45;
+export const MARK_START=30,MARK_END=49;
+const captions=[
+ [8,11.8,'The body is the terrain.'],
+ [17,20,'Movement is the medium.'],
+ [31,35,'Every movement leaves a mark.'],
+ [39,42,'Shape your line.'],
+ [46,49,'Make it yours.'],
+ [55,58,'Now explore it.']
+];
 export function story(t){
- return {birth:t<8,mark:t>=MARK_START&&t<MARK_END,
-  darkness:t<5?.56*(1-smooth((t-.2)/4.4)):0,
-  title:t>=8&&t<11.8?"You've lived here your entire life.":t>=41&&t<44.5?'Every movement leaves a mark.':t>=55&&t<58?'Now explore it.':'',
-  imprintLabel:t>=37.2&&t<39.2?'IMPRINT':'',
-  opacity:t>=8&&t<11.8?smooth((t-8)/.6)*(1-smooth((t-11.2)/.6)):t>=41&&t<44.5?smooth((t-41)/.5)*(1-smooth((t-44)/.5)):t>=55&&t<58?smooth((t-55)/.5)*(1-smooth((t-57.5)/.5)):1};
+ const c=captions.find(x=>t>=x[0]&&t<x[1]);
+ return {birth:t>=4&&t<8,hook:t<4,mark:t>=MARK_START&&t<MARK_END,
+ darkness:t>=4&&t<7?.28*(1-smooth((t-4)/3)):0,
+ title:c?.[2]||'',imprintLabel:t>=30.5&&t<35?'IMPRINT':'',
+ opacity:c?smooth((t-c[0])/.35)*(1-smooth((t-c[1]+.35)/.35)):1};
 }
 export function createTraceExtent(){
  let lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity],points=0;

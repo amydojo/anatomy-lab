@@ -50,7 +50,7 @@ export function createTrailLayer(renderer, { color, alpha = 0.42, width = 0.0006
   }
   function relayAll() {
     for (const pg of pages) pg.gpu.dispose(); pages = [];
-    for (const s of strips) for (let i = 0; i + 1 < s.done; i += chunk) append(ribbonStrip(thin(s.pts.slice(i, Math.min(s.done, i + chunk + 1))), width, lift));
+    for (const s of strips) for (let i = 0; i < s.done; i += chunk) append(ribbonStrip(thin(s.pts.slice(i, Math.min(s.done + 1, i + chunk + 1))), width, lift));
   }
   const cut = (times, ends, count, tLimit) => {
     if (!times.length || tLimit >= times[times.length - 1]) return count;
@@ -65,7 +65,16 @@ export function createTrailLayer(renderer, { color, alpha = 0.42, width = 0.0006
     setLift(l) { if (l === lift) return; lift = l; relayAll(); },
     get vertices() { return pages.reduce((n, pg) => n + pg.count, 0) + tailCount; },
     add(p, n, t, seg) {
-      if (seg !== lastSeg || !strips.length) { strips.push({ pts: [], done: 0 }); lastSeg = seg; }
+      if (seg !== lastSeg || !strips.length) {
+        // Seal the previous contact strip, including its unfinished tail, before opening
+        // another. Never connect two contacts across a flight or discontinuity.
+        const prevStrip=strips[strips.length-1];
+        if(prevStrip&&prevStrip.pts.length-prevStrip.done>=2){
+          append(ribbonStrip(thin(prevStrip.pts.slice(prevStrip.done)),width,lift));
+          prevStrip.done=prevStrip.pts.length-1;
+        }
+        strips.push({ pts: [], done: 0 }); lastSeg = seg;
+      }
       const s = strips[strips.length - 1];
       // Derived display metadata only. Reset at contact discontinuities; never alter samples.
       const prev=s.pts[s.pts.length-1], dt=prev?t-prev.t:0;
