@@ -7,12 +7,12 @@ const norm=a=>Math.hypot(...a),unit=(a,f=[0,1,0])=>norm(a)>1e-8?mul(a,1/norm(a))
 const lerp=(a,b,t)=>a+(b-a)*t;
 const finite=a=>Array.isArray(a)&&a.length===3&&a.every(Number.isFinite);
 export const SHOTS=Object.freeze([
- [0,'hero','silhouette'],[2.7,'hero','articulation'],[5.4,'hero','ignition'],
- [8,'ant','reveal'],[11,'hero','profile'],[13,'action','pursuit'],
- [17,'hero','ignition'],[19,'action','transfer'],[23,'hero','profile'],
- [26,'action','release'],[29,'action','transfer'],[33,'hero','articulation'],
- [36,'action','pursuit'],[45,'hero','silhouette'],[47,'action','transfer'],
- [52,'action','release'],[55,'hero','profile'],[57,'ride','embodiment']
+ [0,'hero','silhouette'],[4,'hero','silhouette'],[6.1,'hero','ignition'],
+ [8.5,'ant','reveal'],[11,'action','pursuit'],[13,'hero','articulation'],
+ [15,'action','transfer'],[19,'hero','ignition'],[21,'action','release'],
+ [23,'action','transfer'],[27,'hero','profile'],[30,'action','pursuit'],
+ [49,'action','pursuit'],[51,'action','transfer'],[54,'action','release'],
+ [57,'ride','embodiment']
 ].map(([at,kind,detail])=>Object.freeze({at,kind,detail})));
 export function shotAt(t){return SHOTS.findLast(s=>t>=s.at)||SHOTS[0];}
 function sight(world,cam,p){const e=eyeOf(cam),d=sub(e,p),L=norm(d);return L>.006&&!world.ray(add(p,mul(d,.002/L)),mul(d,1/L),L-.005);}
