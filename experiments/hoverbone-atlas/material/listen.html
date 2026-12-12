@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>WRAP 003.1 · Listening room</title>
+<style>
+*{box-sizing:border-box}body{background:radial-gradient(ellipse at 80% -15%,#292128 0,transparent 50%),#0e0e10;color:#f5eee0;font:15px system-ui;margin:0}main{max-width:600px;margin:auto;padding:max(26px,env(safe-area-inset-top)) 6vw 32px}header,footer,.controls,.channel,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}small,header,a,button{font:10.5px ui-monospace,monospace;letter-spacing:.09em}a{color:inherit;text-underline-offset:5px}header{color:#bbb4a9}h1{font:italic clamp(39px,9vw,55px) Georgia;letter-spacing:-.04em;margin:32px 0 4px}p{color:#b0aba2;line-height:1.5;font-size:13px;margin:8px 0 20px}button{color:inherit;background:none;border:0;cursor:pointer;min-height:44px;padding:0}button:focus-visible{outline:1px solid #fff}.row,.channel{border-top:1px solid #ffffff26;width:100%;min-height:64px;text-align:left}.row i{font:italic 28px Georgia;width:42px}.row span,.channel span{font:16px system-ui;flex:1;letter-spacing:-.02em}.row b{font-weight:400}.row[aria-pressed=true]{color:#ffb885}.row:nth-child(2)[aria-pressed=true]{color:#8ed5ee}.row:nth-child(3)[aria-pressed=true]{color:#ffa1b7}.channel{min-height:49px}.channel span{font-size:14px}.channel button{min-width:44px;color:#aca6a0}.channel [aria-pressed=true]{color:#ffb483;font-weight:700;text-decoration:underline;text-underline-offset:4px}.controls{margin:14px 0 0;position:sticky;top:0;background:#100f12ee;padding:12px 0;z-index:2}#play{background:#f5e9d6;color:#171516;border-radius:25px;width:72px}input{width:100%;flex:1;accent-color:#ffb483;min-width:50px}footer{margin-top:24px;color:#ffd5ba}#notice{font:12px system-ui;color:#ffb483;min-height:21px}#alt{min-height:44px;display:flex;align-items:center}#mixes{margin-top:4px}#tip{font-size:12px} @media(min-width:620px){main{padding:6vh 36px}}
+</style>
+<main>
+<header>HOVER BONE　/　003.1<a id="watch" href="index.html">WATCH ↗</a></header>
+<h1>Listening room</h1><p id="desc">Switch arrangements on the same beat. Each mix runs for 24 bars at 108 BPM, matched to −15 LUFS.</p>
+<div class="controls"><button id="play">PLAY</button><input id="seek" type="range" value="0" min="0" step=".01" aria-label="Position"><small id="stamp">00 / 53</small></div>
+<div id="notice" role="status"></div>
+<div id="mixes"></div>
+<footer><a id="alt" href="?stems">ISOLATE 003 STEMS ↗</a><button id="extra">LOOP OFF</button></footer>
+<p id="tip">Try the breakdown at 0:27. The full band returns at 0:36.</p></main>
+<script type="module" src="listen.mjs"></script></html>
